@@ -250,6 +250,12 @@ def run_worker(args, tangkap=False, batas=None):
         return False, pesan_izin_usb()
     keluaran = (hasil.stdout + hasil.stderr).strip()
     catat_usb("-r", f"selesai, kode {hasil.returncode}" + ("" if keluaran else ", keluaran kosong"))
+    if hasil.returncode != 0 and not fbusb.worker_mulai_sejak(posisi):
+        # termux-usb menolak sebelum worker jalan (misalnya Batal di popup). Teksnya dari termux-usb hanya dicatat,
+        # tidak ditampilkan, supaya layar memakai pesan izin USB yang sudah disetujui.
+        if keluaran:
+            catat_usb("-r", f"teks termux-usb: {keluaran}")
+        return False, pesan_izin_usb()
     return hasil.returncode == 0, keluaran
 
 
