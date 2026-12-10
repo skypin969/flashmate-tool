@@ -165,13 +165,12 @@ def menu_fastboot_rom():
     state = RomState()
     while True:
         print("\n=== FLASH FASTBOOT ROM ===")
-        print(f"MODE UJI: {'AKTIF' if mode_uji_aktif() else 'NONAKTIF'}")
         if state.folder:
             print(f"Folder : {state.folder}")
             print("Status : DIBLOKIR (ada file korup atau hilang)" if state.blocked else "Status : siap")
         print("1. Pilih folder ROM (file diperiksa otomatis)")
         print("2. Cek hp dalam mode fastboot")
-        print("3. Pengaturan (mode uji)")
+        print("3. Pengaturan")
         print("4. Jalankan")
         print("0. Kembali")
         pilih = ask("Pilih: ")
