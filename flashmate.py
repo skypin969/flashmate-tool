@@ -54,6 +54,18 @@ def tampilkan_pilihan(nomor, teks, catatan=""):
     print(awal + teks + (f" {warna(catatan, ABU)}" if catatan else ""))
 
 
+def bersihkan_layar():
+    """Mengosongkan layar sebelum menu digambar ulang, supaya yang tampil hanya menu."""
+    if sys.stdout.isatty():
+        sys.stdout.write("\033[H\033[2J\033[3J")
+        sys.stdout.flush()
+
+
+def jeda():
+    """Menahan hasil aksi di layar sampai Enter ditekan, sebelum menu digambar ulang."""
+    ask("\nTekan Enter untuk kembali ke menu...")
+
+
 def tampilkan_kartu(baris):
     """Kartu dengan tepi, lebar 50 kolom. baris = daftar pasangan (label, nilai)."""
     dalam = LEBAR - 2
@@ -203,8 +215,11 @@ def jalankan_rom(state):
 def menu_fastboot_rom():
     state = RomState()
     # Begitu menu ini dibuka, hp langsung dicek dalam mode fastboot
+    bersihkan_layar()
     cek_fastboot(state)
+    jeda()
     while True:
+        bersihkan_layar()
         tampilkan_judul("FLASH FASTBOOT ROM")
         baris = []
         if state.target:
@@ -228,18 +243,23 @@ def menu_fastboot_rom():
         pilih = ask("Pilih: ")
         if pilih == "1":
             pilih_folder(state)
+            jeda()
         elif pilih == "2":
             cek_fastboot(state)
+            jeda()
         elif pilih == "3":
             jalankan_rom(state)
+            jeda()
         elif pilih == "0":
             return
         else:
             print("Pilihan tidak ada.")
+            jeda()
 
 
 def main_menu():
     while True:
+        bersihkan_layar()
         tampilkan_judul("FLASHMATE-TOOL")
         tampilkan_pilihan("1", "FLASH FASTBOOT ROM")
         tampilkan_pilihan("2", "FLASH FILE IMG", "(belum dibuat)")
@@ -255,8 +275,10 @@ def main_menu():
             return
         elif pilih in ("2", "3", "4"):
             print("Menu ini belum dibuat.")
+            jeda()
         else:
             print("Pilihan tidak ada.")
+            jeda()
 
 
 def worker_main(args):
