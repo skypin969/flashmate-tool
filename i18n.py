@@ -46,7 +46,6 @@ EN = {
     "Hp belum terbaca lewat USB.": "Phone not yet read via USB.",
     "Pastikan hp dalam mode fastboot, kabel OTG terpasang rapat, dan kabelnya bisa mengirim data.":
         "Make sure the phone is in fastboot mode, the OTG cable is firmly plugged in, and the cable can send data.",
-    "Pilih nomor perangkat: ": "Select device number: ",
     "Pilihan tidak valid.": "Option not valid.",
     "GAGAL: {e}": "FAILED: {e}",
     "Folder paket ROM hasil ekstrak (contoh /sdcard/Download/ROM): ":
@@ -314,4 +313,7 @@ EN = {
     "Lanjutkan flash? (y/n) [n]: ": "Continue flash? (y/n) [n]: ",
     "DIBLOKIR: rencana error": "BLOCKED: plan error",
     "Tekan Enter untuk kembali ke menu...": "Press Enter to go back to menu...",
+    "Ada lebih dari satu perangkat USB terhubung. Cabut yang lain, sisakan hp, lalu pilih 2 lagi.":
+        "More than one USB device is connected. Unplug the others, keep only the phone, then choose 2 again.",
+    "Sisakan hp saja, lalu pilih 2 (cek hp).": "Keep only the phone, then choose 2 (check phone).",
 }

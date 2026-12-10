@@ -5,6 +5,7 @@ Jalankan tanpa argumen untuk membuka menu. Bagian yang bicara ke hp dijalankan
 ulang lewat termux-usb (argumen --worker), supaya Termux mendapat izin USB.
 """
 
+import atexit
 import json
 import os
 import re
@@ -35,8 +36,57 @@ SCRIPT_ROM = "flash_all.sh"
 NAMA_PERANGKAT = {"spinel": "Redmi Note 15 4G", "malachite": "Poco X7 5G"}
 
 
+def _pulihkan_kursor():
+    """Kursor dimunculkan lagi saat program keluar, termasuk saat Ctrl+C di tengah pemeriksaan."""
+    if sys.stdout.isatty():
+        sys.stdout.write("\033[?25h")
+        sys.stdout.flush()
+
+
+atexit.register(_pulihkan_kursor)
+
+
+def tampilkan_kursor():
+    """Kursor tampil hanya di prompt yang menunggu pilihan (Pilih:, y/n)."""
+    if sys.stdout.isatty():
+        sys.stdout.write("\033[?25h")
+        sys.stdout.flush()
+
+
+def sembunyikan_kursor():
+    """Kursor disembunyikan lagi setelah jawaban diketik, dan di semua layar selain prompt pilihan."""
+    if sys.stdout.isatty():
+        sys.stdout.write("\033[?25l")
+        sys.stdout.flush()
+
+
 def ask(prompt):
-    return input(prompt).strip()
+    """Prompt biasa (Enter). Kursor disembunyikan setelah jawaban diketik."""
+    jawaban = input(prompt).strip()
+    sembunyikan_kursor()
+    return jawaban
+
+
+def ask_pilihan(prompt):
+    """Prompt 'Pilih:': kursor tampil selama menunggu jawaban, lalu disembunyikan lagi."""
+    tampilkan_kursor()
+    return ask(prompt)
+
+
+def ask_dengan_garis(prompt):
+    """Prompt dengan garis oranye di baris bawahnya (mockup 13 dan y/n). Kursor tampil selama menunggu jawaban.
+    Garis hanya tampil saat menunggu jawaban, lalu dihapus setelah Enter."""
+    if not sys.stdout.isatty():
+        return ask(prompt)
+    tampilkan_kursor()
+    # ESC 7 menyimpan posisi kursor, ESC 8 mengembalikannya ke baris prompt
+    sys.stdout.write(prompt + "\x1b7\n" + warna("━" * lebar_menu(), ORANYE) + "\x1b8")
+    sys.stdout.flush()
+    jawaban = input().strip()
+    sys.stdout.write("\x1b[K")  # kursor pindah ke baris garis setelah Enter: hapus garisnya
+    sys.stdout.flush()
+    sembunyikan_kursor()
+    return jawaban
 
 
 # Lebar tampilan tetap 52 kolom untuk semua layar. Semua layar memakai lebar_menu().
@@ -102,33 +152,48 @@ def list_usb_devices():
     return list(dict.fromkeys(re.findall(r"/dev/bus/usb/[0-9/]+", out)))
 
 
+PESAN_BANYAK_USB = "Ada lebih dari satu perangkat USB terhubung. Cabut yang lain, sisakan hp, lalu pilih 2 lagi."
+
+
+class PerangkatBanyak(Exception):
+    """Lebih dari satu perangkat USB terhubung. Program tidak memilih sendiri, tetapi berhenti dengan pesan."""
+
+
+def ada_banyak_usb():
+    """True kalau lebih dari satu perangkat USB terhubung. Kalau termux-usb belum ada, dicek lagi oleh run_worker."""
+    try:
+        return len(list_usb_devices()) > 1
+    except FbError:
+        return False
+
+
 def pick_device():
     devices = list_usb_devices()
     if not devices:
         print(tr("Hp belum terbaca lewat USB."))
         print(tr("Pastikan hp dalam mode fastboot, kabel OTG terpasang rapat, dan kabelnya bisa mengirim data."))
         return None
-    if len(devices) == 1:
-        return devices[0]
-    for i, d in enumerate(devices, 1):
-        print(f"{i}. {d}")
-    pilih = ask(tr("Pilih nomor perangkat: "))
-    if pilih.isdigit() and 1 <= int(pilih) <= len(devices):
-        return devices[int(pilih) - 1]
-    print(tr("Pilihan tidak valid."))
-    return None
+    if len(devices) > 1:
+        raise PerangkatBanyak()
+    return devices[0]
 
 
 def run_worker(args, tangkap=False):
     """Menjalankan flashmate.py --worker dengan izin USB dari termux-usb.
     tangkap=True (cek hp dari menu): keluaran worker tidak dicetak mentah, tetapi dikembalikan
-    sebagai (berhasil, teks) supaya menu yang menampilkannya. Pilihan perangkat tetap tampil jika ada lebih dari satu."""
+    sebagai (berhasil, teks) supaya menu yang menampilkannya. Kalau ada lebih dari satu perangkat USB,
+    tidak ada yang dipilih: program berhenti dengan pesan PESAN_BANYAK_USB."""
     if tangkap and not list_usb_devices():
         return False, tr("Hp belum terbaca lewat USB.")
     try:
         dev = pick_device()
     except FbError as e:
         pesan = tr("GAGAL: {e}", e=e)
+        if not tangkap:
+            print(pesan)
+        return False, pesan
+    except PerangkatBanyak:
+        pesan = tr(PESAN_BANYAK_USB)
         if not tangkap:
             print(pesan)
         return False, pesan
@@ -202,10 +267,11 @@ def tampilkan_item(nomor, teks, catatan=""):
     """Satu pilihan: nomor oranye, teks tebal, catatan abu-abu di bawahnya jika ada."""
     print(warna(nomor, ORANYE) + "  " + warna(teks, TEBAL))
     if catatan:
-        batas = lebar_menu() - 3
+        # Keterangan sejajar dengan nomor, seperti di mockup (bukan menjorok ke teks pilihan)
+        batas = lebar_menu()
         if len(catatan) > batas:
             catatan = "…" + catatan[-(batas - 1):]
-        print("   " + warna(catatan, ABU))
+        print(warna(catatan, ABU))
 
 
 def status_rom(state):
@@ -234,7 +300,11 @@ def tampilkan_menu_rom(state):
         if state.pesan_cek:
             for baris in textwrap.wrap(state.pesan_cek, lebar_menu()) or [""]:
                 print(warna(baris, TEBAL))
-            for baris in textwrap.wrap(tr("Sambungkan hp, lalu pilih 2 (cek hp)."), lebar_menu()):
+            if state.pesan_cek == tr(PESAN_BANYAK_USB):
+                hint = tr("Sisakan hp saja, lalu pilih 2 (cek hp).")
+            else:
+                hint = tr("Sambungkan hp, lalu pilih 2 (cek hp).")
+            for baris in textwrap.wrap(hint, lebar_menu()):
                 print(warna(baris, ABU))
     if state.folder:
         print(baris_info_potong("Folder", os.path.basename(state.folder.rstrip("/")) or state.folder))
@@ -281,7 +351,7 @@ def pilih_folder(state):
         print(tr("Tidak ada folder ROM di penyimpanan HP. Folder ROM harus berisi folder images dan flash_all.sh. "
                  "Ekstrak paket ROM dulu, lalu pilih 1 lagi."))
         return
-    pilih = ask(tr("Pilih: "))
+    pilih = ask_dengan_garis(tr("Pilih: "))
     if pilih in ("", "0"):
         return
     garis_abu()
@@ -360,6 +430,8 @@ class LayarPemeriksaan:
 
     def mulai(self):
         if sys.stdout.isatty():
+            sys.stdout.write("\033[?25l")  # kursor disembunyikan selama pemeriksaan berjalan
+            sys.stdout.flush()
             bersihkan_layar()
             self._tampil()
 
@@ -410,6 +482,7 @@ class LayarPemeriksaan:
                 b.append(baris_info_kanan("Sudah", tr("{ke} dari {total} file", ke=self.sudah, total=self.total_file)))
             for teks in textwrap.wrap(tr("Harap tunggu sampai selesai. Jangan tutup Termux."), lebar):
                 b.append(warna(teks, ABU))
+            b.append(warna("━" * lebar, ORANYE))  # garis penutup, seperti mockup 9
             return b
         r = self.hasil
         b.append(warna("─" * lebar, ABU))
@@ -548,10 +621,13 @@ def jalankan_rom(state):
     if state.blocked:
         print(tr("Flash tidak bisa dijalankan karena ada file korup atau hilang. Pilih folder ROM lagi."))
         return
+    if ada_banyak_usb():
+        print(tr(PESAN_BANYAK_USB))
+        return
     print(tr("Flash bisa menghapus data, jadi cadangkan dulu, sebelum melakukan flashing rom. "
              "Selama flashing rom berjalan, hp yang menjalankan Termux tidak boleh mati layarnya, ditutup, "
              "atau ditekan tombolnya."))
-    if ask(tr("Lanjutkan flash? (y/n) [n]: ")).lower() not in ("y", "ya"):
+    if ask_dengan_garis(tr("Lanjutkan flash? (y/n) [n]: ")).lower() not in ("y", "ya"):
         print(tr("Flash dibatalkan."))
         return
     hapus_rencana_gagal()
@@ -567,7 +643,7 @@ def menu_fastboot_rom():
     cek_fastboot(state)
     while True:
         tampilkan_menu_rom(state)
-        pilih = ask(tr("Pilih: "))
+        pilih = ask_pilihan(tr("Pilih: "))
         if pilih == "0":
             return
         if pilih == "1":
@@ -604,7 +680,7 @@ def main_menu():
             tampilkan_baris_menu_utama(nomor, tr(teks))
         print(warna("━" * lebar_menu(), ORANYE))
         print()
-        pilih = ask(tr("Pilih: "))
+        pilih = ask_pilihan(tr("Pilih: "))
         if pilih == "1":
             menu_fastboot_rom()
         elif pilih == "0":
