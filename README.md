@@ -31,6 +31,7 @@ Yang dibutuhkan:
 
 ## Isi repo
 
+- cek_usb.py: cek koneksi USB ke hp dalam mode fastboot, satu langkah tiap kali. Hanya membaca data dari hp. Jalankan: python3 flashmate-tool/cek_usb.py
 - flashmate.py: menu utama dan mode worker (dijalankan lewat termux-usb)
 - fbusb.py: protokol fastboot lewat USB
 - romscript.py: membaca flash_all.sh
