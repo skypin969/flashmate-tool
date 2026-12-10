@@ -6,6 +6,8 @@
 
 LOG="$HOME/flashmate-setup.log"
 JUMLAH=6
+# Berapa berkas paket yang diunduh bersamaan sebelum pkg memasangnya (lihat unduh_paralel).
+UNDUH_PARALEL=4
 # ukur_lebar: jumlah kolom yang tampil di Termux, paling besar 52 dan paling kecil 30.
 # Dibaca ulang tiap layar digambar, supaya ikut berubah saat huruf dicubit.
 ukur_lebar() {
@@ -76,16 +78,12 @@ label() {
   esac
 }
 
-# persen_font: persen unduh font dari ukuran file yang sudah ada di disk.
-# Kosong jika ukuran total tidak diketahui. Maksimal 99 sampai unduhan selesai.
+# persen_font: persen unduh font, dibaca dari berkas yang ditulis fontunduh.py.
+# Kosong jika belum ada. Maksimal 99 sampai unduhan selesai.
 persen_font() {
-  if [ -z "$TOTAL_FONT" ] || [ ! -f "$HOME/jbm.zip" ]; then
-    return 0
+  if [ -f "$HOME/.flashmate-persen-font" ]; then
+    cat "$HOME/.flashmate-persen-font"
   fi
-  ukuran=$(wc -c < "$HOME/jbm.zip" | tr -d ' ')
-  p=$(( ukuran * 100 / TOTAL_FONT ))
-  [ "$p" -gt 99 ] && p=99
-  echo "$p"
 }
 
 # hitung_pkg: dari daftar $HOME/.flashmate-uris, catat posisi log dan total ukuran.
@@ -96,20 +94,43 @@ hitung_pkg() {
   while read -r nama ukuran; do PKG_TOTAL=$((PKG_TOTAL + ukuran)); done < "$HOME/.flashmate-uris"
 }
 
-# siapkan_pkg <paket...>: daftar berkas yang akan diunduh apt beserta ukurannya.
-# Hanya membaca daftar dari apt, tidak mengunduh apa pun.
-siapkan_pkg() {
-  apt-get --print-uris -y install "$@" 2>/dev/null \
-    | sed -n "s/^'[^']*' \([^ ]*\) \([0-9][0-9]*\).*/\1 \2/p" > "$HOME/.flashmate-uris"
+# simpan_daftar <argumen apt>: baca daftar berkas dari apt, tanpa mengunduh apa pun.
+# Disimpan dua kali: .flashmate-uris (nama dan ukuran, untuk persen)
+# dan .flashmate-url (URL dan nama, untuk unduh_paralel).
+simpan_daftar() {
+  apt-get --print-uris -y "$@" 2>/dev/null > "$HOME/.flashmate-print"
+  sed -n "s/^'[^']*' \([^ ]*\) \([0-9][0-9]*\).*/\1 \2/p" "$HOME/.flashmate-print" > "$HOME/.flashmate-uris"
+  sed -n "s/^'\([^']*\)' \([^ ]*\) .*/\1 \2/p" "$HOME/.flashmate-print" > "$HOME/.flashmate-url"
   hitung_pkg
 }
 
-# siapkan_upgrade: sama seperti siapkan_pkg, untuk "pkg upgrade" (semua paket yang punya versi baru).
+# siapkan_pkg <paket...>: daftar berkas untuk "pkg install" paket itu.
+siapkan_pkg() {
+  simpan_daftar install "$@"
+}
+
+# siapkan_upgrade: daftar untuk "pkg upgrade" (semua paket yang punya versi baru).
 # Dipanggil setelah "pkg update" selesai, supaya daftarnya sudah terbaru.
 siapkan_upgrade() {
-  apt-get --print-uris -y upgrade 2>/dev/null \
-    | sed -n "s/^'[^']*' \([^ ]*\) \([0-9][0-9]*\).*/\1 \2/p" > "$HOME/.flashmate-uris"
-  hitung_pkg
+  simpan_daftar upgrade
+}
+
+# unduh_paralel: ambil berkas dari daftar .flashmate-url beberapa sekaligus (UNDUH_PARALEL),
+# lalu taruh di folder cache apt. Setelah itu pkg memasangnya dari cache, tanpa mengunduh lagi.
+# Berkas ditulis ke partial dengan nama yang sama seperti apt, lalu dipindah kalau sudah utuh.
+# Tidak menghentikan pemasangan: kalau curl tidak ada atau ada yang gagal, apt mengunduh sisanya sendiri.
+unduh_paralel() {
+  command -v curl >/dev/null 2>&1 || return 0
+  [ -s "$HOME/.flashmate-url" ] || return 0
+  FM_ARSIP="$PREFIX/var/cache/apt/archives"
+  export FM_ARSIP
+  mkdir -p "$FM_ARSIP/partial"
+  xargs -P "$UNDUH_PARALEL" -n 2 sh -c '
+    if [ ! -f "$FM_ARSIP/$2" ]; then
+      curl -fsSL -C - --retry 3 --connect-timeout 20 -o "$FM_ARSIP/partial/$2" "$1" \
+        && mv "$FM_ARSIP/partial/$2" "$FM_ARSIP/$2"
+    fi' sh < "$HOME/.flashmate-url" >> "$LOG" 2>&1
+  return 0
 }
 
 # persen_pkg: separuh pertama dari unduhan (byte yang sudah ada di cache apt),
@@ -283,10 +304,12 @@ langkah_index() {
 }
 
 langkah_upgrade() {
+  unduh_paralel
   pkg upgrade -y $OPSI
 }
 
 langkah_repo() {
+  unduh_paralel
   pkg install -y $OPSI git || return 1
   if [ -d "$HOME/flashmate-tool" ]; then
     git -C "$HOME/flashmate-tool" pull
@@ -296,55 +319,46 @@ langkah_repo() {
 }
 
 langkah_alat() {
-  pkg install -y $OPSI python libusb termux-api python-cryptography curl unzip
+  unduh_paralel
+  pkg install -y $OPSI python libusb termux-api curl unzip
 }
 
 langkah_pyusb() {
   pip install pyusb
 }
 
-# langkah_font: unduhan yang terputus dilanjutkan dari sisa berkas (-C -), dicoba sampai FONT_COBA kali.
-# Unduhan yang macet (di bawah 1 KB per detik selama 30 detik) dibatalkan lalu dicoba lagi.
-# Kalau semua percobaan gagal, fungsi ini gagal dan font dilewati. Sisa berkas tetap disimpan.
+# langkah_font: ambil satu file font dari zip lewat fontunduh.py (sekitar 1,5 MB, bukan 134 MB).
+# Dicoba sampai FONT_COBA kali. Kalau semua gagal, fungsi ini gagal dan font dilewati.
 FONT_COBA=5
+FONT_NAMA_ZIP="JetBrainsMonoNerdFont-Regular.ttf"
 langkah_font() {
   if [ -f "$HOME/.termux/font.ttf" ]; then
     echo "$(t "Font sudah ada, dilewati." "Font already exists, skipped.")"
     return 0
   fi
   mkdir -p "$HOME/.termux" || return 1
-  rm -f "$HOME/.flashmate-coba"
+  # Sisa zip dari cara lama (134 MB) dihapus supaya ruang penyimpanan tidak terpakai.
+  rm -f "$HOME/jbm.zip" "$HOME/.flashmate-coba"
   coba=1
   while [ "$coba" -le "$FONT_COBA" ]; do
     if [ "$coba" -gt 1 ]; then
       echo "$coba" > "$HOME/.flashmate-coba"
       sleep 3
     fi
-    curl -fL -C - --connect-timeout 20 --speed-limit 1000 --speed-time 30 -o "$HOME/jbm.zip" "$FONT_URL"
-    rc=$?
-    if [ "$rc" -eq 0 ] && unzip -o -j "$HOME/jbm.zip" "JetBrainsMonoNerdFont-Regular.ttf" -d "$HOME/.termux" \
-       && mv "$HOME/.termux/JetBrainsMonoNerdFont-Regular.ttf" "$HOME/.termux/font.ttf"; then
-      rm -f "$HOME/jbm.zip" "$HOME/.flashmate-coba"
+    if python3 "$HOME/flashmate-tool/fontunduh.py" "$FONT_URL" "$FONT_NAMA_ZIP" \
+         "$HOME/.termux/font.ttf" "$HOME/.flashmate-persen-font"; then
+      rm -f "$HOME/.flashmate-coba" "$HOME/.flashmate-persen-font"
       termux-reload-settings
       return 0
     fi
-    # Berkas rusak, atau server tidak bisa melanjutkan (kode 22 dan 33): mulai ulang dari nol.
-    if [ "$rc" -eq 0 ] || [ "$rc" -eq 22 ] || [ "$rc" -eq 33 ]; then
-      rm -f "$HOME/jbm.zip"
-    fi
     coba=$((coba + 1))
   done
-  rm -f "$HOME/.flashmate-coba"
+  rm -f "$HOME/.flashmate-coba" "$HOME/.flashmate-persen-font"
   return 1
 }
 
-# jalankan_font: ukuran font diambil dulu dari header HTTP supaya persen bisa dihitung.
-# Kalau semua percobaan gagal, font dilewati dan pemasangan tetap dianggap selesai.
+# jalankan_font: kalau semua percobaan gagal, font dilewati dan pemasangan tetap dianggap selesai.
 jalankan_font() {
-  TOTAL_FONT=""
-  if [ ! -f "$HOME/.termux/font.ttf" ]; then
-    TOTAL_FONT=$(curl -sIL --connect-timeout 20 "$FONT_URL" 2>/dev/null | tr -d '\r' | grep -i '^content-length:' | tail -n 1 | tr -dc '0-9')
-  fi
   if ! jalankan 6 langkah_font; then
     FONT_DILEWATI=1
   fi
@@ -367,7 +381,7 @@ siapkan_pkg git
 jalankan 3 langkah_repo || gagal 3
 PKG_TOTAL=0
 gambar 4 jalan 0
-siapkan_pkg python libusb termux-api python-cryptography curl unzip
+siapkan_pkg python libusb termux-api curl unzip
 jalankan 4 langkah_alat || gagal 4
 jalankan 5 langkah_pyusb || gagal 5
 jalankan_font
