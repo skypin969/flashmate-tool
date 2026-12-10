@@ -308,11 +308,20 @@ langkah_upgrade() {
   pkg upgrade -y $OPSI
 }
 
+# langkah_repo: ambil atau perbarui repo. Folder ini hanya berisi kode, pengaturan ada di ~/.config.
+# Kalau folder ada tapi bukan repo git, folder itu dipindah ke flashmate-tool-lama-<waktu> dulu (tidak dihapus).
+# Kalau "git pull" gagal (misalnya berkas lama di folder bentrok dengan isi GitHub),
+# folder disamakan persis dengan GitHub lewat "git reset --hard origin/main".
 langkah_repo() {
   unduh_paralel
   pkg install -y $OPSI git || return 1
-  if [ -d "$HOME/flashmate-tool" ]; then
-    git -C "$HOME/flashmate-tool" pull
+  if [ -d "$HOME/flashmate-tool" ] && [ ! -d "$HOME/flashmate-tool/.git" ]; then
+    mv "$HOME/flashmate-tool" "$HOME/flashmate-tool-lama-$(date +%s)" || return 1
+  fi
+  if [ -d "$HOME/flashmate-tool/.git" ]; then
+    git -C "$HOME/flashmate-tool" pull && return 0
+    git -C "$HOME/flashmate-tool" fetch origin && \
+      git -C "$HOME/flashmate-tool" reset --hard origin/main
   else
     git clone https://github.com/skypin969/flashmate-tool.git "$HOME/flashmate-tool"
   fi
