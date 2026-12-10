@@ -19,26 +19,10 @@ from fbusb import FbError
 from romscript import FileRomSource, human, list_scripts
 
 SELF = os.path.abspath(__file__)
-SETTINGS_FILE = os.path.join(os.path.expanduser("~"), ".config", "flashmate-tool", "pengaturan.json")
-TARGET_FILE = os.path.join(os.path.dirname(SETTINGS_FILE), "target.json")
+TARGET_FILE = os.path.join(os.path.expanduser("~"), ".config", "flashmate-tool", "target.json")
 
 # Nama pasar dari codename, sama seperti di Flashmate. Codename yang belum ada di sini tampil apa adanya.
 NAMA_PERANGKAT = {"spinel": "Redmi Note 15 4G", "malachite": "Poco X7 5G"}
-
-
-def mode_uji_aktif():
-    """Mode uji seperti di Flashmate: nonaktif (flash sungguhan) jika belum pernah diatur."""
-    try:
-        with open(SETTINGS_FILE, encoding="utf-8") as f:
-            return bool(json.load(f).get("mode_uji", False))
-    except (OSError, ValueError, AttributeError):
-        return False
-
-
-def simpan_mode_uji(on):
-    os.makedirs(os.path.dirname(SETTINGS_FILE), exist_ok=True)
-    with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
-        json.dump({"mode_uji": bool(on)}, f)
 
 
 def ask(prompt):
@@ -160,44 +144,19 @@ def cek_fastboot(state):
     state.target = baca_target()
 
 
-def menu_pengaturan():
-    """Pengaturan MODE UJI, seperti layar MODE UJI di Flashmate. Pilihan disimpan dan dipakai saat JALANKAN."""
-    print("\n=== PENGATURAN: MODE UJI ===")
-    print(f"Sekarang: {'AKTIF' if mode_uji_aktif() else 'NONAKTIF'}")
-    print("1. AKTIF: hanya memeriksa dan menulis langkah di log. Tidak ada data yang dikirim ke hp target.")
-    print("2. NONAKTIF: flash sungguhan, semua data akan dikirim ke hp target.")
-    print("0. Kembali")
-    print("Pilih mode, sebelum menjalankan.")
-    pilih = ask("Pilih: ")
-    if pilih not in ("1", "2"):
-        return
-    try:
-        simpan_mode_uji(pilih == "1")
-    except OSError as e:
-        print(f"GAGAL menyimpan pengaturan: {e}")
-        return
-    print("Mode uji: AKTIF" if pilih == "1" else "Mode uji: NONAKTIF")
-
-
 def jalankan_rom(state):
-    """JALANKAN seperti di Flashmate: mode uji memakai konfirmasi biasa, flash sungguhan memakai FLASH."""
+    """JALANKAN: flash sungguhan, hanya setelah pengguna mengetik FLASH."""
     if not state.folder:
         print("Pilih folder ROM dulu (menu 1).")
         return
     if state.blocked:
         print("Flash tidak bisa dijalankan karena ada file korup atau hilang. Pilih folder ROM lagi.")
         return
-    if mode_uji_aktif():
-        if ask("Mode uji: tidak ada data yang dikirim ke perangkat. Lanjutkan? Ketik YA (ketik lain untuk batal): ") == "YA":
-            run_worker(["rom-run", state.folder, "uji"])
-        else:
-            print("Mode uji dibatalkan.")
-        return
     print("Flash bisa menghapus data, jadi cadangkan dulu, sebelum melakukan flashing rom. "
           "Selama flashing rom berjalan, hp yang menjalankan Termux tidak boleh mati layarnya, ditutup, "
           "atau ditekan tombolnya.")
     if ask("Ketik FLASH untuk flash sungguhan (ketik lain untuk batal): ") == "FLASH":
-        run_worker(["rom-run", state.folder, "flash"])
+        run_worker(["rom-run", state.folder])
     else:
         print("Flash dibatalkan.")
 
@@ -218,8 +177,7 @@ def menu_fastboot_rom():
             print("Status : DIBLOKIR (ada file korup atau hilang)" if state.blocked else "Status : siap")
         print("1. Pilih folder ROM (file diperiksa otomatis)")
         print("2. Cek hp dalam mode fastboot")
-        print("3. Pengaturan")
-        print("4. Jalankan")
+        print("3. Jalankan")
         print("0. Kembali")
         pilih = ask("Pilih: ")
         if pilih == "1":
@@ -227,8 +185,6 @@ def menu_fastboot_rom():
         elif pilih == "2":
             cek_fastboot(state)
         elif pilih == "3":
-            menu_pengaturan()
-        elif pilih == "4":
             jalankan_rom(state)
         elif pilih == "0":
             return
@@ -272,8 +228,8 @@ def worker_main(args):
             print(f"Antirollback perangkat: {dev.anti}")
             print(f"Status CRC: {'aktif' if dev.crc else 'tidak aktif'}")
             return 0
-        if args[:1] == ["rom-run"] and len(args) == 3 and args[2] in ("uji", "flash"):
-            folder, mode = args[1], args[2]
+        if args[:1] == ["rom-run"] and len(args) == 2:
+            folder = args[1]
             src = FileRomSource(folder)
             scripts = list_scripts(src)
             if not scripts:
@@ -285,7 +241,7 @@ def worker_main(args):
             if plan.errors:
                 print("Rencana tidak dijalankan karena ada error di atas.")
                 return 1
-            romplan.run_plan(fb, src, plan, dry=(mode == "uji"), log=print)
+            romplan.run_plan(fb, src, plan, log=print)
             return 0
         print("Perintah worker tidak dikenal.")
         return 2

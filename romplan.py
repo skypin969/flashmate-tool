@@ -210,7 +210,7 @@ def _guarded(checked, label, log, block):
         log(f"   Gagal, dilewati (script asli juga tidak mengecek langkah ini): {e}")
 
 
-def flash_image(fb, path, part, max_dl, dry, log):
+def flash_image(fb, path, part, max_dl, log):
     """Kirim satu gambar ke partisi [part]. File biasa yang muat dikirim apa adanya, selain itu dipecah sparse."""
     size = os.path.getsize(path)
     if size <= 0:
@@ -226,16 +226,12 @@ def flash_image(fb, path, part, max_dl, dry, log):
 
     if parts is None:
         log(f"   1 bagian, dikirim apa adanya ({human(size)})")
-        if dry:
-            return
         with open(path, "rb") as f:
             fb.download(size, f)
         fb.flash(part)
         return
 
     log(f"   {len(parts)} bagian, batas tiap bagian {human(max_dl)}")
-    if dry:
-        return
     with open(path, "rb") as fh:
         for i, p in enumerate(parts):
             log(f"   Kirim bagian {i + 1}/{len(parts)} ({human(p.size)})")
@@ -243,8 +239,8 @@ def flash_image(fb, path, part, max_dl, dry, log):
             fb.flash(part)
 
 
-def run_plan(fb, src, plan, dry, log):
-    """Menjalankan rencana. dry = True hanya mencatat langkah (getvar tetap dibaca, tidak ada tulis)."""
+def run_plan(fb, src, plan, log):
+    """Menjalankan rencana sampai selesai. Langkah yang dicek script berhenti proses jika gagal."""
     dev = plan.device
     total = len(plan.steps)
     for idx, step in enumerate(plan.steps):
@@ -253,45 +249,24 @@ def run_plan(fb, src, plan, dry, log):
             t = fb.getvar(f"partition-type:{step.part}") or ""
             if t not in step.types:
                 log(f"{tag} Partisi {step.part} bertipe '{t}', tidak dihapus")
-            elif dry:
-                log(f"{tag} [UJI] {describe(step)} (tipe {t})")
             else:
                 _guarded(True, f"{tag} {describe(step)} (tipe {t})", log, lambda: fb.erase(step.part))
         elif isinstance(step, Erase):
-            if dry:
-                log(f"{tag} [UJI] {describe(step)}")
-            else:
-                _guarded(step.checked, f"{tag} {describe(step)}", log, lambda: fb.erase(step.part))
+            _guarded(step.checked, f"{tag} {describe(step)}", log, lambda: fb.erase(step.part))
         elif isinstance(step, Flash):
             size = src.size(step.file)
             path = src.full(step.file)
-            if dry:
-                log(f"{tag} [UJI] {describe(step)} ({human(size)})")
-                flash_image(fb, path, step.part, dev.max_download, True, log)
-            else:
-                _guarded(
-                    step.checked,
-                    f"{tag} {describe(step)} ({human(size)})",
-                    log,
-                    lambda: flash_image(fb, path, step.part, dev.max_download, False, log),
-                )
+            _guarded(
+                step.checked,
+                f"{tag} {describe(step)} ({human(size)})",
+                log,
+                lambda: flash_image(fb, path, step.part, dev.max_download, log),
+            )
         elif isinstance(step, SetActive):
-            if dry:
-                log(f"{tag} [UJI] {describe(step)}")
-            else:
-                # Gagal = berhenti sebelum oem dan reboot
-                _guarded(True, f"{tag} {describe(step)}", log, lambda: fb.set_active(step.slot))
+            # Gagal = berhenti sebelum oem dan reboot
+            _guarded(True, f"{tag} {describe(step)}", log, lambda: fb.set_active(step.slot))
         elif isinstance(step, Oem):
-            if dry:
-                log(f"{tag} [UJI] {describe(step)}")
-            else:
-                _guarded(False, f"{tag} {describe(step)}", log, lambda: fb.oem(step.cmd))
+            _guarded(False, f"{tag} {describe(step)}", log, lambda: fb.oem(step.cmd))
         elif isinstance(step, Reboot):
-            if dry:
-                log(f"{tag} [UJI] {describe(step)}")
-            else:
-                _guarded(step.checked, f"{tag} {describe(step)}", log, lambda: fb.reboot())
-    if dry:
-        log("Mode uji selesai. Tidak ada data yang dikirim ke perangkat.")
-    else:
-        log("Semua langkah selesai.")
+            _guarded(step.checked, f"{tag} {describe(step)}", log, lambda: fb.reboot())
+    log("Semua langkah selesai.")

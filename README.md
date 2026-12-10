@@ -24,7 +24,7 @@ Yang dibutuhkan:
 
 ## Menu
 
-- 1. FLASH FASTBOOT ROM: pilih folder ROM hasil ekstrak (file diperiksa otomatis), cek hp dalam mode fastboot, pengaturan mode uji (AKTIF: tidak ada data dikirim; NONAKTIF: flash sungguhan), lalu JALANKAN. Flash sungguhan minta ketik FLASH
+- 1. FLASH FASTBOOT ROM: pilih folder ROM hasil ekstrak (file diperiksa otomatis), cek hp dalam mode fastboot, lalu JALANKAN. JALANKAN minta ketik FLASH
 - 2. FLASH FILE IMG: belum dibuat
 - 3. ADB SIDELOAD: belum dibuat
 - 4. KIRIM FILE: belum dibuat
