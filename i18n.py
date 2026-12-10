@@ -333,4 +333,10 @@ EN = {
     "Catatan: log tidak bisa dibuat sebagai file ({e}).": "Note: the log could not be created as a file ({e}).",
     "terlalu banyak file dengan nama yang sama": "too many files with the same name",
     "Log disimpan ke: {jalur}": "Log saved to: {jalur}",
+    "{label}: {e}": "{label}: {e}",
+    "Hp belum selesai di-flash.": "The phone has not finished flashing.",
+    "Pasang ulang kabel OTG dengan rapat, lalu pilih 2 (cek hp).":
+        "Plug the OTG cable back in firmly, then choose 2 (check phone).",
+    "Jika sudah terbaca, pilih 3 (Jalankan) untuk flash dari awal.":
+        "If it is read, choose 3 (Run) to flash from the beginning.",
 }

@@ -234,11 +234,17 @@ def run_worker(args, tangkap=False, batas=None):
         return False, pesan
     if dev is None:
         return False, ""
-    cmd = " ".join([f"python3 {shlex.quote(SELF)} --worker"] + [shlex.quote(a) for a in args])
+    # -u: keluaran worker tidak ditahan di buffer, jadi tiap baris langsung sampai ke sini.
+    cmd = " ".join([f"python3 -u {shlex.quote(SELF)} --worker"] + [shlex.quote(a) for a in args])
     if not tangkap:
         catat_usb("-r", f"mulai, {dev}")
-        hasil_r = subprocess.run(["termux-usb", "-r", "-E", "-e", cmd, dev])
-        catat_usb("-r", f"selesai, kode {hasil_r.returncode}")
+        # Keluaran worker dibaca baris demi baris lalu dicetak, supaya teks flash langsung tampil di layar.
+        proses = subprocess.Popen(["termux-usb", "-r", "-E", "-e", cmd, dev],
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        for baris in proses.stdout:
+            print(baris, end="", flush=True)
+        kode = proses.wait()
+        catat_usb("-r", f"selesai, kode {kode}")
         return True, ""
     catat_usb("-r", f"mulai, {dev}")
     posisi = fbusb.posisi_log()
@@ -867,7 +873,16 @@ def _jalankan_perintah(args, cetak):
                 tandai_rencana_gagal()
                 cetak(tr("Rencana tidak dijalankan karena ada error di atas."))
                 return 1
-            romplan.run_plan(fb, src, plan, log=cetak)
+            try:
+                romplan.run_plan(fb, src, plan, log=cetak)
+            except FbError as e:
+                # Flash berhenti di tengah: hp belum lengkap, jadi petunjuknya flash dari awal.
+                cetak(tr("GAGAL: {e}", e=e))
+                cetak("")
+                cetak(tr("Hp belum selesai di-flash."))
+                cetak(tr("Pasang ulang kabel OTG dengan rapat, lalu pilih 2 (cek hp)."))
+                cetak(tr("Jika sudah terbaca, pilih 3 (Jalankan) untuk flash dari awal."))
+                return 1
             return 0
         cetak(tr("Perintah worker tidak dikenal."))
         return 2
