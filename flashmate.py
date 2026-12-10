@@ -38,7 +38,8 @@ def ask(prompt):
     return input(prompt).strip()
 
 
-# Tampilan menu mengikuti mockup: lebar 52 kolom. Warna ANSI hanya dipakai jika keluaran berupa terminal.
+# Lebar maksimal tampilan 52 kolom. Semua layar memakai lebar_menu(): ikut jumlah kolom Termux.
+# Warna ANSI hanya dipakai jika keluaran berupa terminal.
 LEBAR = 52
 
 
@@ -87,11 +88,11 @@ def jeda():
 
 
 def garis_abu():
-    print(warna("─" * LEBAR, ABU))
+    print(warna("─" * lebar_menu(), ABU))
 
 
 def garis_oranye():
-    print(warna("━" * LEBAR, ORANYE))
+    print(warna("━" * lebar_menu(), ORANYE))
 
 
 def list_usb_devices():
@@ -183,24 +184,24 @@ def reset_folder(state):
 
 def tampilkan_header_rom():
     kiri, kanan = "FLASHMATE", "FLASH FASTBOOT ROM"
-    print(warna(kiri, ORANYE) + " " * (LEBAR - len(kiri) - len(kanan)) + warna(kanan, TEBAL))
+    print(warna(kiri, ORANYE) + " " * (lebar_menu() - len(kiri) - len(kanan)) + warna(kanan, TEBAL))
     garis_oranye()
 
 
 def tampilkan_info(label, nilai):
     """Satu baris info: label abu-abu di kiri, nilai tebal di kanan."""
     kiri = tr(label)
-    batas = LEBAR - len(kiri) - 1
+    batas = lebar_menu() - len(kiri) - 1
     if len(nilai) > batas:
         nilai = "…" + nilai[-(batas - 1):]
-    print(warna(kiri, ABU) + " " * (LEBAR - len(kiri) - len(nilai)) + warna(nilai, TEBAL))
+    print(warna(kiri, ABU) + " " * (lebar_menu() - len(kiri) - len(nilai)) + warna(nilai, TEBAL))
 
 
 def tampilkan_item(nomor, teks, catatan=""):
     """Satu pilihan: nomor oranye, teks tebal, catatan abu-abu di bawahnya jika ada."""
     print(warna(nomor, ORANYE) + "  " + warna(teks, TEBAL))
     if catatan:
-        batas = LEBAR - 3
+        batas = lebar_menu() - 3
         if len(catatan) > batas:
             catatan = "…" + catatan[-(batas - 1):]
         print("   " + warna(catatan, ABU))
