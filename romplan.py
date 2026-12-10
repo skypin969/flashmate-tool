@@ -5,6 +5,7 @@ import re
 from dataclasses import dataclass, field
 
 import sparse
+from i18n import tr
 from fbusb import FbError, read_max_download
 from romscript import Erase, EraseIfRawOrExt4, Flash, Oem, Reboot, SetActive, describe, human, parse_script
 from verify import keys_for
@@ -113,8 +114,8 @@ def _crc_mismatches(src, steps, dev):
         count = planned[s.file]
         if count != expected and s.file not in reported:
             reported.add(s.file)
-            mine = "tidak bisa dihitung" if count < 0 else f"{count} bagian"
-            out.append(f"{s.file}: daftar paket {expected} bagian, perangkat ini {mine}")
+            mine = tr("tidak bisa dihitung") if count < 0 else tr("{n} bagian", n=count)
+            out.append(tr("{file}: daftar paket {expected} bagian, perangkat ini {mine}", file=s.file, expected=expected, mine=mine))
     return out
 
 
@@ -122,26 +123,26 @@ def build_plan(src, script, dev, rom):
     """Membuat rencana. Jika errors tidak kosong, rencana tidak boleh dijalankan."""
     text = src.read_text(script)
     if text is None:
-        return RomPlan(script, rom, [], [f"Script {script} tidak ditemukan"], dev)
+        return RomPlan(script, rom, [], [tr("Script {script} tidak ditemukan", script=script)], dev)
     parsed = parse_script(text)
-    errors = [f"Baris script tidak dikenali: {line}" for line in parsed.errors]
+    errors = [tr("Baris script tidak dikenali: {line}", line=line) for line in parsed.errors]
 
     pattern = parsed.product_regex
     if pattern is None:
-        errors.append("Script tidak punya pengecekan codename, flash diblokir")
+        errors.append(tr("Script tidak punya pengecekan codename, flash diblokir"))
     elif not dev.product:
-        errors.append("Codename perangkat tidak terbaca, flash diblokir")
+        errors.append(tr("Codename perangkat tidak terbaca, flash diblokir"))
     else:
         try:
             cocok = re.fullmatch(pattern, f"product: {dev.product}") is not None
         except re.error:
             cocok = False
         if not cocok:
-            errors.append(f"Codename tidak cocok: paket untuk '{pattern}', perangkat '{dev.product}'")
+            errors.append(tr("Codename tidak cocok: paket untuk '{pattern}', perangkat '{product}'", pattern=pattern, product=dev.product))
 
     cur_anti = _to_int(src.read_text("images/anti_version.txt"))
     if dev.anti > cur_anti:
-        errors.append(f"Antirollback perangkat ({dev.anti}) lebih tinggi dari paket ({cur_anti}), flash diblokir")
+        errors.append(tr("Antirollback perangkat ({anti}) lebih tinggi dari paket ({cur}), flash diblokir", anti=dev.anti, cur=cur_anti))
 
     steps = []
     for s in parsed.steps:
@@ -149,7 +150,7 @@ def build_plan(src, script, dev, rom):
             if s.only_if_crc and not dev.crc:
                 continue
             if not src.exists(s.file):
-                errors.append(f"File {s.file} untuk {s.part} tidak ada di paket")
+                errors.append(tr("File {file} untuk {part} tidak ada di paket", file=s.file, part=s.part))
         steps.append(s)
 
     # Daftar CRC paket hanya dikirim jika pemotongan file di perangkat ini cocok dengan daftar itu
@@ -159,34 +160,34 @@ def build_plan(src, script, dev, rom):
         bad = _crc_mismatches(src, steps, dev)
         if not bad:
             notes.append(
-                f"Pemotongan file cocok dengan daftar pemeriksa CRC paket (batas perangkat {human(dev.max_download)}). "
-                "Daftar dikirim, bootloader ikut memeriksa."
+                tr("Pemotongan file cocok dengan daftar pemeriksa CRC paket (batas perangkat {batas}). "
+                   "Daftar dikirim, bootloader ikut memeriksa.", batas=human(dev.max_download))
             )
         else:
             final = [s for s in steps if not (isinstance(s, Flash) and s.only_if_crc)]
             notes.append(
-                "PERINGATAN: daftar pemeriksa CRC paket TIDAK dikirim ke perangkat, karena pemotongan file "
-                f"dengan batas perangkat ini ({human(dev.max_download)}) tidak cocok dengan daftar itu:"
+                tr("PERINGATAN: daftar pemeriksa CRC paket TIDAK dikirim ke perangkat, karena pemotongan file "
+                   "dengan batas perangkat ini ({batas}) tidak cocok dengan daftar itu:", batas=human(dev.max_download))
             )
             notes.extend(f"  {b}" for b in bad)
             notes.append(
-                "Akibatnya bootloader tidak memeriksa setiap bagian saat flash. Flash tetap berjalan dengan "
-                "batas perangkat. Isi file sudah diperiksa aplikasi sebelum flash, tetapi tidak diperiksa lagi saat dikirim."
+                tr("Akibatnya bootloader tidak memeriksa setiap bagian saat flash. Flash tetap berjalan dengan "
+                   "batas perangkat. Isi file sudah diperiksa aplikasi sebelum flash, tetapi tidak diperiksa lagi saat dikirim.")
             )
     return RomPlan(script, rom, final, errors, dev, notes)
 
 
 def describe_plan(p, src):
     lines = [
-        f"Paket: {p.rom}",
-        f"Skrip: {p.script}",
-        f"Perangkat: {p.device.product} (serial {p.device.serial})",
+        tr("Paket: {rom}", rom=p.rom),
+        tr("Skrip: {script}", script=p.script),
+        tr("Perangkat: {product} (serial {serial})", product=p.device.product, serial=p.device.serial),
     ]
     if p.errors:
-        lines += ["", "TIDAK BISA DIJALANKAN:"] + [f"- {e}" for e in p.errors]
+        lines += ["", tr("TIDAK BISA DIJALANKAN:")] + [f"- {e}" for e in p.errors]
     if p.notes:
-        lines += ["", "CATATAN:"] + p.notes
-    lines += ["", f"Langkah ({len(p.steps)}):"]
+        lines += ["", tr("CATATAN:")] + p.notes
+    lines += ["", tr("Langkah ({n}):", n=len(p.steps))]
     total = 0
     for i, s in enumerate(p.steps, 1):
         text = f"{i}. {describe(s)}"
@@ -195,7 +196,7 @@ def describe_plan(p, src):
             total += sz
             text += f" ({human(sz)})"
         lines.append(text)
-    lines += ["", f"Total file yang dikirim: {human(total)}"]
+    lines += ["", tr("Total file yang dikirim: {total}", total=human(total))]
     return "\n".join(lines)
 
 
@@ -206,15 +207,15 @@ def _guarded(checked, label, log, block):
         log("   OK")
     except FbError as e:
         if checked:
-            raise FbError(f"{label} GAGAL: {e}") from e
-        log(f"   Gagal, dilewati (script asli juga tidak mengecek langkah ini): {e}")
+            raise FbError(tr("{label} GAGAL: {e}", label=label, e=e)) from e
+        log(tr("   Gagal, dilewati (script asli juga tidak mengecek langkah ini): {e}", e=e))
 
 
 def flash_image(fb, path, part, max_dl, log):
     """Kirim satu gambar ke partisi [part]. File biasa yang muat dikirim apa adanya, selain itu dipecah sparse."""
     size = os.path.getsize(path)
     if size <= 0:
-        raise FbError(f"Ukuran file untuk {part} tidak terbaca")
+        raise FbError(tr("Ukuran file untuk {part} tidak terbaca", part=part))
     try:
         m = sparse.scan(path)
         if not m.is_sparse and size <= max_dl:
@@ -225,16 +226,16 @@ def flash_image(fb, path, part, max_dl, log):
         raise FbError(str(e)) from e
 
     if parts is None:
-        log(f"   1 bagian, dikirim apa adanya ({human(size)})")
+        log(tr("   1 bagian, dikirim apa adanya ({size})", size=human(size)))
         with open(path, "rb") as f:
             fb.download(size, f)
         fb.flash(part)
         return
 
-    log(f"   {len(parts)} bagian, batas tiap bagian {human(max_dl)}")
+    log(tr("   {n} bagian, batas tiap bagian {batas}", n=len(parts), batas=human(max_dl)))
     with open(path, "rb") as fh:
         for i, p in enumerate(parts):
-            log(f"   Kirim bagian {i + 1}/{len(parts)} ({human(p.size)})")
+            log(tr("   Kirim bagian {i}/{n} ({size})", i=i + 1, n=len(parts), size=human(p.size)))
             fb.download(p.size, sparse.PartReader(p, fh))
             fb.flash(part)
 
@@ -248,25 +249,25 @@ def run_plan(fb, src, plan, log):
         if isinstance(step, EraseIfRawOrExt4):
             t = fb.getvar(f"partition-type:{step.part}") or ""
             if t not in step.types:
-                log(f"{tag} Partisi {step.part} bertipe '{t}', tidak dihapus")
+                log(tr("{tag} Partisi {part} bertipe '{t}', tidak dihapus", tag=tag, part=step.part, t=t))
             else:
-                _guarded(True, f"{tag} {describe(step)} (tipe {t})", log, lambda: fb.erase(step.part))
+                _guarded(True, tr("{tag} {desc} (tipe {t})", tag=tag, desc=describe(step), t=t), log, lambda: fb.erase(step.part))
         elif isinstance(step, Erase):
-            _guarded(step.checked, f"{tag} {describe(step)}", log, lambda: fb.erase(step.part))
+            _guarded(step.checked, tr("{tag} {desc}", tag=tag, desc=describe(step)), log, lambda: fb.erase(step.part))
         elif isinstance(step, Flash):
             size = src.size(step.file)
             path = src.full(step.file)
             _guarded(
                 step.checked,
-                f"{tag} {describe(step)} ({human(size)})",
+                tr("{tag} {desc} ({ukuran})", tag=tag, desc=describe(step), ukuran=human(size)),
                 log,
                 lambda: flash_image(fb, path, step.part, dev.max_download, log),
             )
         elif isinstance(step, SetActive):
             # Gagal = berhenti sebelum oem dan reboot
-            _guarded(True, f"{tag} {describe(step)}", log, lambda: fb.set_active(step.slot))
+            _guarded(True, tr("{tag} {desc}", tag=tag, desc=describe(step)), log, lambda: fb.set_active(step.slot))
         elif isinstance(step, Oem):
-            _guarded(False, f"{tag} {describe(step)}", log, lambda: fb.oem(step.cmd))
+            _guarded(False, tr("{tag} {desc}", tag=tag, desc=describe(step)), log, lambda: fb.oem(step.cmd))
         elif isinstance(step, Reboot):
-            _guarded(step.checked, f"{tag} {describe(step)}", log, lambda: fb.reboot())
-    log("Semua langkah selesai.")
+            _guarded(step.checked, tr("{tag} {desc}", tag=tag, desc=describe(step)), log, lambda: fb.reboot())
+    log(tr("Semua langkah selesai."))

@@ -12,6 +12,7 @@ import shlex
 import subprocess
 import sys
 
+from i18n import tr
 import fbusb
 import romplan
 import verify
@@ -29,8 +30,8 @@ def ask(prompt):
     return input(prompt).strip()
 
 
-# Tampilan menu mengikuti mockup: lebar 50 kolom. Warna ANSI hanya dipakai jika keluaran berupa terminal.
-LEBAR = 50
+# Tampilan menu mengikuti mockup: lebar 52 kolom. Warna ANSI hanya dipakai jika keluaran berupa terminal.
+LEBAR = 52
 ORANYE = "1;38;5;208"
 BIRU = "96"
 ABU = "90"
@@ -57,14 +58,13 @@ def tampilkan_pilihan(nomor, teks, catatan=""):
 def tampilkan_judul_menu_utama():
     """Judul menu utama seperti mockup V1: FLASHMATE di kiri, TOOL di kanan, garis oranye."""
     kiri, kanan = "FLASHMATE", "TOOL"
-    print()
     print(warna(kiri, ORANYE) + " " * (LEBAR - len(kiri) - len(kanan)) + warna(kanan, TEBAL))
     print(warna("━" * LEBAR, ORANYE))
     print()
 
 
 def tampilkan_baris_menu_utama(nomor, teks):
-    """Satu baris menu seperti mockup V1: nomor oranye, teks tebal, panah di kolom ke-50."""
+    """Satu baris menu seperti mockup V1: nomor oranye, teks tebal, panah di kolom ke-52."""
     spasi = " " * (LEBAR - len(nomor) - 2 - len(teks) - 1)
     print(warna(nomor, ORANYE) + "  " + warna(teks, TEBAL) + spasi + warna("\uf054", ABU))
 
@@ -78,15 +78,15 @@ def bersihkan_layar():
 
 def jeda():
     """Menahan hasil aksi di layar sampai Enter ditekan, sebelum menu digambar ulang."""
-    ask("\nTekan Enter untuk kembali ke menu...")
+    ask(tr("\nTekan Enter untuk kembali ke menu..."))
 
 
 def tampilkan_kartu(baris):
-    """Kartu dengan tepi, lebar 50 kolom. baris = daftar pasangan (label, nilai)."""
+    """Kartu dengan tepi, lebar 52 kolom. baris = daftar pasangan (label, nilai)."""
     dalam = LEBAR - 2
     print(warna("┌" + "─" * dalam + "┐", ABU))
     for label, nilai in baris:
-        kiri = f" {label:<16}"
+        kiri = f" {tr(label):<16}"
         batas = dalam - len(kiri)
         if len(nilai) > batas:
             nilai = "…" + nilai[-(batas - 1):]
@@ -99,24 +99,24 @@ def list_usb_devices():
     try:
         out = subprocess.run(["termux-usb", "-l"], capture_output=True, text=True).stdout
     except FileNotFoundError as e:
-        raise FbError("termux-usb tidak ditemukan. Pasang Termux:API dan paket termux-api (lihat README).") from e
+        raise FbError(tr("termux-usb tidak ditemukan. Pasang Termux:API dan paket termux-api (lihat README).")) from e
     return list(dict.fromkeys(re.findall(r"/dev/bus/usb/[0-9/]+", out)))
 
 
 def pick_device():
     devices = list_usb_devices()
     if not devices:
-        print("Hp belum terbaca lewat USB.")
-        print("Pastikan hp dalam mode fastboot, kabel OTG terpasang rapat, dan kabelnya bisa mengirim data.")
+        print(tr("Hp belum terbaca lewat USB."))
+        print(tr("Pastikan hp dalam mode fastboot, kabel OTG terpasang rapat, dan kabelnya bisa mengirim data."))
         return None
     if len(devices) == 1:
         return devices[0]
     for i, d in enumerate(devices, 1):
         print(f"{i}. {d}")
-    pilih = ask("Pilih nomor perangkat: ")
+    pilih = ask(tr("Pilih nomor perangkat: "))
     if pilih.isdigit() and 1 <= int(pilih) <= len(devices):
         return devices[int(pilih) - 1]
-    print("Pilihan tidak valid.")
+    print(tr("Pilihan tidak valid."))
     return None
 
 
@@ -125,7 +125,7 @@ def run_worker(args):
     try:
         dev = pick_device()
     except FbError as e:
-        print(f"GAGAL: {e}")
+        print(tr("GAGAL: {e}", e=e))
         return
     if dev is None:
         return
@@ -147,31 +147,31 @@ def show_progress(name, done, size):
 
 
 def pilih_folder(state):
-    path = ask("Folder paket ROM hasil ekstrak (contoh /sdcard/Download/ROM): ").strip("'\" ")
+    path = ask(tr("Folder paket ROM hasil ekstrak (contoh /sdcard/Download/ROM): ")).strip("'\" ")
     path = os.path.expanduser(path)
     if not os.path.isdir(path):
-        print("Folder tidak ditemukan.")
+        print(tr("Folder tidak ditemukan."))
         return
     src = FileRomSource(path)
     scripts = list_scripts(src)
     if not scripts:
-        print("Tidak ada script flash (flash_all.sh) di folder ini. Pastikan paket sudah diekstrak.")
+        print(tr("Tidak ada script flash (flash_all.sh) di folder ini. Pastikan paket sudah diekstrak."))
         return
-    print(f"Script dipilih otomatis: {scripts[0]}")
-    print("Memeriksa file (CRC dan vbmeta). Ini bisa lama untuk file besar.")
+    print(tr("Script dipilih otomatis: {nama}", nama=scripts[0]))
+    print(tr("Memeriksa file (CRC dan vbmeta). Ini bisa lama untuk file besar."))
     try:
         result = verify.verify_rom(src, scripts[0], log=lambda m: print("\n" + m), progress=show_progress)
     except OSError as e:
-        print(f"\nGAGAL memeriksa file: {e}")
+        print("\n" + tr("GAGAL memeriksa file: {e}", e=e))
         return
     print()
     state.folder = src.root
     state.script = scripts[0]
     state.blocked = result.blocked
     if result.blocked:
-        print("FLASH DIBLOKIR: ada file korup atau hilang.")
+        print(tr("FLASH DIBLOKIR: ada file korup atau hilang."))
     else:
-        print("Pemeriksaan selesai. Folder siap dipakai.")
+        print(tr("Pemeriksaan selesai. Folder siap dipakai."))
 
 
 def simpan_target(dev):
@@ -181,7 +181,7 @@ def simpan_target(dev):
         with open(TARGET_FILE, "w", encoding="utf-8") as f:
             json.dump({"product": dev.product, "serial": dev.serial}, f)
     except OSError as e:
-        print(f"Catatan: hasil cek tidak bisa disimpan untuk menu ({e}).")
+        print(tr("Catatan: hasil cek tidak bisa disimpan untuk menu ({e}).", e=e))
 
 
 def baca_target():
@@ -213,18 +213,18 @@ def cek_fastboot(state):
 def jalankan_rom(state):
     """JALANKAN: flash sungguhan, hanya setelah pengguna mengetik FLASH."""
     if not state.folder:
-        print("Pilih folder ROM dulu (menu 1).")
+        print(tr("Pilih folder ROM dulu (menu 1)."))
         return
     if state.blocked:
-        print("Flash tidak bisa dijalankan karena ada file korup atau hilang. Pilih folder ROM lagi.")
+        print(tr("Flash tidak bisa dijalankan karena ada file korup atau hilang. Pilih folder ROM lagi."))
         return
-    print("Flash bisa menghapus data, jadi cadangkan dulu, sebelum melakukan flashing rom. "
-          "Selama flashing rom berjalan, hp yang menjalankan Termux tidak boleh mati layarnya, ditutup, "
-          "atau ditekan tombolnya.")
-    if ask("Ketik FLASH untuk flash sungguhan (ketik lain untuk batal): ") == "FLASH":
+    print(tr("Flash bisa menghapus data, jadi cadangkan dulu, sebelum melakukan flashing rom. "
+             "Selama flashing rom berjalan, hp yang menjalankan Termux tidak boleh mati layarnya, ditutup, "
+             "atau ditekan tombolnya."))
+    if ask(tr("Ketik FLASH untuk flash sungguhan (ketik lain untuk batal): ")) == "FLASH":
         run_worker(["rom-run", state.folder])
     else:
-        print("Flash dibatalkan.")
+        print(tr("Flash dibatalkan."))
 
 
 def menu_fastboot_rom():
@@ -242,20 +242,20 @@ def menu_fastboot_rom():
             baris.append(("Nama perangkat", NAMA_PERANGKAT.get(kode, kode)))
             baris.append(("Codename", kode))
         else:
-            baris.append(("Nama perangkat", "belum dicek"))
+            baris.append(("Nama perangkat", tr("belum dicek")))
         if state.folder:
             baris.append(("Folder", state.folder))
-            baris.append(("Status", "DIBLOKIR: file korup/hilang" if state.blocked else "siap"))
+            baris.append(("Status", tr("DIBLOKIR: file korup/hilang") if state.blocked else tr("siap")))
         tampilkan_kartu(baris)
         print()
-        tampilkan_pilihan("1", "Pilih folder ROM")
-        print(" " * 3 + warna("file diperiksa otomatis", ABU))
-        tampilkan_pilihan("2", "Cek hp dalam mode fastboot")
-        tampilkan_pilihan("3", "Jalankan")
+        tampilkan_pilihan("1", tr("Pilih folder ROM"))
+        print(" " * 3 + warna(tr("file diperiksa otomatis"), ABU))
+        tampilkan_pilihan("2", tr("Cek hp dalam mode fastboot"))
+        tampilkan_pilihan("3", tr("Jalankan"))
         print()
-        tampilkan_pilihan("0", "Kembali")
+        tampilkan_pilihan("0", tr("Kembali"))
         print(warna("─" * LEBAR, ABU))
-        pilih = ask("Pilih: ")
+        pilih = ask(tr("Pilih: "))
         if pilih == "1":
             pilih_folder(state)
             jeda()
@@ -268,7 +268,7 @@ def menu_fastboot_rom():
         elif pilih == "0":
             return
         else:
-            print("Pilihan tidak ada.")
+            print(tr("Pilihan tidak ada."))
             jeda()
 
 
@@ -288,19 +288,19 @@ def main_menu():
         for i, (nomor, teks) in enumerate(MENU_UTAMA):
             if i:
                 print(warna("─" * LEBAR, ABU))
-            tampilkan_baris_menu_utama(nomor, teks)
+            tampilkan_baris_menu_utama(nomor, tr(teks))
         print(warna("━" * LEBAR, ORANYE))
         print()
-        pilih = ask("Pilih: ")
+        pilih = ask(tr("Pilih: "))
         if pilih == "1":
             menu_fastboot_rom()
         elif pilih == "0":
             return
         elif pilih in ("2", "3", "4"):
-            print("Menu ini belum dibuat.")
+            print(tr("Menu ini belum dibuat."))
             jeda()
         else:
-            print("Pilihan tidak ada.")
+            print(tr("Pilihan tidak ada."))
             jeda()
 
 
@@ -309,37 +309,37 @@ def worker_main(args):
     try:
         fb = fbusb.open_fastboot()
     except FbError as e:
-        print(f"GAGAL: {e}")
+        print(tr("GAGAL: {e}", e=e))
         return 1
     try:
         if args[:1] == ["rom-info"]:
             dev = romplan.read_device(fb)
             simpan_target(dev)
-            print(f"Codename: {dev.product or '-'}")
-            print(f"Serial: {dev.serial or '-'}")
-            print(f"Batas kiriman hp: {human(dev.max_download)}")
-            print(f"Antirollback perangkat: {dev.anti}")
-            print(f"Status CRC: {'aktif' if dev.crc else 'tidak aktif'}")
+            print(tr("Codename: {kode}", kode=dev.product or "-"))
+            print(tr("Serial: {serial}", serial=dev.serial or "-"))
+            print(tr("Batas kiriman hp: {batas}", batas=human(dev.max_download)))
+            print(tr("Antirollback perangkat: {anti}", anti=dev.anti))
+            print(tr("Status CRC: {status}", status=tr("aktif") if dev.crc else tr("tidak aktif")))
             return 0
         if args[:1] == ["rom-run"] and len(args) == 2:
             folder = args[1]
             src = FileRomSource(folder)
             scripts = list_scripts(src)
             if not scripts:
-                print("Script flash (flash_all.sh) tidak ditemukan.")
+                print(tr("Script flash (flash_all.sh) tidak ditemukan."))
                 return 1
             dev = romplan.read_device(fb)
             plan = romplan.build_plan(src, scripts[0], dev, folder)
             print(romplan.describe_plan(plan, src))
             if plan.errors:
-                print("Rencana tidak dijalankan karena ada error di atas.")
+                print(tr("Rencana tidak dijalankan karena ada error di atas."))
                 return 1
             romplan.run_plan(fb, src, plan, log=print)
             return 0
-        print("Perintah worker tidak dikenal.")
+        print(tr("Perintah worker tidak dikenal."))
         return 2
     except FbError as e:
-        print(f"GAGAL: {e}")
+        print(tr("GAGAL: {e}", e=e))
         return 1
     finally:
         fb.close()
@@ -351,4 +351,4 @@ if __name__ == "__main__":
             sys.exit(worker_main(sys.argv[2:]))
         main_menu()
     except (KeyboardInterrupt, EOFError):
-        print("\nKeluar.")
+        print("\n" + tr("Keluar."))

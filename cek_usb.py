@@ -17,6 +17,7 @@ import sys
 
 SELF = os.path.abspath(__file__)
 sys.path.insert(0, os.path.dirname(SELF))
+from i18n import tr
 
 
 def langkah(nomor, judul):
@@ -28,7 +29,7 @@ def ok(pesan):
 
 
 def gagal(pesan):
-    print(f"    GAGAL: {pesan}")
+    print("    " + tr("GAGAL: {pesan}", pesan=pesan))
 
 
 def samarkan(serial):
@@ -40,33 +41,33 @@ def samarkan(serial):
 
 def cek_worker():
     """Dijalankan di dalam termux-usb, saat izin USB sudah diberikan."""
-    print("Cek di dalam termux-usb")
+    print(tr("Cek di dalam termux-usb"))
 
-    langkah(1, "Izin USB (TERMUX_USB_FD)")
+    langkah(1, tr("Izin USB (TERMUX_USB_FD)"))
     if not os.environ.get("TERMUX_USB_FD"):
-        gagal("TERMUX_USB_FD kosong. Jalankan skrip tanpa --worker.")
+        gagal(tr("TERMUX_USB_FD kosong. Jalankan skrip tanpa --worker."))
         return 1
-    ok("izin USB diterima")
+    ok(tr("izin USB diterima"))
 
-    langkah(2, "pyusb melihat perangkat")
+    langkah(2, tr("pyusb melihat perangkat"))
     try:
         import usb.core
     except ImportError:
-        gagal("pyusb belum terpasang. Jalankan: pip install pyusb")
+        gagal(tr("pyusb belum terpasang. Jalankan: pip install pyusb"))
         return 1
     try:
         semua = list(usb.core.find(find_all=True))
     except usb.core.NoBackendError:
-        gagal("libusb tidak ditemukan. Pasang paket libusb.")
+        gagal(tr("libusb tidak ditemukan. Pasang paket libusb."))
         return 1
     if not semua:
-        gagal("pyusb tidak melihat perangkat. Cabut dan pasang ulang kabel OTG.")
+        gagal(tr("pyusb tidak melihat perangkat. Cabut dan pasang ulang kabel OTG."))
         return 1
-    ok(f"{len(semua)} perangkat terlihat")
+    ok(tr("{n} perangkat terlihat", n=len(semua)))
     for d in semua:
         print(f"    - {d.idVendor:04x}:{d.idProduct:04x}")
 
-    langkah(3, "Interface fastboot")
+    langkah(3, tr("Interface fastboot"))
     import fbusb  # pyusb sudah dipastikan ada di langkah 2
 
     try:
@@ -74,9 +75,9 @@ def cek_worker():
     except fbusb.FbError as e:
         gagal(str(e))
         return 1
-    ok("interface fastboot ditemukan")
+    ok(tr("interface fastboot ditemukan"))
 
-    langkah(4, "Baca data hp (hanya membaca)")
+    langkah(4, tr("Baca data hp (hanya membaca)"))
     try:
         produk = (fb.getvar("product") or "").strip()
         serial = (fb.getvar("serialno") or "").strip()
@@ -88,47 +89,47 @@ def cek_worker():
         return 1
     finally:
         fb.close()
-    ok("data hp terbaca")
-    print(f"    Codename: {produk or '-'}")
-    print(f"    Serial: {samarkan(serial)}")
-    print(f"    Batas kiriman: {maks if maks else '-'} byte")
-    print(f"    Antirollback: {anti or '-'}")
-    print(f"    Status CRC: {'aktif' if crc == '1' else 'tidak aktif'}")
+    ok(tr("data hp terbaca"))
+    print("    " + tr("Codename: {kode}", kode=produk or "-"))
+    print("    " + tr("Serial: {serial}", serial=samarkan(serial)))
+    print("    " + tr("Batas kiriman: {batas} byte", batas=maks if maks else "-"))
+    print("    " + tr("Antirollback: {anti}", anti=anti or "-"))
+    print("    " + tr("Status CRC: {status}", status=tr("aktif") if crc == "1" else tr("tidak aktif")))
     return 0
 
 
 def cek_utama():
-    print("Cek koneksi USB hp dalam mode fastboot")
+    print(tr("Cek koneksi USB hp dalam mode fastboot"))
 
     langkah(1, "Termux:API (termux-usb)")
     if shutil.which("termux-usb") is None:
-        gagal("termux-usb tidak ditemukan. Pasang Termux:API dan paket termux-api.")
+        gagal(tr("termux-usb tidak ditemukan. Pasang Termux:API dan paket termux-api."))
         return 1
-    ok("termux-usb ada")
+    ok(tr("termux-usb ada"))
 
     langkah(2, "pyusb")
     try:
         import usb.core  # noqa: F401
     except ImportError:
-        gagal("pyusb belum terpasang. Jalankan: pip install pyusb")
+        gagal(tr("pyusb belum terpasang. Jalankan: pip install pyusb"))
         return 1
-    ok("pyusb terpasang")
+    ok(tr("pyusb terpasang"))
 
-    langkah(3, "Perangkat USB yang terbaca Termux")
+    langkah(3, tr("Perangkat USB yang terbaca Termux"))
     out = subprocess.run(["termux-usb", "-l"], capture_output=True, text=True).stdout
     perangkat = list(dict.fromkeys(re.findall(r"/dev/bus/usb/[0-9/]+", out)))
     if not perangkat:
-        gagal("termux-usb tidak melihat perangkat.")
-        print("    Cek: hp dalam mode fastboot, kabel OTG terpasang rapat, dan kabelnya bisa transfer data.")
+        gagal(tr("termux-usb tidak melihat perangkat."))
+        print("    " + tr("Cek: hp dalam mode fastboot, kabel OTG terpasang rapat, dan kabelnya bisa transfer data."))
         return 1
     for d in perangkat:
         print(f"    - {d}")
     if len(perangkat) > 1:
-        print("    Ada lebih dari satu perangkat. Yang dicek: yang pertama.")
-    ok("perangkat terbaca")
+        print("    " + tr("Ada lebih dari satu perangkat. Yang dicek: yang pertama."))
+    ok(tr("perangkat terbaca"))
 
-    langkah(4, "Izin USB")
-    print("    Layar akan minta izin USB. Pilih izinkan.")
+    langkah(4, tr("Izin USB"))
+    print("    " + tr("Layar akan minta izin USB. Pilih izinkan."))
     sys.stdout.flush()
     hasil = subprocess.run(
         ["termux-usb", "-r", "-E", "-e", f"python3 {shlex.quote(SELF)} --worker", perangkat[0]]

@@ -2,10 +2,11 @@
 # Pemasangan awal Flashmate-Tool di Termux, tampil seperti installer.
 # Diunduh dan dijalankan dari README: sh setup-flashmate.sh
 # Skrip ini mengambil repo sendiri. Output mentah pkg, pip, git, dan curl masuk ke log, tidak tampil di layar.
+# Teks layar mengikuti bahasa perangkat: Indonesia jika bahasa perangkat Indonesia, selain itu English.
 
 LOG="$HOME/flashmate-setup.log"
 JUMLAH=6
-LEBAR=50
+LEBAR=52
 ORANYE='\033[1;38;5;208m'
 PUTIH='\033[1;37m'
 ABU='\033[90m'
@@ -17,6 +18,26 @@ FONT_URL="https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBr
 # Tanpa ini, pemasangan berhenti menunggu jawaban yang tidak tampil di layar.
 OPSI="-o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef"
 export DEBIAN_FRONTEND=noninteractive
+
+# detect_bahasa: aturan yang sama dengan i18n.py di flashmate.py.
+# Urutan: persist.sys.locale, ro.product.locale, LC_ALL, LANG. Nilai pertama yang tidak kosong menentukan.
+# Awalan id atau in (Android lama) berarti Indonesia. Selain itu English.
+detect_bahasa() {
+  for nilai in "$(getprop persist.sys.locale 2>/dev/null)" "$(getprop ro.product.locale 2>/dev/null)" "$LC_ALL" "$LANG"; do
+    case "$nilai" in
+      "") ;;
+      id|id[-_.@]*|in|in[-_.@]*) echo id; return ;;
+      *) echo en; return ;;
+    esac
+  done
+  echo en
+}
+BAHASA=$(detect_bahasa)
+
+# t <teks Indonesia> <teks English>: pilih teks sesuai BAHASA
+t() {
+  if [ "$BAHASA" = id ]; then printf '%s' "$1"; else printf '%s' "$2"; fi
+}
 
 # Kursor disembunyikan selama pemasangan supaya tidak berkedip.
 # Kursor dimunculkan lagi saat keluar, termasuk saat Ctrl+C atau gagal.
@@ -36,12 +57,12 @@ ulang() {
 
 label() {
   case "$1" in
-    1) echo "Ganti mirror ke Cloudflare" ;;
-    2) echo "Perbarui paket Termux" ;;
-    3) echo "Ambil repo flashmate-tool" ;;
-    4) echo "Pasang alat (python, libusb, dll.)" ;;
-    5) echo "Pasang pyusb" ;;
-    6) echo "Pasang font JetBrainsMono Nerd Font" ;;
+    1) t "Ganti mirror ke Cloudflare" "Change mirror to Cloudflare" ;;
+    2) t "Perbarui paket Termux" "Update package Termux" ;;
+    3) t "Ambil repo flashmate-tool" "Get repo flashmate-tool" ;;
+    4) t "Pasang alat (python, libusb, dll.)" "Install tools (python, libusb, etc.)" ;;
+    5) t "Pasang pyusb" "Install pyusb" ;;
+    6) t "Pasang font JetBrainsMono Nerd Font" "Install font JetBrainsMono Nerd Font" ;;
   esac
 }
 
@@ -113,11 +134,12 @@ gambar() {
     esac
   fi
   frac=${persen:-0}
+  judul_kanan=$(t PEMASANGAN INSTALLATION)
 
   printf '\033[H'
   printf "${ORANYE}FLASHMATE${RESET}"
-  ulang $((LEBAR - 9 - 10)) " "
-  printf "${PUTIH}PEMASANGAN${RESET}\n"
+  ulang $((LEBAR - 9 - ${#judul_kanan})) " "
+  printf "${PUTIH}${judul_kanan}${RESET}\n"
   printf "${ORANYE}"; ulang $LEBAR "━"; printf "${RESET}\n\n"
 
   i=1
@@ -126,13 +148,13 @@ gambar() {
     if [ "$i" -lt "$aktif" ] || { [ "$i" -eq "$aktif" ] && [ "$mode" = selesai ]; }; then
       tanda="${HIJAU}[OK]${RESET}"
       isi="${PUTIH}${teks}${RESET}"
-      kanan="${ABU}selesai${RESET}"
-      kanan_teks="selesai"
+      kanan_teks=$(t selesai finished)
+      kanan="${HIJAU}${kanan_teks}${RESET}"
     elif [ "$i" -eq "$aktif" ] && [ "$mode" = gagal ]; then
       tanda="${MERAH}[XX]${RESET}"
       isi="${PUTIH}${teks}${RESET}"
-      kanan="${MERAH}GAGAL${RESET}"
-      kanan_teks="GAGAL"
+      kanan_teks=$(t GAGAL FAILED)
+      kanan="${MERAH}${kanan_teks}${RESET}"
     elif [ "$i" -eq "$aktif" ]; then
       tanda="${ORANYE}[>>]${RESET}"
       isi="${PUTIH}${teks}${RESET}"
@@ -140,8 +162,8 @@ gambar() {
         kanan="${ORANYE}${persen}%${RESET}"
         kanan_teks="${persen}%"
       else
-        kanan="${ORANYE}berjalan${RESET}"
-        kanan_teks="berjalan"
+        kanan_teks=$(t berjalan running)
+        kanan="${ORANYE}${kanan_teks}${RESET}"
       fi
     else
       tanda="${ABU}[  ]${RESET}"
@@ -176,13 +198,17 @@ gambar() {
   printf "${ABU}"; ulang $LEBAR "─"; printf "${RESET}\n"
   case "$mode" in
     jalan)
-      printf "${ABU}Log lengkap: ~/flashmate-setup.log${RESET}\033[K\n"
-      printf "${ABU}Sudah berjalan ${detik} detik, jangan tutup Termux.${RESET}\033[K\n" ;;
+      printf "${ABU}$(t "Log lengkap: ~/flashmate-setup.log" "Full log: ~/flashmate-setup.log")${RESET}\033[K\n"
+      if [ "$BAHASA" = id ]; then
+        printf "${ABU}Sudah berjalan ${detik} detik, jangan tutup Termux.${RESET}\033[K\n"
+      else
+        printf "${ABU}Already running ${detik} seconds, do not close Termux.${RESET}\033[K\n"
+      fi ;;
     gagal)
-      printf "${MERAH}Pemasangan gagal. Lihat log di bawah.${RESET}\033[K\n" ;;
+      printf "${MERAH}$(t "Pemasangan gagal. Lihat log di bawah." "Installation failed. See log below.")${RESET}\033[K\n" ;;
     selesai)
-      printf "${PUTIH}Pemasangan selesai.${RESET}\033[K\n"
-      printf "${ABU}Tekan Enter untuk membuka menu.${RESET}\033[K\n" ;;
+      printf "${PUTIH}$(t "Pemasangan selesai." "Installation finished.")${RESET}\033[K\n"
+      printf "${ABU}$(t "Tekan Enter untuk membuka menu." "Press Enter to open menu.")${RESET}\033[K\n" ;;
   esac
   printf "${ORANYE}"; ulang $LEBAR "━"; printf "${RESET}\n"
   printf '\033[J'
@@ -203,9 +229,9 @@ jalankan() {
 gagal() {
   gambar "$1" gagal 0
   echo
-  echo "8 baris terakhir dari log:"
+  echo "$(t "8 baris terakhir dari log:" "8 last lines from log:")"
   tail -n 8 "$LOG" | cut -c1-50
-  echo "Log lengkap: ~/flashmate-setup.log"
+  echo "$(t "Log lengkap: ~/flashmate-setup.log" "Full log: ~/flashmate-setup.log")"
   exit 1
 }
 
@@ -236,7 +262,7 @@ langkah_pyusb() {
 
 langkah_font() {
   if [ -f "$HOME/.termux/font.ttf" ]; then
-    echo "Font sudah ada, dilewati."
+    echo "$(t "Font sudah ada, dilewati." "Font already exists, skipped.")"
     return 0
   fi
   mkdir -p "$HOME/.termux" && \

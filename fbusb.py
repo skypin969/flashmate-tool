@@ -8,6 +8,7 @@ TERMUX_USB_FD. Karena itu modul ini hanya jalan lewat flashmate.py
 import os
 import re
 
+from i18n import tr
 import usb.core
 import usb.util
 
@@ -60,18 +61,18 @@ def _fastboot_interface(dev):
 
 def open_fastboot():
     if not os.environ.get("TERMUX_USB_FD"):
-        raise FbError("Izin USB tidak ada. Jalankan lewat menu flashmate.py, bukan langsung.")
+        raise FbError(tr("Izin USB tidak ada. Jalankan lewat menu flashmate.py, bukan langsung."))
     try:
         devices = list(usb.core.find(find_all=True))
     except usb.core.NoBackendError as e:
-        raise FbError("libusb tidak ditemukan. Pasang paket libusb (lihat README).") from e
+        raise FbError(tr("libusb tidak ditemukan. Pasang paket libusb (lihat README).")) from e
     if not devices:
-        raise FbError("pyusb tidak melihat perangkat USB. Cabut dan pasang ulang kabel OTG, lalu coba lagi.")
+        raise FbError(tr("pyusb tidak melihat perangkat USB. Cabut dan pasang ulang kabel OTG, lalu coba lagi."))
     for dev in devices:
         intf = _fastboot_interface(dev)
         if intf is not None:
             return Fastboot(dev, intf)
-    raise FbError("Ada perangkat USB, tetapi bukan mode fastboot. Pastikan hp sudah masuk mode fastboot.")
+    raise FbError(tr("Ada perangkat USB, tetapi bukan mode fastboot. Pastikan hp sudah masuk mode fastboot."))
 
 
 class Fastboot:
@@ -83,7 +84,7 @@ class Fastboot:
         self.ep_in = usb.util.find_descriptor(intf, custom_match=_bulk(usb.util.ENDPOINT_IN))
         self.ep_out = usb.util.find_descriptor(intf, custom_match=_bulk(usb.util.ENDPOINT_OUT))
         if self.ep_in is None or self.ep_out is None:
-            raise FbError("Interface fastboot tidak punya endpoint bulk.")
+            raise FbError(tr("Interface fastboot tidak punya endpoint bulk."))
         try:
             if dev.is_kernel_driver_active(self.num):
                 dev.detach_kernel_driver(self.num)
@@ -92,7 +93,7 @@ class Fastboot:
         try:
             usb.util.claim_interface(dev, self.num)
         except usb.core.USBError as e:
-            raise FbError(f"Gagal mengklaim interface USB: {e}") from e
+            raise FbError(tr("Gagal mengklaim interface USB: {e}", e=e)) from e
 
     def close(self):
         try:
@@ -104,18 +105,18 @@ class Fastboot:
     def _write(self, text):
         data = text.encode("ascii")
         if len(data) > 64:
-            raise FbError("Perintah terlalu panjang.")
+            raise FbError(tr("Perintah terlalu panjang."))
         try:
             self.ep_out.write(data, timeout=READ_TIMEOUT)
         except usb.core.USBError as e:
-            raise FbError("Gagal kirim perintah ke perangkat (USB putus?).") from e
+            raise FbError(tr("Gagal kirim perintah ke perangkat (USB putus?).")) from e
 
     def _read_resp(self, timeout):
         while True:
             try:
                 raw = bytes(self.ep_in.read(64, timeout=timeout))
             except usb.core.USBError as e:
-                raise FbError("Tidak ada respon dari perangkat (timeout atau USB putus).") from e
+                raise FbError(tr("Tidak ada respon dari perangkat (timeout atau USB putus).")) from e
             s = raw.decode("ascii", "replace")
             if s.startswith("INFO"):
                 continue
@@ -127,9 +128,9 @@ class Fastboot:
                 try:
                     size = int(s[4:12], 16)
                 except ValueError as e:
-                    raise FbError("Respon DATA tidak valid.") from e
+                    raise FbError(tr("Respon DATA tidak valid.")) from e
                 return FbResp("DATA", "", size)
-            raise FbError(f"Respon tidak dikenal: {s}")
+            raise FbError(tr("Respon tidak dikenal: {s}", s=s))
 
     def cmd(self, text, timeout=READ_TIMEOUT):
         self._write(text)
@@ -170,21 +171,21 @@ class Fastboot:
         """Kirim [size] byte dari [stream] dengan perintah download."""
         r = self.cmd(f"download:{size:08x}", DATA_TIMEOUT)
         if r.code != "DATA":
-            raise FbError("Bootloader tidak siap menerima data.")
+            raise FbError(tr("Bootloader tidak siap menerima data."))
         if r.data_size != size:
-            raise FbError(f"Ukuran data tidak cocok (bootloader {r.data_size}, kirim {size}).")
+            raise FbError(tr("Ukuran data tidak cocok (bootloader {bootloader}, kirim {kirim}).", bootloader=r.data_size, kirim=size))
         sent = 0
         while sent < size:
             want = min(CHUNK, size - sent)
             buf = stream.read(want)
             if len(buf) != want:
-                raise FbError("Data sumber habis lebih cepat dari ukurannya.")
+                raise FbError(tr("Data sumber habis lebih cepat dari ukurannya."))
             try:
                 n = self.ep_out.write(buf, timeout=DATA_TIMEOUT)
             except usb.core.USBError as e:
-                raise FbError("Gagal kirim data ke perangkat (USB putus?).") from e
+                raise FbError(tr("Gagal kirim data ke perangkat (USB putus?).")) from e
             if n != want:
-                raise FbError(f"Gagal kirim data ke perangkat ({n} dari {want} byte).")
+                raise FbError(tr("Gagal kirim data ke perangkat ({n} dari {want} byte).", n=n, want=want))
             sent += want
             if on_progress:
                 on_progress(sent)
@@ -209,21 +210,21 @@ def read_max_download(fb):
         r = fb.cmd("getvar:max-download-size")
         raw = r.text if r.code == "OKAY" else ""
     except FbRejected as e:
-        raise FbError(
-            f"Bootloader menolak max-download-size ({e}). Flash dibatalkan karena batas kiriman tidak diketahui. "
-            "Untuk hp ini, coba cara manual lewat fastboot di Termux."
-        ) from e
+        raise FbError(tr(
+            "Bootloader menolak max-download-size ({e}). Flash dibatalkan karena batas kiriman tidak diketahui. "
+            "Untuk hp ini, coba cara manual lewat fastboot di Termux.", e=e,
+        )) from e
     except FbError as e:
-        raise FbError(
-            f"Perangkat tidak memberi jawaban untuk max-download-size ({e}). "
-            "Bisa juga karena USB terputus: hubungkan ulang lalu coba lagi. Flash dibatalkan."
-        ) from e
+        raise FbError(tr(
+            "Perangkat tidak memberi jawaban untuk max-download-size ({e}). "
+            "Bisa juga karena USB terputus: hubungkan ulang lalu coba lagi. Flash dibatalkan.", e=e,
+        )) from e
     v = parse_max_download(raw)
     if v is None:
-        shown = "kosong" if not raw.strip() else f'"{raw.strip()}"'
-        raise FbError(
-            f"max-download-size tidak bisa dibaca sebagai 0x... (jawaban: {shown}). "
+        shown = tr("kosong") if not raw.strip() else f'"{raw.strip()}"'
+        raise FbError(tr(
+            "max-download-size tidak bisa dibaca sebagai 0x... (jawaban: {shown}). "
             "Flash dibatalkan karena batas kiriman tidak diketahui. "
-            "Untuk hp ini, coba cara manual lewat fastboot di Termux."
-        )
+            "Untuk hp ini, coba cara manual lewat fastboot di Termux.", shown=shown,
+        ))
     return v

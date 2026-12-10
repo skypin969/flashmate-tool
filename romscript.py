@@ -4,6 +4,8 @@ import os
 import re
 from dataclasses import dataclass, field
 
+from i18n import tr
+
 ROM_SCRIPTS = ["flash_all.sh", "flash_all_except_data_storage.sh", "flash_all_except_storage.sh"]
 CHECK_FAIL = "if [ $? -ne 0 ]"
 
@@ -75,18 +77,18 @@ class Reboot:
 
 def describe(step):
     if isinstance(step, Erase):
-        return f"Hapus partisi {step.part}"
+        return tr("Hapus partisi {part}", part=step.part)
     if isinstance(step, EraseIfRawOrExt4):
-        return f"Hapus partisi {step.part} (hanya jika tipenya {' atau '.join(sorted(step.types))})"
+        return tr("Hapus partisi {part} (hanya jika tipenya {tipe})", part=step.part, tipe=tr(" atau ").join(sorted(step.types)))
     if isinstance(step, Flash):
-        text = f"Tulis {step.part} dari {step.file}"
-        return text + " (hanya jika CRC aktif)" if step.only_if_crc else text
+        text = tr("Tulis {part} dari {file}", part=step.part, file=step.file)
+        return text + tr(" (hanya jika CRC aktif)") if step.only_if_crc else text
     if isinstance(step, SetActive):
-        return f"Pilih slot aktif {step.slot}"
+        return tr("Pilih slot aktif {slot}", slot=step.slot)
     if isinstance(step, Oem):
-        return f"Perintah oem {step.cmd}"
+        return tr("Perintah oem {cmd}", cmd=step.cmd)
     if isinstance(step, Reboot):
-        return "Reboot perangkat"
+        return tr("Reboot perangkat")
     return str(step)
 
 

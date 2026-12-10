@@ -2,6 +2,7 @@
 
 Gambar biasa (bukan sparse) dianggap satu chunk RAW, sama seperti di Flashmate.
 """
+from i18n import tr
 
 import os
 import struct
@@ -80,7 +81,7 @@ def scan(path):
         total = _le32(head, 16)
         nchunks = _le32(head, 20)
         if blk <= 0 or chdr < CHUNK_HDR or file_hdr < FILE_HDR:
-            raise IOError("Header sparse image rusak.")
+            raise IOError(tr("Header sparse image rusak."))
         if file_hdr > FILE_HDR:
             f.seek(file_hdr - FILE_HDR, 1)
         chunks = []
@@ -88,19 +89,19 @@ def scan(path):
         for _ in range(nchunks):
             ch = f.read(chdr)
             if len(ch) < chdr:
-                raise IOError("File habis saat membaca chunk sparse.")
+                raise IOError(tr("File habis saat membaca chunk sparse."))
             ctype = _le16(ch, 0)
             chunk_sz = _le32(ch, 4)
             data_len = _le32(ch, 8) - chdr
             if data_len < 0:
-                raise IOError("Ukuran chunk sparse tidak valid.")
+                raise IOError(tr("Ukuran chunk sparse tidak valid."))
             if ctype == CHUNK_RAW:
                 chunks.append(SrcChunk(CHUNK_RAW, out, chunk_sz, f.tell(), None))
                 f.seek(data_len, 1)
                 out += chunk_sz
             elif ctype == CHUNK_FILL:
                 if data_len < 4:
-                    raise IOError("Ukuran chunk FILL tidak valid.")
+                    raise IOError(tr("Ukuran chunk FILL tidak valid."))
                 fill = f.read(4)
                 f.seek(data_len - 4, 1)
                 chunks.append(SrcChunk(CHUNK_FILL, out, chunk_sz, 0, fill))
@@ -111,9 +112,9 @@ def scan(path):
             elif ctype == CHUNK_CRC32:
                 f.seek(data_len, 1)
             else:
-                raise IOError(f"Tipe chunk tidak dikenal: {ctype}")
+                raise IOError(tr("Tipe chunk tidak dikenal: {ctype}", ctype=ctype))
             if f.tell() > size:
-                raise IOError("File habis saat melewati data.")
+                raise IOError(tr("File habis saat melewati data."))
     return SparseMap(blk, max(total, out), chunks, True, size)
 
 
@@ -176,7 +177,7 @@ def plan_parts(m, max_dl):
                 else:
                     break
         if all(it.type == CHUNK_DONT_CARE for it in items):
-            raise IOError("max-download-size perangkat terlalu kecil untuk gambar ini.")
+            raise IOError(tr("max-download-size perangkat terlalu kecil untuk gambar ini."))
         if out < m.total_blks:
             items.append(_Item(CHUNK_DONT_CARE, m.total_blks - out, 0, 0, None))
         parts.append(_build_part(items, m.total_blks, blk))

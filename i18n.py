@@ -1,0 +1,271 @@
+"""Bahasa tampilan. Mengikuti bahasa perangkat: Indonesia jika bahasa perangkat Indonesia, selain itu English.
+
+Kode tetap menulis teks bahasa Indonesia sebagai kunci. tr() mengganti kunci itu ke English kata per kata
+jika bahasa perangkat bukan Indonesia. Kunci yang belum ada di EN tampil bahasa Indonesia.
+"""
+
+import os
+import re
+import subprocess
+
+_bahasa = None
+
+
+def _getprop(nama):
+    try:
+        out = subprocess.run(["getprop", nama], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return out.stdout.strip()
+
+
+def bahasa():
+    """'id' jika bahasa perangkat Indonesia, selain itu 'en'. Dihitung sekali per proses."""
+    global _bahasa
+    if _bahasa is None:
+        _bahasa = "en"
+        for nilai in (_getprop("persist.sys.locale"), _getprop("ro.product.locale"),
+                      os.environ.get("LC_ALL", ""), os.environ.get("LANG", "")):
+            if nilai:
+                if re.match(r"(id|in)([-_.@]|$)", nilai, re.IGNORECASE):
+                    _bahasa = "id"
+                break
+    return _bahasa
+
+
+def tr(teks, **isi):
+    if bahasa() == "en":
+        teks = EN.get(teks, teks)
+    return teks.format(**isi) if isi else teks
+
+
+EN = {
+    # flashmate.py
+    "termux-usb tidak ditemukan. Pasang Termux:API dan paket termux-api (lihat README).":
+        "termux-usb not found. Install Termux:API and package termux-api (see README).",
+    "Hp belum terbaca lewat USB.": "Phone not yet read via USB.",
+    "Pastikan hp dalam mode fastboot, kabel OTG terpasang rapat, dan kabelnya bisa mengirim data.":
+        "Make sure the phone is in fastboot mode, the OTG cable is firmly plugged in, and the cable can send data.",
+    "Pilih nomor perangkat: ": "Select device number: ",
+    "Pilihan tidak valid.": "Option not valid.",
+    "GAGAL: {e}": "FAILED: {e}",
+    "Folder paket ROM hasil ekstrak (contoh /sdcard/Download/ROM): ":
+        "ROM package folder from extraction (example /sdcard/Download/ROM): ",
+    "Folder tidak ditemukan.": "Folder not found.",
+    "Tidak ada script flash (flash_all.sh) di folder ini. Pastikan paket sudah diekstrak.":
+        "No flash script (flash_all.sh) in this folder. Make sure the package is already extracted.",
+    "Script dipilih otomatis: {nama}": "Script selected automatically: {nama}",
+    "Memeriksa file (CRC dan vbmeta). Ini bisa lama untuk file besar.":
+        "Checking files (CRC and vbmeta). This can take a long time for large files.",
+    "GAGAL memeriksa file: {e}": "FAILED to check file: {e}",
+    "FLASH DIBLOKIR: ada file korup atau hilang.": "FLASH BLOCKED: there is a corrupt or missing file.",
+    "Pemeriksaan selesai. Folder siap dipakai.": "Check finished. Folder ready to use.",
+    "Catatan: hasil cek tidak bisa disimpan untuk menu ({e}).":
+        "Note: check result cannot be saved for the menu ({e}).",
+    "Pilih folder ROM dulu (menu 1).": "Select ROM folder first (menu 1).",
+    "Flash tidak bisa dijalankan karena ada file korup atau hilang. Pilih folder ROM lagi.":
+        "Flash cannot run because there is a corrupt or missing file. Select ROM folder again.",
+    "Flash bisa menghapus data, jadi cadangkan dulu, sebelum melakukan flashing rom. "
+    "Selama flashing rom berjalan, hp yang menjalankan Termux tidak boleh mati layarnya, ditutup, "
+    "atau ditekan tombolnya.":
+        "Flash can erase data, so back up first, before doing rom flashing. "
+        "While rom flashing is running, the phone running Termux must not have its screen turned off, "
+        "be closed, or have its buttons pressed.",
+    "Ketik FLASH untuk flash sungguhan (ketik lain untuk batal): ":
+        "Type FLASH for real flash (type anything else to cancel): ",
+    "Flash dibatalkan.": "Flash cancelled.",
+    "Pilih: ": "Select: ",
+    "\nTekan Enter untuk kembali ke menu...": "\nPress Enter to go back to menu...",
+    "Pilihan tidak ada.": "Option not exist.",
+    "Menu ini belum dibuat.": "This menu not yet made.",
+    "Nama perangkat": "Device name",
+    "belum dicek": "not yet checked",
+    "Codename": "Codename",
+    "Folder": "Folder",
+    "Status": "Status",
+    "DIBLOKIR: file korup/hilang": "BLOCKED: file corrupt/missing",
+    "siap": "ready",
+    "Pilih folder ROM": "Select ROM folder",
+    "file diperiksa otomatis": "file checked automatically",
+    "Cek hp dalam mode fastboot": "Check phone in fastboot mode",
+    "Jalankan": "Run",
+    "Kembali": "Back",
+    "KIRIM FILE": "SEND FILE",
+    "Keluar": "Exit",
+    "Keluar.": "Exit.",
+    "Perintah worker tidak dikenal.": "Worker command not known.",
+    "Codename: {kode}": "Codename: {kode}",
+    "Serial: {serial}": "Serial: {serial}",
+    "Batas kiriman hp: {batas}": "Phone send limit: {batas}",
+    "Antirollback perangkat: {anti}": "Device antirollback: {anti}",
+    "Status CRC: {status}": "CRC status: {status}",
+    "aktif": "active",
+    "tidak aktif": "not active",
+    "Script flash (flash_all.sh) tidak ditemukan.": "Flash script (flash_all.sh) not found.",
+    "Rencana tidak dijalankan karena ada error di atas.": "Plan not run because there is an error above.",
+    # fbusb.py
+    "Izin USB tidak ada. Jalankan lewat menu flashmate.py, bukan langsung.":
+        "USB permission missing. Run through the flashmate.py menu, not directly.",
+    "libusb tidak ditemukan. Pasang paket libusb (lihat README).":
+        "libusb not found. Install package libusb (see README).",
+    "pyusb tidak melihat perangkat USB. Cabut dan pasang ulang kabel OTG, lalu coba lagi.":
+        "pyusb does not see a USB device. Unplug and plug in the OTG cable again, then try again.",
+    "Ada perangkat USB, tetapi bukan mode fastboot. Pastikan hp sudah masuk mode fastboot.":
+        "There is a USB device, but not in fastboot mode. Make sure the phone has entered fastboot mode.",
+    "Interface fastboot tidak punya endpoint bulk.": "Fastboot interface has no bulk endpoint.",
+    "Gagal mengklaim interface USB: {e}": "Failed to claim USB interface: {e}",
+    "Perintah terlalu panjang.": "Command too long.",
+    "Gagal kirim perintah ke perangkat (USB putus?).": "Failed to send command to device (USB disconnected?).",
+    "Tidak ada respon dari perangkat (timeout atau USB putus).":
+        "No response from device (timeout or USB disconnected).",
+    "Respon DATA tidak valid.": "DATA response not valid.",
+    "Respon tidak dikenal: {s}": "Response not known: {s}",
+    "Bootloader tidak siap menerima data.": "Bootloader not ready to receive data.",
+    "Ukuran data tidak cocok (bootloader {bootloader}, kirim {kirim}).":
+        "Data size does not match (bootloader {bootloader}, send {kirim}).",
+    "Data sumber habis lebih cepat dari ukurannya.": "Source data ran out faster than its size.",
+    "Gagal kirim data ke perangkat (USB putus?).": "Failed to send data to device (USB disconnected?).",
+    "Gagal kirim data ke perangkat ({n} dari {want} byte).":
+        "Failed to send data to device ({n} of {want} bytes).",
+    "Bootloader menolak max-download-size ({e}). Flash dibatalkan karena batas kiriman tidak diketahui. "
+    "Untuk hp ini, coba cara manual lewat fastboot di Termux.":
+        "Bootloader rejects max-download-size ({e}). Flash cancelled because the send limit is not known. "
+        "For this phone, try the manual way through fastboot in Termux.",
+    "Perangkat tidak memberi jawaban untuk max-download-size ({e}). "
+    "Bisa juga karena USB terputus: hubungkan ulang lalu coba lagi. Flash dibatalkan.":
+        "Device gives no answer for max-download-size ({e}). "
+        "It could also be because USB disconnected: connect again, then try again. Flash cancelled.",
+    "kosong": "empty",
+    "max-download-size tidak bisa dibaca sebagai 0x... (jawaban: {shown}). "
+    "Flash dibatalkan karena batas kiriman tidak diketahui. "
+    "Untuk hp ini, coba cara manual lewat fastboot di Termux.":
+        "max-download-size cannot be read as 0x... (answer: {shown}). "
+        "Flash cancelled because the send limit is not known. "
+        "For this phone, try the manual way through fastboot in Termux.",
+    # romplan.py
+    "Script {script} tidak ditemukan": "Script {script} not found",
+    "Baris script tidak dikenali: {line}": "Script line not recognized: {line}",
+    "Script tidak punya pengecekan codename, flash diblokir": "Script has no codename check, flash blocked",
+    "Codename perangkat tidak terbaca, flash diblokir": "Device codename not readable, flash blocked",
+    "Codename tidak cocok: paket untuk '{pattern}', perangkat '{product}'":
+        "Codename does not match: package for '{pattern}', device '{product}'",
+    "Antirollback perangkat ({anti}) lebih tinggi dari paket ({cur}), flash diblokir":
+        "Device antirollback ({anti}) higher than package ({cur}), flash blocked",
+    "File {file} untuk {part} tidak ada di paket": "File {file} for {part} does not exist in package",
+    "Pemotongan file cocok dengan daftar pemeriksa CRC paket (batas perangkat {batas}). "
+    "Daftar dikirim, bootloader ikut memeriksa.":
+        "File splitting matches the package CRC checker list (device limit {batas}). "
+        "List sent, bootloader also checks.",
+    "PERINGATAN: daftar pemeriksa CRC paket TIDAK dikirim ke perangkat, karena pemotongan file "
+    "dengan batas perangkat ini ({batas}) tidak cocok dengan daftar itu:":
+        "WARNING: package CRC checker list NOT sent to device, because file splitting "
+        "with this device limit ({batas}) does not match that list:",
+    "Akibatnya bootloader tidak memeriksa setiap bagian saat flash. Flash tetap berjalan dengan "
+    "batas perangkat. Isi file sudah diperiksa aplikasi sebelum flash, tetapi tidak diperiksa lagi saat dikirim.":
+        "As a result, bootloader does not check each part during flash. Flash still runs with "
+        "the device limit. File contents were checked by the app before flash, but are not checked again when sent.",
+    "Paket: {rom}": "Package: {rom}",
+    "Skrip: {script}": "Script: {script}",
+    "Perangkat: {product} (serial {serial})": "Device: {product} (serial {serial})",
+    "TIDAK BISA DIJALANKAN:": "CANNOT BE RUN:",
+    "CATATAN:": "NOTES:",
+    "Langkah ({n}):": "Steps ({n}):",
+    "Total file yang dikirim: {total}": "Total file sent: {total}",
+    "{label} GAGAL: {e}": "{label} FAILED: {e}",
+    "   Gagal, dilewati (script asli juga tidak mengecek langkah ini): {e}":
+        "   Failed, skipped (the original script also does not check this step): {e}",
+    "Ukuran file untuk {part} tidak terbaca": "File size for {part} not readable",
+    "   1 bagian, dikirim apa adanya ({size})": "   1 part, sent as is ({size})",
+    "   {n} bagian, batas tiap bagian {batas}": "   {n} parts, limit per part {batas}",
+    "   Kirim bagian {i}/{n} ({size})": "   Send part {i}/{n} ({size})",
+    "{tag} Partisi {part} bertipe '{t}', tidak dihapus": "{tag} Partition {part} has type '{t}', not erased",
+    "{tag} {desc}": "{tag} {desc}",
+    "{tag} {desc} (tipe {t})": "{tag} {desc} (type {t})",
+    "{tag} {desc} ({ukuran})": "{tag} {desc} ({ukuran})",
+    "Semua langkah selesai.": "All steps finished.",
+    # romscript.py
+    "Hapus partisi {part}": "Erase partition {part}",
+    "Hapus partisi {part} (hanya jika tipenya {tipe})": "Erase partition {part} (only if its type is {tipe})",
+    " atau ": " or ",
+    "Tulis {part} dari {file}": "Write {part} from {file}",
+    " (hanya jika CRC aktif)": " (only if CRC is active)",
+    "Pilih slot aktif {slot}": "Select active slot {slot}",
+    "Perintah oem {cmd}": "Oem command {cmd}",
+    "Reboot perangkat": "Reboot device",
+    # verify.py
+    "kepala file sparse tidak dikenali": "sparse file header not recognized",
+    "ukuran blok sparse tidak wajar": "sparse block size not reasonable",
+    "file terpotong": "file truncated",
+    "isi chunk tidak sesuai ukurannya": "chunk content does not match its size",
+    "chunk sparse tidak valid": "sparse chunk not valid",
+    "jenis chunk sparse tidak dikenal": "sparse chunk type not known",
+    "pecahan sparse tidak bisa dihitung": "sparse fraction cannot be calculated",
+    "jumlah bagian sparse tidak wajar": "sparse part count not reasonable",
+    "ukuran file 0": "file size 0",
+    "tidak bisa dibaca: {e}": "cannot be read: {e}",
+    "{n} bagian": "{n} parts",
+    "Checksum.ini; bagian sparse dihitung {g}, di daftar {e}, sama {same}":
+        "Checksum.ini; sparse parts counted {g}, in list {e}, same {same}",
+    "file tidak ada di paket": "file does not exist in package",
+    "cocok": "match",
+    "isi tidak sama dengan crclist.txt": "content not same as crclist.txt",
+    "bagian {shown} dari {n} tidak sama dengan sparsecrclist.txt":
+        "part {shown} of {n} not same as sparsecrclist.txt",
+    "cocok (Checksum.ini)": "match (Checksum.ini)",
+    "isi tidak sama dengan Checksum.ini": "content not same as Checksum.ini",
+    "cocok (vbmeta)": "match (vbmeta)",
+    "isi tidak sama dengan vbmeta.img": "content not same as vbmeta.img",
+    "paket ini tidak punya daftar pembanding": "this package has no comparison list",
+    "tidak bisa dibandingkan dengan daftar paket ini": "cannot be compared with this package's list",
+    "tidak ada di daftar pembanding": "not in comparison list",
+    "{short} cocok ({how})": "{short} match ({how})",
+    "{file} KORUP: {note}": "{file} CORRUPT: {note}",
+    "{file} HILANG": "{file} MISSING",
+    "Selesai: {ok} cocok, {korup} korup, {hilang} hilang, {pasti} tidak bisa dipastikan":
+        "Finished: {ok} match, {korup} corrupt, {hilang} missing, {pasti} cannot be confirmed",
+    # sparse.py
+    "Header sparse image rusak.": "Sparse image header damaged.",
+    "File habis saat membaca chunk sparse.": "File ended while reading sparse chunk.",
+    "Ukuran chunk sparse tidak valid.": "Sparse chunk size not valid.",
+    "Ukuran chunk FILL tidak valid.": "FILL chunk size not valid.",
+    "Tipe chunk tidak dikenal: {ctype}": "Chunk type not known: {ctype}",
+    "File habis saat melewati data.": "File ended while skipping data.",
+    "max-download-size perangkat terlalu kecil untuk gambar ini.":
+        "Device max-download-size too small for this image.",
+    # cek_usb.py
+    "Cek di dalam termux-usb": "Check inside termux-usb",
+    "Izin USB (TERMUX_USB_FD)": "USB permission (TERMUX_USB_FD)",
+    "TERMUX_USB_FD kosong. Jalankan skrip tanpa --worker.":
+        "TERMUX_USB_FD empty. Run the script without --worker.",
+    "izin USB diterima": "USB permission received",
+    "pyusb melihat perangkat": "pyusb sees device",
+    "pyusb belum terpasang. Jalankan: pip install pyusb": "pyusb not yet installed. Run: pip install pyusb",
+    "libusb tidak ditemukan. Pasang paket libusb.": "libusb not found. Install package libusb.",
+    "pyusb tidak melihat perangkat. Cabut dan pasang ulang kabel OTG.":
+        "pyusb does not see device. Unplug and plug in the OTG cable again.",
+    "{n} perangkat terlihat": "{n} devices visible",
+    "Interface fastboot": "Fastboot interface",
+    "interface fastboot ditemukan": "fastboot interface found",
+    "Baca data hp (hanya membaca)": "Read phone data (read only)",
+    "data hp terbaca": "phone data read",
+    "Batas kiriman: {batas} byte": "Send limit: {batas} byte",
+    "Antirollback: {anti}": "Antirollback: {anti}",
+    "Cek koneksi USB hp dalam mode fastboot": "Check USB connection of phone in fastboot mode",
+    "termux-usb tidak ditemukan. Pasang Termux:API dan paket termux-api.":
+        "termux-usb not found. Install Termux:API and package termux-api.",
+    "termux-usb ada": "termux-usb present",
+    "pyusb terpasang": "pyusb installed",
+    "Perangkat USB yang terbaca Termux": "USB devices read by Termux",
+    "termux-usb tidak melihat perangkat.": "termux-usb does not see device.",
+    "Cek: hp dalam mode fastboot, kabel OTG terpasang rapat, dan kabelnya bisa transfer data.":
+        "Check: phone in fastboot mode, OTG cable firmly plugged in, and the cable can transfer data.",
+    "Ada lebih dari satu perangkat. Yang dicek: yang pertama.":
+        "More than one device. Checked: the first one.",
+    "perangkat terbaca": "device read",
+    "Izin USB": "USB permission",
+    "Layar akan minta izin USB. Pilih izinkan.": "Screen will ask for USB permission. Choose allow.",
+    "GAGAL: {pesan}": "FAILED: {pesan}",
+    "tidak bisa dihitung": "cannot be counted",
+    "{file}: daftar paket {expected} bagian, perangkat ini {mine}":
+        "{file}: package list {expected} parts, this device {mine}",
+}

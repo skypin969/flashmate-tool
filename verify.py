@@ -10,6 +10,7 @@ import os
 import re
 import zlib
 
+from i18n import tr
 from romscript import Flash, parse_script
 
 OK = "OK"
@@ -308,10 +309,10 @@ def _sparse_part_crcs(meter, head, max_dl):
     blk = _u32(head, 12)
     total_chunks = _u32(head, 20)
     if major != 1 or file_hdr != 28 or chunk_hdr != 12:
-        raise _SparseError("kepala file sparse tidak dikenali")
+        raise _SparseError(tr("kepala file sparse tidak dikenali"))
     if blk <= 0 or blk % 4 != 0 or blk > 1024 * 1024:
-        raise _SparseError("ukuran blok sparse tidak wajar")
-    truncated = "file terpotong"
+        raise _SparseError(tr("ukuran blok sparse tidak wajar"))
+    truncated = tr("file terpotong")
 
     mx = max_dl - 56
     backed = 28
@@ -329,10 +330,10 @@ def _sparse_part_crcs(meter, head, max_dl):
         fill = None
         if ctype == CHUNK_RAW:
             if rem != blocks * blk:
-                raise _SparseError("isi chunk tidak sesuai ukurannya")
+                raise _SparseError(tr("isi chunk tidak sesuai ukurannya"))
         elif ctype in (CHUNK_FILL, CHUNK_CRC):
             if rem != 4:
-                raise _SparseError("chunk sparse tidak valid")
+                raise _SparseError(tr("chunk sparse tidak valid"))
             four = meter.read_up_to(4)
             if len(four) < 4:
                 raise _SparseError(truncated)
@@ -340,9 +341,9 @@ def _sparse_part_crcs(meter, head, max_dl):
                 fill = four * (blk // 4)
         elif ctype == CHUNK_SKIP:
             if rem != 0:
-                raise _SparseError("chunk sparse tidak valid")
+                raise _SparseError(tr("chunk sparse tidak valid"))
         else:
-            raise _SparseError("jenis chunk sparse tidak dikenal")
+            raise _SparseError(tr("jenis chunk sparse tidak dikenal"))
 
         while True:
             real = backed - 16
@@ -365,7 +366,7 @@ def _sparse_part_crcs(meter, head, max_dl):
                 if over >= 0:
                     piece = blk * ((mx - real) // blk)
                     if piece <= 0 or piece >= rem:
-                        raise _SparseError("pecahan sparse tidak bisa dihitung")
+                        raise _SparseError(tr("pecahan sparse tidak bisa dihitung"))
                     more = True
                     if over == 1:
                         backed = piece + 12
@@ -389,7 +390,7 @@ def _sparse_part_crcs(meter, head, max_dl):
                 parts.append(0)
                 p += 1
             if len(parts) > 4096:
-                raise _SparseError("jumlah bagian sparse tidak wajar")
+                raise _SparseError(tr("jumlah bagian sparse tidak wajar"))
             if not more:
                 break
             rem -= piece
@@ -398,7 +399,7 @@ def _sparse_part_crcs(meter, head, max_dl):
 
 def _measure_file(src, path, m, max_dl, on_bytes):
     if src.size(path) <= 0:
-        m.struct_error = "ukuran file 0"
+        m.struct_error = tr("ukuran file 0")
         return
     with src.open(path) as fh:
         meter = _Meter(fh, m.crc_exp is not None, m.avb_exp, m.sum_exp is not None, on_bytes)
@@ -442,11 +443,11 @@ def _match_how(m):
         return "crclist"
     e, g = m.parts_exp, m.parts_got
     if e is not None and g is not None and e == g:
-        return f"{len(e)} bagian"
+        return tr("{n} bagian", n=len(e))
     if m.sum_exp is not None and m.sum_got == m.sum_exp:
         if e is not None and g is not None:
             same = sum(1 for i in range(len(e)) if e[i] == g[i]) if len(e) == len(g) else 0
-            return f"Checksum.ini; bagian sparse dihitung {len(g)}, di daftar {len(e)}, sama {same}"
+            return tr("Checksum.ini; bagian sparse dihitung {g}, di daftar {e}, sama {same}", g=len(g), e=len(e), same=same)
         return "Checksum.ini"
     if m.avb_ok is True:
         return "vbmeta"
@@ -455,37 +456,37 @@ def _match_how(m):
 
 def _judge(m, crc_trusted, sparse_trusted, sum_trusted, avb_trusted, has_lists):
     if m.missing:
-        return FileCheck(m.file, MISSING, "file tidak ada di paket")
+        return FileCheck(m.file, MISSING, tr("file tidak ada di paket"))
     if m.struct_error is not None:
         return FileCheck(m.file, CORRUPT, m.struct_error)
     if m.crc_exp is not None and m.crc_got == m.crc_exp:
-        return FileCheck(m.file, OK, "cocok")
+        return FileCheck(m.file, OK, tr("cocok"))
     e, g = m.parts_exp, m.parts_got
     comparable = e is not None and g is not None and len(e) == len(g)
     if comparable and e == g:
-        return FileCheck(m.file, OK, "cocok")
+        return FileCheck(m.file, OK, tr("cocok"))
     if m.crc_exp is not None and crc_trusted:
-        return FileCheck(m.file, CORRUPT, "isi tidak sama dengan crclist.txt")
+        return FileCheck(m.file, CORRUPT, tr("isi tidak sama dengan crclist.txt"))
     if comparable and sparse_trusted:
         bad = [i for i in range(len(e)) if e[i] != g[i]]
         if len(e) == 1 or len(bad) * 2 <= len(e):
             shown = ", ".join(str(i + 1) for i in bad[:3])
-            return FileCheck(m.file, CORRUPT, f"bagian {shown} dari {len(e)} tidak sama dengan sparsecrclist.txt")
+            return FileCheck(m.file, CORRUPT, tr("bagian {shown} dari {n} tidak sama dengan sparsecrclist.txt", shown=shown, n=len(e)))
     if m.sum_exp is not None and m.sum_got == m.sum_exp:
-        return FileCheck(m.file, OK, "cocok (Checksum.ini)")
+        return FileCheck(m.file, OK, tr("cocok (Checksum.ini)"))
     if m.sum_exp is not None and sum_trusted:
-        return FileCheck(m.file, CORRUPT, "isi tidak sama dengan Checksum.ini")
+        return FileCheck(m.file, CORRUPT, tr("isi tidak sama dengan Checksum.ini"))
     if m.avb_ok is True:
-        return FileCheck(m.file, OK, "cocok (vbmeta)")
+        return FileCheck(m.file, OK, tr("cocok (vbmeta)"))
     if m.avb_ok is False and avb_trusted:
-        return FileCheck(m.file, CORRUPT, "isi tidak sama dengan vbmeta.img")
+        return FileCheck(m.file, CORRUPT, tr("isi tidak sama dengan vbmeta.img"))
     listed = any(x is not None for x in (m.crc_exp, m.parts_exp, m.sum_exp, m.avb_exp))
     if not has_lists:
-        note = "paket ini tidak punya daftar pembanding"
+        note = tr("paket ini tidak punya daftar pembanding")
     elif listed:
-        note = "tidak bisa dibandingkan dengan daftar paket ini"
+        note = tr("tidak bisa dibandingkan dengan daftar paket ini")
     else:
-        note = "tidak ada di daftar pembanding"
+        note = tr("tidak ada di daftar pembanding")
     return FileCheck(m.file, UNKNOWN, note)
 
 
@@ -534,10 +535,10 @@ def verify_rom(src, script, log, progress=None):
         try:
             _measure_file(src, path, m, max_dl, on_bytes)
         except OSError as e:
-            m.struct_error = f"tidak bisa dibaca: {e}"
+            m.struct_error = tr("tidak bisa dibaca: {e}", e=e)
         how = _match_how(m) if m.struct_error is None else None
         if how:
-            log(f"{short} cocok ({how})")
+            log(tr("{short} cocok ({how})", short=short, how=how))
 
     # Satu cara hitung baru dipercaya jika cocok minimal sekali di paket ini
     crc_trusted = any(m.crc_exp is not None and m.crc_got == m.crc_exp for m in measures)
@@ -553,14 +554,15 @@ def verify_rom(src, script, log, progress=None):
     items = [_judge(m, crc_trusted, sparse_trusted, sum_trusted, avb_trusted, has_lists) for m in measures]
     for c in items:
         if c.verdict == CORRUPT:
-            log(f"{c.file} KORUP: {c.note}")
+            log(tr("{file} KORUP: {note}", file=c.file, note=c.note))
         elif c.verdict == MISSING:
-            log(f"{c.file} HILANG")
+            log(tr("{file} HILANG", file=c.file))
         elif c.verdict == UNKNOWN:
             log(f"{c.file}: {c.note}")
     result = RomCheckResult(items, has_lists)
-    log(
-        f"Selesai: {len(result.of(OK))} cocok, {len(result.of(CORRUPT))} korup, "
-        f"{len(result.of(MISSING))} hilang, {len(result.of(UNKNOWN))} tidak bisa dipastikan"
-    )
+    log(tr(
+        "Selesai: {ok} cocok, {korup} korup, {hilang} hilang, {pasti} tidak bisa dipastikan",
+        ok=len(result.of(OK)), korup=len(result.of(CORRUPT)),
+        hilang=len(result.of(MISSING)), pasti=len(result.of(UNKNOWN)),
+    ))
     return result
