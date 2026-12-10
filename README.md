@@ -7,7 +7,7 @@ Versi Termux dari Flashmate. Yang sudah dibuat baru menu FLASH FASTBOOT ROM.
 Jalankan perintah ini di Termux. Perintah ini memperbarui paket Termux, memasang semua alat untuk ketiga menu, mengambil repo, dan memasang font JetBrains Mono Nerd Font. Saat popup izin penyimpanan muncul, pilih izinkan. Jalankan lagi kapan saja untuk memperbarui repo:
 
 ```
-termux-setup-storage ; pkg install -y git && cd ~ && { if [ -d flashmate-tool ]; then git -C flashmate-tool pull; else git clone https://github.com/skypin969/flashmate-tool.git; fi; } && sh flashmate-tool/setup.sh
+cd ~ && curl -fsSL -o setup-flashmate.sh https://raw.githubusercontent.com/skypin969/flashmate-tool/main/setup.sh && sh setup-flashmate.sh
 ```
 
 ## Perintah menu

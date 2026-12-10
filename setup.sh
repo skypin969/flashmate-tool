@@ -1,7 +1,7 @@
 #!/bin/sh
 # Pemasangan awal Flashmate-Tool di Termux, tampil seperti installer.
-# Dijalankan dari README: sh flashmate-tool/setup.sh
-# Output mentah pkg, pip, dan curl masuk ke log, tidak tampil di layar.
+# Diunduh dan dijalankan dari README: sh setup-flashmate.sh
+# Skrip ini mengambil repo sendiri. Output mentah pkg, pip, git, dan curl masuk ke log, tidak tampil di layar.
 
 LOG="$HOME/flashmate-setup.log"
 JUMLAH=6
@@ -36,13 +36,25 @@ ulang() {
 
 label() {
   case "$1" in
-    1) echo "Ambil repo flashmate-tool" ;;
-    2) echo "Ganti mirror ke Cloudflare" ;;
-    3) echo "Perbarui paket Termux" ;;
+    1) echo "Ganti mirror ke Cloudflare" ;;
+    2) echo "Perbarui paket Termux" ;;
+    3) echo "Ambil repo flashmate-tool" ;;
     4) echo "Pasang alat (python, libusb, dll.)" ;;
     5) echo "Pasang pyusb" ;;
     6) echo "Pasang font JetBrainsMono Nerd Font" ;;
   esac
+}
+
+# persen_font: persen unduh font dari ukuran file yang sudah ada di disk.
+# Kosong jika ukuran total tidak diketahui. Maksimal 99 sampai unduhan selesai.
+persen_font() {
+  if [ -z "$TOTAL_FONT" ] || [ ! -f "$HOME/jbm.zip" ]; then
+    return 0
+  fi
+  ukuran=$(wc -c < "$HOME/jbm.zip" | tr -d ' ')
+  p=$(( ukuran * 100 / TOTAL_FONT ))
+  [ "$p" -gt 99 ] && p=99
+  echo "$p"
 }
 
 # gambar <langkah aktif> <mode: jalan|gagal|selesai> [detik]
@@ -52,6 +64,10 @@ gambar() {
   aktif=$1
   mode=$2
   detik=${3:-0}
+  # Persen hanya untuk unduh font (langkah 6). Kosong untuk langkah lain.
+  persen=""
+  if [ "$mode" = jalan ] && [ "$aktif" -eq 6 ]; then persen=$(persen_font); fi
+  frac=${persen:-0}
 
   printf '\033[H'
   printf "${ORANYE}FLASHMATE${RESET}"
@@ -75,8 +91,13 @@ gambar() {
     elif [ "$i" -eq "$aktif" ]; then
       tanda="${ORANYE}[>>]${RESET}"
       isi="${PUTIH}${teks}${RESET}"
-      kanan="${ORANYE}berjalan${RESET}"
-      kanan_teks="berjalan"
+      if [ -n "$persen" ]; then
+        kanan="${ORANYE}${persen}%${RESET}"
+        kanan_teks="${persen}%"
+      else
+        kanan="${ORANYE}berjalan${RESET}"
+        kanan_teks="berjalan"
+      fi
     else
       tanda="${ABU}[  ]${RESET}"
       isi="${ABU}${teks}${RESET}"
@@ -92,7 +113,7 @@ gambar() {
   if [ "$mode" = selesai ]; then
     pct=100
   else
-    pct=$(( (aktif - 1) * 100 / JUMLAH ))
+    pct=$(( ((aktif - 1) * 100 + frac) / JUMLAH ))
   fi
   isi_bar=$(( pct * 40 / 100 ))
   printf '['
@@ -151,6 +172,15 @@ langkah_update() {
   pkg update -y && pkg upgrade -y $OPSI
 }
 
+langkah_repo() {
+  pkg install -y $OPSI git || return 1
+  if [ -d "$HOME/flashmate-tool" ]; then
+    git -C "$HOME/flashmate-tool" pull
+  else
+    git clone https://github.com/skypin969/flashmate-tool.git "$HOME/flashmate-tool"
+  fi
+}
+
 langkah_alat() {
   pkg install -y $OPSI python libusb termux-api python-cryptography curl unzip
 }
@@ -172,15 +202,27 @@ langkah_font() {
   termux-reload-settings
 }
 
+# jalankan_font: ukuran font diambil dulu dari header HTTP supaya persen bisa dihitung
+jalankan_font() {
+  TOTAL_FONT=""
+  if [ ! -f "$HOME/.termux/font.ttf" ]; then
+    TOTAL_FONT=$(curl -sIL "$FONT_URL" 2>/dev/null | tr -d '\r' | grep -i '^content-length:' | tail -n 1 | tr -dc '0-9')
+  fi
+  jalankan 6 langkah_font
+}
+
 : > "$LOG"
-# Langkah 1 (ambil repo) sudah dikerjakan perintah di README sebelum skrip ini jalan
+# Izin penyimpanan diminta hanya jika folder ~/storage belum ada.
+# Tanpa pengecekan ini, termux-setup-storage menanyakan y/n di tengah layar.
+if [ ! -d "$HOME/storage" ]; then termux-setup-storage >/dev/null 2>&1; fi
 printf '\033[H\033[2J\033[3J'
-gambar 2 jalan 0
-jalankan 2 langkah_mirror || gagal 2
-jalankan 3 langkah_update || gagal 3
+gambar 1 jalan 0
+jalankan 1 langkah_mirror || gagal 1
+jalankan 2 langkah_update || gagal 2
+jalankan 3 langkah_repo || gagal 3
 jalankan 4 langkah_alat || gagal 4
 jalankan 5 langkah_pyusb || gagal 5
-jalankan 6 langkah_font || gagal 6
+jalankan_font || gagal 6
 gambar 7 selesai
 pulihkan_kursor
 read -r _
