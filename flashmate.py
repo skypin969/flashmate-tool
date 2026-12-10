@@ -6,6 +6,7 @@ ulang lewat termux-usb (argumen --worker), supaya Termux mendapat izin USB.
 """
 
 import atexit
+import codecs
 import json
 import os
 import re
@@ -241,7 +242,16 @@ def run_worker(args, tangkap=False, batas=None):
     cmd = " ".join([f"python3 -u {shlex.quote(SELF)} --worker"] + [shlex.quote(a) for a in args])
     if not tangkap:
         catat_usb("-r", f"mulai, {dev}")
-        # Keluaran worker dibaca baris demi baris lalu dicetak, supaya teks flash langsung tampil di layar.
+        jalur = None
+        if args[:1] == ["rom-run"]:
+            # File log dibuat di sini, sebelum flash mulai. Layar membaca isi file ini selama flash berjalan.
+            berkas, jalur = buka_file_log()
+            if berkas is not None:
+                berkas.close()
+        if jalur is not None:
+            _jalankan_dengan_file_log(cmd + " " + shlex.quote(jalur), dev, jalur)
+            return True, ""
+        # Tanpa file log: keluaran worker dibaca baris demi baris lalu dicetak, supaya teks tetap tampil.
         proses = subprocess.Popen(["termux-usb", "-r", "-E", "-e", cmd, dev],
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         for baris in proses.stdout:
@@ -269,6 +279,61 @@ def run_worker(args, tangkap=False, batas=None):
             catat_usb("-r", f"teks termux-usb: {keluaran}")
         return False, pesan_izin_usb()
     return hasil.returncode == 0, keluaran
+
+
+def _tampil_file_sampai_selesai(jalur, proses):
+    """Mencetak isi file log yang terus bertambah, sampai proses selesai. Baca terakhir dilakukan setelah proses
+    selesai, supaya baris terakhir tidak tertinggal."""
+    dekoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+    posisi = 0
+    while True:
+        selesai = proses.poll() is not None
+        try:
+            with open(jalur, "rb") as f:
+                f.seek(posisi)
+                baru = f.read()
+        except OSError:
+            baru = b""
+        if baru:
+            posisi += len(baru)
+            print(dekoder.decode(baru), end="", flush=True)
+        if selesai:
+            break
+        time.sleep(0.2)
+    sisa = dekoder.decode(b"", final=True)
+    if sisa:
+        print(sisa, end="", flush=True)
+
+
+def _jalankan_dengan_file_log(cmd, dev, jalur):
+    """Menjalankan worker yang menulis log ke file jalur, lalu menampilkan isi file itu selama flash berjalan.
+    Layar membaca dari file, bukan dari keluaran termux-usb, jadi tampilan tidak bergantung pada termux-usb
+    meneruskan teks worker. Keluaran termux-usb sendiri dibuang: yang berguna sudah ada di file log."""
+    posisi_usb = fbusb.posisi_log()
+    proses = subprocess.Popen(["termux-usb", "-r", "-E", "-e", cmd, dev],
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    _tampil_file_sampai_selesai(jalur, proses)
+    kode = proses.returncode
+    # Keluaran lain (teks termux-usb, atau traceback kalau worker crash) tidak ditampilkan, tetapi dicatat di usb.log
+    keluaran = (proses.stdout.read() + proses.stderr.read()).strip()
+    catat_usb("-r", f"selesai, kode {kode}")
+    if keluaran:
+        catat_usb("-r", "keluaran lain: " + " | ".join(keluaran.splitlines()))
+    if kode != 0 and not fbusb.worker_mulai_sejak(posisi_usb):
+        # termux-usb menolak sebelum worker jalan (misalnya Batal di popup): pesan izin USB, sama seperti di cek hp.
+        cetak_bungkus(pesan_izin_usb())
+    try:
+        kosong = os.path.getsize(jalur) == 0
+    except OSError:
+        kosong = False
+    if kosong:
+        # Worker tidak menulis apa pun, jadi file kosong tidak perlu disimpan.
+        try:
+            os.remove(jalur)
+        except OSError:
+            pass
+        return
+    print(tr("Log disimpan ke: {jalur}", jalur=jalur))
 
 
 class RomState:
@@ -812,33 +877,37 @@ def buka_file_log():
 
 
 def buat_pencetak(berkas):
-    """Mencetak ke layar dan menulis baris yang sama ke file log, baris demi baris."""
+    """Tanpa berkas: teks dicetak ke layar. Dengan berkas: teks hanya ditulis ke file log, baris demi baris.
+    Dengan berkas, layar ditampilkan oleh menu dengan membaca file ini."""
     def cetak_log(teks=""):
-        print(teks)
         if berkas is None:
+            print(teks)
             return
         try:
             berkas.write(teks + "\n")
             berkas.flush()
         except OSError:
-            # Flash tetap jalan dan layar tetap tampil walau file log gagal ditulis.
+            # Flash tetap jalan walau file log gagal ditulis.
             pass
     return cetak_log
 
 
 def worker_main(args):
-    """Dijalankan di dalam termux-usb: membuka perangkat lalu mengerjakan satu perintah."""
-    berkas, jalur_log = None, None
+    """Dijalankan di dalam termux-usb: membuka perangkat lalu mengerjakan satu perintah.
+    rom-run dengan 5 argumen: argumen terakhir adalah file log yang sudah dibuat menu."""
+    berkas = None
     cetak = print
-    if args[:1] == ["rom-run"] and len(args) == 4:
-        berkas, jalur_log = buka_file_log()
+    if args[:1] == ["rom-run"] and len(args) == 5:
+        try:
+            berkas = open(args[4], "a", encoding="utf-8")
+        except OSError:
+            berkas = None
         cetak = buat_pencetak(berkas)
     try:
         return _jalankan_perintah(args, cetak)
     finally:
         if berkas is not None:
             berkas.close()
-            print(tr("Log disimpan ke: {jalur}", jalur=jalur_log))
 
 
 def _jalankan_perintah(args, cetak):
@@ -858,7 +927,7 @@ def _jalankan_perintah(args, cetak):
                 return 1
             simpan_target(dev)
             return 0
-        if args[:1] == ["rom-run"] and len(args) == 4:
+        if args[:1] == ["rom-run"] and len(args) in (4, 5):
             folder, product, serial = args[1], args[2], args[3]
             src = FileRomSource(folder)
             scripts = list_scripts(src)
