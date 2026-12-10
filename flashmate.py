@@ -72,15 +72,18 @@ def ask(prompt):
 
 def ask_dengan_garis(prompt):
     """Prompt dengan garis oranye di baris bawahnya (mockup 13 dan y/n). Kursor tampil selama menunggu jawaban.
-    Garis hanya tampil saat menunggu jawaban, lalu dihapus setelah Enter."""
+    Jawaban diketik di baris prompt, tepat setelah prompt. Garis hanya tampil saat menunggu jawaban,
+    lalu dihapus setelah Enter. Prompt harus muat satu baris, karena posisi kursor dihitung dari panjangnya."""
     if not sys.stdout.isatty():
         return ask(prompt)
     tampilkan_kursor()
-    # ESC 7 menyimpan posisi kursor, ESC 8 mengembalikannya ke baris prompt
-    sys.stdout.write(prompt + "\x1b7\n" + INDENT + warna("━" * lebar_teks(), ORANYE) + "\x1b8")
+    # Tulis prompt, lalu garis di baris bawahnya. Kursor naik satu baris dan pindah ke kolom setelah prompt,
+    # supaya jawaban diketik di baris prompt. Memakai gerakan kursor biasa (naik dan geser), bukan ESC 7 / ESC 8.
+    sys.stdout.write(prompt + "\n" + INDENT + warna("━" * lebar_teks(), ORANYE)
+                     + "\x1b[1A\r\x1b[%dC" % len(prompt))
     sys.stdout.flush()
     jawaban = input().strip()
-    sys.stdout.write("\x1b[K")  # kursor pindah ke baris garis setelah Enter: hapus garisnya
+    sys.stdout.write("\x1b[K")  # kursor ada di baris garis setelah Enter: hapus garisnya
     sys.stdout.flush()
     sembunyikan_kursor()
     return jawaban
