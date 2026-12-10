@@ -249,7 +249,6 @@ gambar() {
   done
   printf "\n"
 
-  printf " ${ABU}"; ulang $((LEBAR - 1)) "─"; printf "${RESET}\n"
   case "$mode" in
     jalan)
       printf " ${ORANYE_REDUP}$(t "Log lengkap: ~/flashmate-setup.log" "Full log: ~/flashmate-setup.log")${RESET}\033[K\n"
@@ -398,6 +397,5 @@ jalankan 4 langkah_alat || gagal 4
 jalankan 5 langkah_pyusb || gagal 5
 jalankan_font
 gambar 7 selesai
-pulihkan_kursor
 read -r _
 exec python3 "$HOME/flashmate-tool/flashmate.py"
