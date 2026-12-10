@@ -317,8 +317,10 @@ EN = {
         "More than one USB device is connected. Unplug the others, keep only the phone, then choose 2 again.",
     "Sisakan hp saja, lalu pilih 2 (cek hp).": "Keep only the phone, then choose 2 (check phone).",
     "GAGAL: izin USB belum diberikan.": "FAILED: USB permission not given.",
-    "Cabut kabel OTG, pasang lagi, lalu pilih 2 (cek hp) dan tekan Oke pada popup.":
-        "Unplug the OTG cable, plug it back in, then choose 2 (check phone) and press OK on the popup.",
+    "Pilih 2 (cek hp), lalu tekan Oke pada popup.":
+        "Choose 2 (check phone), then press OK on the popup.",
+    "Cabut dan pasang ulang kabel OTG, pastikan hp dalam mode fastboot, lalu pilih 2 (cek hp).":
+        "Unplug and plug back in the OTG cable, make sure the phone is in fastboot mode, then choose 2 (check phone).",
     "Menunggu izin USB...": "Waiting for USB permission...",
     "Tekan Oke atau Izinkan pada popup. Batas waktu {d} detik.":
         "Press OK or Allow on the popup. Time limit {d} seconds.",

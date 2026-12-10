@@ -168,7 +168,9 @@ PESAN_BANYAK_USB = "Ada lebih dari satu perangkat USB terhubung. Cabut yang lain
 # Cek hp menunggu izin USB dari popup paling lama sekian detik. Lewat itu, menu kembali tanpa Termux ditutup.
 CEK_USB_TIMEOUT = 30
 PESAN_IZIN_USB = "GAGAL: izin USB belum diberikan."
-HINT_IZIN_USB = "Cabut kabel OTG, pasang lagi, lalu pilih 2 (cek hp) dan tekan Oke pada popup."
+HINT_IZIN_USB = "Pilih 2 (cek hp), lalu tekan Oke pada popup."
+# Dipakai kalau termux-usb tidak melihat perangkat sama sekali. Di sini cabut-pasang kabel memang perlu.
+HINT_HP_TIDAK_TERBACA = "Cabut dan pasang ulang kabel OTG, pastikan hp dalam mode fastboot, lalu pilih 2 (cek hp)."
 
 
 def pesan_izin_usb():
@@ -216,7 +218,7 @@ def run_worker(args, tangkap=False, batas=None):
     batas (detik): kalau izin USB tidak dijawab sampai batas itu, termux-usb dihentikan dan dikembalikan
     pesan izin USB. Tanpa batas, program menunggu selamanya kalau popup tidak pernah dijawab."""
     if tangkap and not list_usb_devices():
-        return False, tr("Hp belum terbaca lewat USB.")
+        return False, tr("Hp belum terbaca lewat USB.") + "\n" + tr(HINT_HP_TIDAK_TERBACA)
     try:
         dev = pick_device()
     except FbError as e:
