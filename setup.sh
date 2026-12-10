@@ -8,16 +8,10 @@ LOG="$HOME/flashmate-setup.log"
 JUMLAH=6
 # Berapa berkas paket yang diunduh bersamaan sebelum pkg memasangnya (lihat unduh_paralel).
 UNDUH_PARALEL=4
-# ukur_lebar: jumlah kolom yang tampil di Termux, paling besar 52 dan paling kecil 30.
-# Dibaca ulang tiap layar digambar, supaya ikut berubah saat huruf dicubit.
+# ukur_lebar: lebar tampilan tetap 52 kolom untuk semua layar. Kalau layar HP lebih sempit,
+# tulisan diperkecil lewat cubit Termux.
 ukur_lebar() {
-  k=$(tput cols 2>/dev/null)
-  case "$k" in
-    ''|*[!0-9]*) k=52 ;;
-  esac
-  [ "$k" -gt 52 ] && k=52
-  [ "$k" -lt 30 ] && k=30
-  echo "$k"
+  echo 52
 }
 ORANYE='\033[1;38;5;208m'
 PUTIH='\033[1;37m'
@@ -50,6 +44,7 @@ BAHASA=$(detect_bahasa)
 t() {
   if [ "$BAHASA" = id ]; then printf '%s' "$1"; else printf '%s' "$2"; fi
 }
+
 
 # Kursor disembunyikan selama pemasangan supaya tidak berkedip.
 # Kursor dimunculkan lagi saat keluar, termasuk saat Ctrl+C atau gagal.

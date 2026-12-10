@@ -438,22 +438,6 @@ def _read_vbmeta(src, files):
         return None
 
 
-def _match_how(m):
-    if m.crc_exp is not None and m.crc_got == m.crc_exp:
-        return "crclist"
-    e, g = m.parts_exp, m.parts_got
-    if e is not None and g is not None and e == g:
-        return tr("{n} bagian", n=len(e))
-    if m.sum_exp is not None and m.sum_got == m.sum_exp:
-        if e is not None and g is not None:
-            same = sum(1 for i in range(len(e)) if e[i] == g[i]) if len(e) == len(g) else 0
-            return tr("Checksum.ini; bagian sparse dihitung {g}, di daftar {e}, sama {same}", g=len(g), e=len(e), same=same)
-        return "Checksum.ini"
-    if m.avb_ok is True:
-        return "vbmeta"
-    return None
-
-
 def _judge(m, crc_trusted, sparse_trusted, sum_trusted, avb_trusted, has_lists):
     if m.missing:
         return FileCheck(m.file, MISSING, tr("file tidak ada di paket"))
@@ -490,10 +474,11 @@ def _judge(m, crc_trusted, sparse_trusted, sum_trusted, avb_trusted, has_lists):
     return FileCheck(m.file, UNKNOWN, note)
 
 
-def verify_rom(src, script, log, progress=None):
+def verify_rom(src, script, log, kemajuan=None):
     """Memeriksa semua file yang dipakai [script] di paket [src].
 
-    log menerima teks hasil per file. progress(nama, selesai, ukuran) dipanggil saat membaca file besar.
+    log menerima catatan file korup, hilang, atau tidak bisa dipastikan (file yang cocok tidak dicatat).
+    kemajuan(nama, ke, total_file, selesai_byte, total_byte) dipanggil saat file mulai dan saat dibaca.
     """
     text = src.read_text(script)
     if text is None:
@@ -510,11 +495,16 @@ def verify_rom(src, script, log, progress=None):
     avb_list = _read_avb_hashes(_read_vbmeta(src, files))
     has_lists = bool(crc_list or sparse_list or sum_list or avb_list)
 
+    total_file = len(files)
+    total_byte = sum(src.size(p) for p in files if src.exists(p))
+    selesai_byte = 0
     measures = []
-    for path, part_names in files.items():
+    for ke, (path, part_names) in enumerate(files.items()):
         short = path.rsplit("/", 1)[-1]
         m = _Measure(short)
         measures.append(m)
+        if kemajuan:
+            kemajuan(short, ke, total_file, selesai_byte, total_byte)
         if not src.exists(path):
             m.missing = True
             continue
@@ -527,18 +517,16 @@ def verify_rom(src, script, log, progress=None):
         size = src.size(path)
         counter = [0]
 
-        def on_bytes(n, name=short, total=size, c=counter):
+        def on_bytes(n, name=short, ke_file=ke, awal=selesai_byte, c=counter):
             c[0] += n
-            if progress:
-                progress(name, c[0], total)
+            if kemajuan:
+                kemajuan(name, ke_file, total_file, awal + c[0], total_byte)
 
         try:
             _measure_file(src, path, m, max_dl, on_bytes)
         except OSError as e:
             m.struct_error = tr("tidak bisa dibaca: {e}", e=e)
-        how = _match_how(m) if m.struct_error is None else None
-        if how:
-            log(tr("{short} cocok ({how})", short=short, how=how))
+        selesai_byte += size
 
     # Satu cara hitung baru dipercaya jika cocok minimal sekali di paket ini
     crc_trusted = any(m.crc_exp is not None and m.crc_got == m.crc_exp for m in measures)
@@ -559,10 +547,4 @@ def verify_rom(src, script, log, progress=None):
             log(tr("{file} HILANG", file=c.file))
         elif c.verdict == UNKNOWN:
             log(f"{c.file}: {c.note}")
-    result = RomCheckResult(items, has_lists)
-    log(tr(
-        "Selesai: {ok} cocok, {korup} korup, {hilang} hilang, {pasti} tidak bisa dipastikan",
-        ok=len(result.of(OK)), korup=len(result.of(CORRUPT)),
-        hilang=len(result.of(MISSING)), pasti=len(result.of(UNKNOWN)),
-    ))
-    return result
+    return RomCheckResult(items, has_lists)
