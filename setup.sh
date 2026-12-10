@@ -213,8 +213,8 @@ gambar() {
         kanan="${ORANYE}${kanan_teks}${RESET}"
       fi
     else
-      tanda="${ABU}[  ]${RESET}"
-      isi="${ABU}${teks}${RESET}"
+      tanda="${ORANYE_REDUP}[  ]${RESET}"
+      isi="${ORANYE_REDUP}${teks}${RESET}"
       kanan=""
       kanan_teks=""
     fi
@@ -252,22 +252,22 @@ gambar() {
   printf " ${ABU}"; ulang $((LEBAR - 1)) "─"; printf "${RESET}\n"
   case "$mode" in
     jalan)
-      printf " ${ABU}$(t "Log lengkap: ~/flashmate-setup.log" "Full log: ~/flashmate-setup.log")${RESET}\033[K\n"
+      printf " ${ORANYE_REDUP}$(t "Log lengkap: ~/flashmate-setup.log" "Full log: ~/flashmate-setup.log")${RESET}\033[K\n"
       if [ "$aktif" -eq 6 ] && [ -s "$HOME/.flashmate-coba" ]; then
         n=$(cat "$HOME/.flashmate-coba")
-        printf " ${ABU}$(t "Koneksi putus, mencoba lagi $n dari $FONT_COBA." "Connection lost, retrying $n of $FONT_COBA.")${RESET}\033[K\n"
+        printf " ${ORANYE_REDUP}$(t "Koneksi putus, mencoba lagi $n dari $FONT_COBA." "Connection lost, retrying $n of $FONT_COBA.")${RESET}\033[K\n"
       fi
       if [ "$BAHASA" = id ]; then
-        printf " ${ABU}Berjalan ${detik} detik, jangan tutup Termux.${RESET}\033[K\n"
+        printf " ${ORANYE_REDUP}Berjalan ${detik} detik, jangan tutup Termux.${RESET}\033[K\n"
       else
-        printf " ${ABU}Running ${detik} s, do not close Termux.${RESET}\033[K\n"
+        printf " ${ORANYE_REDUP}Running ${detik} s, do not close Termux.${RESET}\033[K\n"
       fi ;;
     gagal)
       printf " ${MERAH}$(t "Pemasangan gagal. Lihat log di bawah." "Installation failed. See log below.")${RESET}\033[K\n" ;;
     selesai)
       if [ "${FONT_DILEWATI:-0}" = 1 ]; then
         printf " ${PUTIH}$(t "Pemasangan selesai, font dilewati." "Installation finished, font skipped.")${RESET}\033[K\n"
-        printf " ${ABU}$(t "Ulangi perintah awal untuk pasang font." "Run the first command again for the font.")${RESET}\033[K\n"
+        printf " ${ORANYE_REDUP}$(t "Ulangi perintah awal untuk pasang font." "Run the first command again for the font.")${RESET}\033[K\n"
       else
         printf " ${PUTIH}$(t "Pemasangan selesai." "Installation finished.")${RESET}\033[K\n"
       fi
@@ -292,9 +292,9 @@ jalankan() {
 gagal() {
   gambar "$1" gagal 0
   echo
-  echo "$(t "8 baris terakhir dari log:" "8 last lines from log:")"
-  tail -n 8 "$LOG" | cut -c1-$LEBAR
-  echo "$(t "Log lengkap: ~/flashmate-setup.log" "Full log: ~/flashmate-setup.log")"
+  echo " $(t "8 baris terakhir dari log:" "8 last lines from log:")"
+  tail -n 8 "$LOG" | cut -c1-$((LEBAR - 1)) | sed 's/^/ /'
+  echo " $(t "Log lengkap: ~/flashmate-setup.log" "Full log: ~/flashmate-setup.log")"
   exit 1
 }
 
