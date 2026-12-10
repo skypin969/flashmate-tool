@@ -268,4 +268,26 @@ EN = {
     "tidak bisa dihitung": "cannot be counted",
     "{file}: daftar paket {expected} bagian, perangkat ini {mine}":
         "{file}: package list {expected} parts, this device {mine}",
+    # flashmate.py (menu FLASH FASTBOOT ROM)
+    "Dicari di": "Searched in",
+    "penyimpanan HP": "phone storage",
+    "Folder ROM": "ROM folder",
+    "{n} ditemukan": "{n} found",
+    "Tidak ada folder ROM di penyimpanan HP. Folder ROM harus berisi folder images dan flash_all.sh. "
+    "Ekstrak paket ROM dulu, lalu pilih 1 lagi.":
+        "No ROM folder in phone storage. A ROM folder must contain an images folder and flash_all.sh. "
+        "Extract the ROM package first, then choose 1 again.",
+    "Folder tidak ditemukan. Pilihan folder sebelumnya dihapus. Pilih folder ROM lagi.":
+        "Folder not found. The previous folder choice was removed. Choose the ROM folder again.",
+    "Akses penyimpanan HP belum ada. Jalankan ulang perintah awal, lalu izinkan akses penyimpanan.":
+        "Phone storage access is not set up yet. Run the first command again, then allow storage access.",
+    "HP belum dicek. Sambungkan HP dalam mode fastboot, lalu pilih 2 (cek hp).":
+        "Phone not checked yet. Connect the phone in fastboot mode, then choose 2 (check phone).",
+    "Perangkat berbeda dari hasil cek. Flash diblokir. Pilih 2 untuk cek hp lagi, lalu jalankan ulang.":
+        "Device differs from the check result. Flash blocked. Choose 2 to check the phone again, then run again.",
+    "JALANKAN dimatikan sampai folder ROM dipilih lagi (menu 1).":
+        "RUN is disabled until the ROM folder is chosen again (menu 1).",
+    "Lanjutkan flash? (y/n) [n]: ": "Continue flash? (y/n) [n]: ",
+    "DIBLOKIR: rencana error": "BLOCKED: plan error",
+    "Tekan Enter untuk kembali ke menu...": "Press Enter to go back to menu...",
 }

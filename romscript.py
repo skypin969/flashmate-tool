@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 from i18n import tr
 
-ROM_SCRIPTS = ["flash_all.sh", "flash_all_except_data_storage.sh", "flash_all_except_storage.sh"]
+ROM_SCRIPTS = ["flash_all.sh"]
 CHECK_FAIL = "if [ $? -ne 0 ]"
 
 

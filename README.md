@@ -24,7 +24,7 @@ Yang dibutuhkan:
 
 ## Menu
 
-- 1. FLASH FASTBOOT ROM: pilih folder ROM hasil ekstrak (file diperiksa otomatis), cek hp dalam mode fastboot, lalu JALANKAN. JALANKAN minta ketik FLASH
+- 1. FLASH FASTBOOT ROM: pilih folder ROM dari daftar folder di penyimpanan HP (folder yang berisi folder images dan flash_all.sh; file diperiksa otomatis), cek hp dalam mode fastboot, lalu JALANKAN. JALANKAN minta konfirmasi y/n
 - 2. FLASH FILE IMG: belum dibuat
 - 3. ADB SIDELOAD: belum dibuat
 - 4. KIRIM FILE: belum dibuat
