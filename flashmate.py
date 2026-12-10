@@ -54,6 +54,21 @@ def tampilkan_pilihan(nomor, teks, catatan=""):
     print(awal + teks + (f" {warna(catatan, ABU)}" if catatan else ""))
 
 
+def tampilkan_judul_menu_utama():
+    """Judul menu utama seperti mockup V1: FLASHMATE di kiri, TOOL di kanan, garis oranye."""
+    kiri, kanan = "FLASHMATE", "TOOL"
+    print()
+    print(warna(kiri, ORANYE) + " " * (LEBAR - len(kiri) - len(kanan)) + warna(kanan, TEBAL))
+    print(warna("━" * LEBAR, ORANYE))
+    print()
+
+
+def tampilkan_baris_menu_utama(nomor, teks):
+    """Satu baris menu seperti mockup V1: nomor oranye, teks tebal, panah di kolom ke-50."""
+    spasi = " " * (LEBAR - len(nomor) - 2 - len(teks) - 1)
+    print(warna(nomor, ORANYE) + "  " + warna(teks, TEBAL) + spasi + warna("›", ABU))
+
+
 def bersihkan_layar():
     """Mengosongkan layar sebelum menu digambar ulang, supaya yang tampil hanya menu."""
     if sys.stdout.isatty():
@@ -257,17 +272,25 @@ def menu_fastboot_rom():
             jeda()
 
 
+MENU_UTAMA = [
+    ("1", "FLASH FASTBOOT ROM"),
+    ("2", "FLASH FILE IMG"),
+    ("3", "ADB SIDELOAD"),
+    ("4", "KIRIM FILE"),
+    ("0", "Keluar"),
+]
+
+
 def main_menu():
     while True:
         bersihkan_layar()
-        tampilkan_judul("FLASHMATE-TOOL")
-        tampilkan_pilihan("1", "FLASH FASTBOOT ROM")
-        tampilkan_pilihan("2", "FLASH FILE IMG", "(belum dibuat)")
-        tampilkan_pilihan("3", "ADB SIDELOAD", "(belum dibuat)")
-        tampilkan_pilihan("4", "KIRIM FILE", "(belum dibuat)")
+        tampilkan_judul_menu_utama()
+        for i, (nomor, teks) in enumerate(MENU_UTAMA):
+            if i:
+                print(warna("─" * LEBAR, ABU))
+            tampilkan_baris_menu_utama(nomor, teks)
+        print(warna("━" * LEBAR, ORANYE))
         print()
-        tampilkan_pilihan("0", "Keluar")
-        print(warna("─" * LEBAR, ABU))
         pilih = ask("Pilih: ")
         if pilih == "1":
             menu_fastboot_rom()
