@@ -1,30 +1,33 @@
 # Flashmate-Tool
 
-Versi Termux dari Flashmate. Repo ini masih tahap awal.
+Versi Termux dari Flashmate. Yang sudah dibuat baru menu FLASH FASTBOOT ROM.
 
-## Tahap sekarang: pasang semua alat dan ambil repo
+## Pasang dan jalankan
 
-Tahap ini memasang semua alat yang dibutuhkan tiga menu (FLASH FILE IMG, FLASH FASTBOOT ROM, dan ADB SIDELOAD). Tidak ada pengecekan hp dan tidak ada perubahan apa pun di hp.
+Jalankan satu perintah ini di Termux. Saat popup izin penyimpanan muncul, pilih izinkan:
+
+```
+termux-setup-storage ; cd ~ && pkg install -y git python libusb termux-api python-cryptography && pip install pyusb && { if [ -d flashmate-tool ]; then git -C flashmate-tool pull; else git clone https://github.com/skypin969/flashmate-tool.git; fi; } && python3 flashmate-tool/flashmate.py
+```
 
 Yang dibutuhkan:
 - Termux dan Termux:API, dipasang dari sumber yang sama
+- Untuk FLASH FASTBOOT ROM: hp target dalam mode fastboot, kabel OTG, dan hanya hp target yang tersambung lewat USB
 
-Jalankan satu perintah ini di Termux:
+## Menu
 
-```
-termux-setup-storage ; cd ~ && pkg install -y git python libusb termux-api python-cryptography && pip install pyusb && { if [ -d flashmate-tool ]; then git -C flashmate-tool pull; else git clone https://github.com/skypin969/flashmate-tool.git; fi; }
-```
+- 1. FLASH FASTBOOT ROM: pilih folder ROM hasil ekstrak (file diperiksa otomatis), cek hp dalam mode fastboot, pengaturan mode uji (AKTIF: tidak ada data dikirim; NONAKTIF: flash sungguhan), lalu JALANKAN. Flash sungguhan minta ketik FLASH
+- 2. FLASH FILE IMG: belum dibuat
+- 3. ADB SIDELOAD: belum dibuat
+- 4. KIRIM FILE: belum dibuat
 
-Saat popup izin penyimpanan muncul di awal, pilih izinkan. Setelah itu perintah memasang alat dan mengambil repo.
+## Isi repo
 
-Alat yang dipasang dan fungsinya:
-- git: mengambil dan memperbarui repo
-- python: menjalankan kode
-- libusb dan pyusb: bicara ke hp lewat USB (fastboot dan ADB)
-- termux-api: izin USB (termux-usb) dan pemilih file (termux-storage-get)
-- python-cryptography: tanda tangan RSA untuk ADB SIDELOAD
-- termux-setup-storage: izin membaca file ROM dan zip dari penyimpanan
+- flashmate.py: menu utama dan mode worker (dijalankan lewat termux-usb)
+- fbusb.py: protokol fastboot lewat USB
+- romscript.py: membaca flash_all.sh
+- verify.py: pemeriksaan CRC dan vbmeta
+- romplan.py: rencana dan pelaksanaan flash
+- sparse.py: membaca dan memecah gambar sparse
 
-Pengecekan hp dalam mode fastboot tidak dijalankan di tahap ini. Pengecekan itu nanti dilakukan di dalam menu, saat menunya dipakai.
-
-Setelah selesai, kirim ke sini hasil terakhir yang tampil di Termux, atau tulis "selesai" jika tidak ada error.
+Setelah dicoba di hp, kirim ke sini hasil yang tampil di Termux, atau tulis "selesai" jika tidak ada error.

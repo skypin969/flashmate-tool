@@ -1,0 +1,297 @@
+"""Rencana dan pelaksanaan flash ROM fastboot (port dari RomFlasher.kt)."""
+
+import os
+import re
+from dataclasses import dataclass, field
+
+import sparse
+from fbusb import FbError, read_max_download
+from romscript import Erase, EraseIfRawOrExt4, Flash, Oem, Reboot, SetActive, describe, human, parse_script
+from verify import keys_for
+
+
+@dataclass
+class DeviceInfo:
+    product: str
+    serial: str
+    max_download: int
+    anti: int
+    crc: bool
+
+
+@dataclass
+class RomPlan:
+    script: str
+    rom: str
+    steps: list
+    errors: list
+    device: DeviceInfo
+    notes: list = field(default_factory=list)
+
+
+def _to_int(s):
+    try:
+        return int(s.strip())
+    except (AttributeError, ValueError):
+        return 0
+
+
+def read_device(fb):
+    product = (fb.getvar("product") or "").strip()
+    serial = (fb.getvar("serialno") or "").strip()
+    max_dl = read_max_download(fb)
+    anti = _to_int(fb.getvar("anti"))
+    crc = (fb.getvar("crc") or "").strip() == "1"
+    return DeviceInfo(product, serial, max_dl, anti, crc)
+
+
+def _read_sparse_counts(src):
+    """images/sparsecrclist.txt: nama partisi dan jumlah bagian sparse yang diharapkan."""
+    out = {}
+    text = src.read_text("images/sparsecrclist.txt")
+    if text is None:
+        return out
+    for line in text.splitlines():
+        tok = line.split()
+        if len(tok) < 2:
+            continue
+        try:
+            out[tok[0]] = int(tok[1])
+        except ValueError:
+            continue
+    return out
+
+
+def _read_crc_names(src):
+    """images/crclist.txt: nama partisi yang dicek bootloader sebagai satu file utuh."""
+    out = set()
+    text = src.read_text("images/crclist.txt")
+    if text is None:
+        return out
+    for line in text.splitlines():
+        tok = line.split()
+        if len(tok) >= 2 and tok[1].lower().startswith("0x"):
+            out.add(tok[0])
+    return out
+
+
+def _crc_mismatches(src, steps, dev):
+    """Membandingkan jumlah bagian yang akan dikirim (dengan batas perangkat) dengan daftar CRC paket."""
+    sparse_counts = _read_sparse_counts(src)
+    plain = _read_crc_names(src)
+    out = []
+    planned = {}
+    reported = set()
+    for s in steps:
+        if not isinstance(s, Flash) or s.only_if_crc:
+            continue
+        if not src.exists(s.file):
+            continue
+        want = None
+        listed = False
+        for k in keys_for([s.part]):
+            if want is None:
+                want = sparse_counts.get(k)
+            if k in plain:
+                listed = True
+        if want is None and not listed:
+            continue
+        size = src.size(s.file)
+        # Partisi di daftar file utuh yang muat dalam satu kiriman tidak perlu dihitung
+        if want is None and size <= dev.max_download:
+            continue
+        expected = want if want is not None else 1
+        if s.file not in planned:
+            try:
+                m = sparse.scan(src.full(s.file))
+                if not m.is_sparse and size <= dev.max_download:
+                    planned[s.file] = 1
+                else:
+                    planned[s.file] = len(sparse.plan_parts(m, dev.max_download))
+            except Exception:
+                planned[s.file] = -1
+        count = planned[s.file]
+        if count != expected and s.file not in reported:
+            reported.add(s.file)
+            mine = "tidak bisa dihitung" if count < 0 else f"{count} bagian"
+            out.append(f"{s.file}: daftar paket {expected} bagian, perangkat ini {mine}")
+    return out
+
+
+def build_plan(src, script, dev, rom):
+    """Membuat rencana. Jika errors tidak kosong, rencana tidak boleh dijalankan."""
+    text = src.read_text(script)
+    if text is None:
+        return RomPlan(script, rom, [], [f"Script {script} tidak ditemukan"], dev)
+    parsed = parse_script(text)
+    errors = [f"Baris script tidak dikenali: {line}" for line in parsed.errors]
+
+    pattern = parsed.product_regex
+    if pattern is None:
+        errors.append("Script tidak punya pengecekan codename, flash diblokir")
+    elif not dev.product:
+        errors.append("Codename perangkat tidak terbaca, flash diblokir")
+    else:
+        try:
+            cocok = re.fullmatch(pattern, f"product: {dev.product}") is not None
+        except re.error:
+            cocok = False
+        if not cocok:
+            errors.append(f"Codename tidak cocok: paket untuk '{pattern}', perangkat '{dev.product}'")
+
+    cur_anti = _to_int(src.read_text("images/anti_version.txt"))
+    if dev.anti > cur_anti:
+        errors.append(f"Antirollback perangkat ({dev.anti}) lebih tinggi dari paket ({cur_anti}), flash diblokir")
+
+    steps = []
+    for s in parsed.steps:
+        if isinstance(s, Flash):
+            if s.only_if_crc and not dev.crc:
+                continue
+            if not src.exists(s.file):
+                errors.append(f"File {s.file} untuk {s.part} tidak ada di paket")
+        steps.append(s)
+
+    # Daftar CRC paket hanya dikirim jika pemotongan file di perangkat ini cocok dengan daftar itu
+    notes = []
+    final = steps
+    if dev.crc and not errors and any(isinstance(s, Flash) and s.only_if_crc for s in steps):
+        bad = _crc_mismatches(src, steps, dev)
+        if not bad:
+            notes.append(
+                f"Pemotongan file cocok dengan daftar pemeriksa CRC paket (batas perangkat {human(dev.max_download)}). "
+                "Daftar dikirim, bootloader ikut memeriksa."
+            )
+        else:
+            final = [s for s in steps if not (isinstance(s, Flash) and s.only_if_crc)]
+            notes.append(
+                "PERINGATAN: daftar pemeriksa CRC paket TIDAK dikirim ke perangkat, karena pemotongan file "
+                f"dengan batas perangkat ini ({human(dev.max_download)}) tidak cocok dengan daftar itu:"
+            )
+            notes.extend(f"  {b}" for b in bad)
+            notes.append(
+                "Akibatnya bootloader tidak memeriksa setiap bagian saat flash. Flash tetap berjalan dengan "
+                "batas perangkat. Isi file sudah diperiksa aplikasi sebelum flash, tetapi tidak diperiksa lagi saat dikirim."
+            )
+    return RomPlan(script, rom, final, errors, dev, notes)
+
+
+def describe_plan(p, src):
+    lines = [
+        f"Paket: {p.rom}",
+        f"Skrip: {p.script}",
+        f"Perangkat: {p.device.product} (serial {p.device.serial})",
+    ]
+    if p.errors:
+        lines += ["", "TIDAK BISA DIJALANKAN:"] + [f"- {e}" for e in p.errors]
+    if p.notes:
+        lines += ["", "CATATAN:"] + p.notes
+    lines += ["", f"Langkah ({len(p.steps)}):"]
+    total = 0
+    for i, s in enumerate(p.steps, 1):
+        text = f"{i}. {describe(s)}"
+        if isinstance(s, Flash):
+            sz = src.size(s.file)
+            total += sz
+            text += f" ({human(sz)})"
+        lines.append(text)
+    lines += ["", f"Total file yang dikirim: {human(total)}"]
+    return "\n".join(lines)
+
+
+def _guarded(checked, label, log, block):
+    log(label)
+    try:
+        block()
+        log("   OK")
+    except FbError as e:
+        if checked:
+            raise FbError(f"{label} GAGAL: {e}") from e
+        log(f"   Gagal, dilewati (script asli juga tidak mengecek langkah ini): {e}")
+
+
+def flash_image(fb, path, part, max_dl, dry, log):
+    """Kirim satu gambar ke partisi [part]. File biasa yang muat dikirim apa adanya, selain itu dipecah sparse."""
+    size = os.path.getsize(path)
+    if size <= 0:
+        raise FbError(f"Ukuran file untuk {part} tidak terbaca")
+    try:
+        m = sparse.scan(path)
+        if not m.is_sparse and size <= max_dl:
+            parts = None
+        else:
+            parts = sparse.plan_parts(m, max_dl)
+    except OSError as e:
+        raise FbError(str(e)) from e
+
+    if parts is None:
+        log(f"   1 bagian, dikirim apa adanya ({human(size)})")
+        if dry:
+            return
+        with open(path, "rb") as f:
+            fb.download(size, f)
+        fb.flash(part)
+        return
+
+    log(f"   {len(parts)} bagian, batas tiap bagian {human(max_dl)}")
+    if dry:
+        return
+    with open(path, "rb") as fh:
+        for i, p in enumerate(parts):
+            log(f"   Kirim bagian {i + 1}/{len(parts)} ({human(p.size)})")
+            fb.download(p.size, sparse.PartReader(p, fh))
+            fb.flash(part)
+
+
+def run_plan(fb, src, plan, dry, log):
+    """Menjalankan rencana. dry = True hanya mencatat langkah (getvar tetap dibaca, tidak ada tulis)."""
+    dev = plan.device
+    total = len(plan.steps)
+    for idx, step in enumerate(plan.steps):
+        tag = f"[{idx + 1}/{total}]"
+        if isinstance(step, EraseIfRawOrExt4):
+            t = fb.getvar(f"partition-type:{step.part}") or ""
+            if t not in step.types:
+                log(f"{tag} Partisi {step.part} bertipe '{t}', tidak dihapus")
+            elif dry:
+                log(f"{tag} [UJI] {describe(step)} (tipe {t})")
+            else:
+                _guarded(True, f"{tag} {describe(step)} (tipe {t})", log, lambda: fb.erase(step.part))
+        elif isinstance(step, Erase):
+            if dry:
+                log(f"{tag} [UJI] {describe(step)}")
+            else:
+                _guarded(step.checked, f"{tag} {describe(step)}", log, lambda: fb.erase(step.part))
+        elif isinstance(step, Flash):
+            size = src.size(step.file)
+            path = src.full(step.file)
+            if dry:
+                log(f"{tag} [UJI] {describe(step)} ({human(size)})")
+                flash_image(fb, path, step.part, dev.max_download, True, log)
+            else:
+                _guarded(
+                    step.checked,
+                    f"{tag} {describe(step)} ({human(size)})",
+                    log,
+                    lambda: flash_image(fb, path, step.part, dev.max_download, False, log),
+                )
+        elif isinstance(step, SetActive):
+            if dry:
+                log(f"{tag} [UJI] {describe(step)}")
+            else:
+                # Gagal = berhenti sebelum oem dan reboot
+                _guarded(True, f"{tag} {describe(step)}", log, lambda: fb.set_active(step.slot))
+        elif isinstance(step, Oem):
+            if dry:
+                log(f"{tag} [UJI] {describe(step)}")
+            else:
+                _guarded(False, f"{tag} {describe(step)}", log, lambda: fb.oem(step.cmd))
+        elif isinstance(step, Reboot):
+            if dry:
+                log(f"{tag} [UJI] {describe(step)}")
+            else:
+                _guarded(step.checked, f"{tag} {describe(step)}", log, lambda: fb.reboot())
+    if dry:
+        log("Mode uji selesai. Tidak ada data yang dikirim ke perangkat.")
+    else:
+        log("Semua langkah selesai.")
