@@ -282,8 +282,8 @@ EN = {
     "termux-usb tidak melihat perangkat.": "termux-usb does not see device.",
     "Cek: hp dalam mode fastboot, kabel OTG terpasang rapat, dan kabelnya bisa transfer data.":
         "Check: phone in fastboot mode, OTG cable firmly plugged in, and the cable can transfer data.",
-    "Ada lebih dari satu perangkat. Yang dicek: yang pertama.":
-        "More than one device. Checked: the first one.",
+    "Ada lebih dari satu perangkat USB terhubung. Cabut yang lain, sisakan hp, lalu jalankan cek ini lagi.":
+        "More than one USB device is connected. Unplug the others, keep only the phone, then run this check again.",
     "perangkat terbaca": "device read",
     "Izin USB": "USB permission",
     "Layar akan minta izin USB. Pilih izinkan.": "Screen will ask for USB permission. Choose allow.",

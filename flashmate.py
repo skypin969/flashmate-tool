@@ -67,12 +67,6 @@ def ask(prompt):
     return jawaban
 
 
-def ask_pilihan(prompt):
-    """Prompt 'Pilih:': kursor tampil selama menunggu jawaban, lalu disembunyikan lagi."""
-    tampilkan_kursor()
-    return ask(prompt)
-
-
 def ask_dengan_garis(prompt):
     """Prompt dengan garis oranye di baris bawahnya (mockup 13 dan y/n). Kursor tampil selama menunggu jawaban.
     Garis hanya tampil saat menunggu jawaban, lalu dihapus setelah Enter."""
@@ -643,7 +637,7 @@ def menu_fastboot_rom():
     cek_fastboot(state)
     while True:
         tampilkan_menu_rom(state)
-        pilih = ask_pilihan(tr("Pilih: "))
+        pilih = ask_dengan_garis(tr("Pilih: "))
         if pilih == "0":
             return
         if pilih == "1":
@@ -680,7 +674,7 @@ def main_menu():
             tampilkan_baris_menu_utama(nomor, tr(teks))
         print(warna("━" * lebar_menu(), ORANYE))
         print()
-        pilih = ask_pilihan(tr("Pilih: "))
+        pilih = ask_dengan_garis(tr("Pilih: "))
         if pilih == "1":
             menu_fastboot_rom()
         elif pilih == "0":

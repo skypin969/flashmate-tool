@@ -125,7 +125,9 @@ def cek_utama():
     for d in perangkat:
         print(f"    - {d}")
     if len(perangkat) > 1:
-        print("    " + tr("Ada lebih dari satu perangkat. Yang dicek: yang pertama."))
+        # Tidak memilih sendiri: cek berhenti dan meminta hanya hp yang tersambung
+        gagal(tr("Ada lebih dari satu perangkat USB terhubung. Cabut yang lain, sisakan hp, lalu jalankan cek ini lagi."))
+        return 1
     ok(tr("perangkat terbaca"))
 
     langkah(4, tr("Izin USB"))
