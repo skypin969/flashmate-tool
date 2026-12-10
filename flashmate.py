@@ -338,6 +338,11 @@ def status_rom(state):
     return tr("siap")
 
 
+def bisa_jalankan(state):
+    """Jalankan muncul hanya setelah pemeriksaan folder selesai dan folder tidak diblokir."""
+    return bool(state.folder) and not state.blocked and not state.plan_blocked
+
+
 def tampilkan_menu_rom(state):
     bersihkan_layar()
     tampilkan_header_rom()
@@ -372,8 +377,9 @@ def tampilkan_menu_rom(state):
     tampilkan_item("1", tr("Pilih folder ROM"), tr("file diperiksa otomatis"))
     garis_abu()
     tampilkan_item("2", tr("Cek hp dalam mode fastboot"))
-    garis_abu()
-    tampilkan_item("3", tr("Jalankan"))
+    if bisa_jalankan(state):
+        garis_abu()
+        tampilkan_item("3", tr("Jalankan"))
     garis_abu()
     tampilkan_item("0", tr("Kembali"))
     garis_oranye()
@@ -727,7 +733,7 @@ def menu_fastboot_rom():
             jeda_rom()
         elif pilih == "2":
             cek_fastboot(state)
-        elif pilih == "3":
+        elif pilih == "3" and bisa_jalankan(state):
             garis_abu()
             jalankan_rom(state)
             jeda_rom()
