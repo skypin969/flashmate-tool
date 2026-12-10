@@ -10,9 +10,9 @@ Jalankan perintah ini di Termux. Perintah ini memperbarui paket Termux, memasang
 cd ~ && curl -fsSL -o setup-flashmate.sh https://raw.githubusercontent.com/skypin969/flashmate-tool/main/setup.sh && sh setup-flashmate.sh
 ```
 
-## Perintah menu
+## Masuk ke menu
 
-Setelah perintah awal selesai, jalankan perintah ini untuk membuka menu:
+Setelah pemasangan selesai, layar menampilkan "Tekan Enter untuk membuka menu." Tekan Enter untuk langsung masuk ke menu. Untuk membuka menu lagi nanti, jalankan perintah ini:
 
 ```
 cd ~ && python3 flashmate-tool/flashmate.py

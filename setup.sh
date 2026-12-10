@@ -6,7 +6,7 @@
 LOG="$HOME/flashmate-setup.log"
 JUMLAH=6
 LEBAR=50
-ORANYE='\033[1;33m'
+ORANYE='\033[1;38;5;208m'
 PUTIH='\033[1;37m'
 ABU='\033[90m'
 HIJAU='\033[1;32m'
@@ -57,6 +57,45 @@ persen_font() {
   echo "$p"
 }
 
+# siapkan_pkg <paket...>: daftar berkas yang akan diunduh apt beserta ukurannya.
+# Hanya membaca daftar dari apt, tidak mengunduh apa pun.
+siapkan_pkg() {
+  apt-get --print-uris -y install "$@" 2>/dev/null \
+    | sed -n "s/^'[^']*' \([^ ]*\) \([0-9][0-9]*\).*/\1 \2/p" > "$HOME/.flashmate-uris"
+  PKG_MULAI=$(wc -l < "$LOG" | tr -d ' ')
+  PKG_N=$(wc -l < "$HOME/.flashmate-uris" | tr -d ' ')
+  PKG_TOTAL=0
+  while read -r nama ukuran; do PKG_TOTAL=$((PKG_TOTAL + ukuran)); done < "$HOME/.flashmate-uris"
+}
+
+# persen_pkg: separuh pertama dari unduhan (byte yang sudah ada di cache apt),
+# separuh kedua dari paket yang sudah dipasang (baris "Setting up" di log).
+# Kosong jika daftar belum ada. Maksimal 99 sampai langkah selesai.
+persen_pkg() {
+  [ "${PKG_TOTAL:-0}" -gt 0 ] || return 0
+  arsip="$PREFIX/var/cache/apt/archives"
+  dl=0
+  while read -r nama ukuran; do
+    if [ -f "$arsip/$nama" ]; then
+      s=$(wc -c < "$arsip/$nama" | tr -d ' ')
+    elif [ -f "$arsip/partial/$nama" ]; then
+      s=$(wc -c < "$arsip/partial/$nama" | tr -d ' ')
+    else
+      s=0
+    fi
+    dl=$((dl + ${s:-0}))
+  done < "$HOME/.flashmate-uris"
+  dl_pct=$((dl * 100 / PKG_TOTAL))
+  [ "$dl_pct" -gt 100 ] && dl_pct=100
+  pasang=$(tail -n +$((PKG_MULAI + 1)) "$LOG" | grep -c '^Setting up ')
+  pasang_pct=0
+  [ "${PKG_N:-0}" -gt 0 ] && pasang_pct=$((pasang * 100 / PKG_N))
+  [ "$pasang_pct" -gt 100 ] && pasang_pct=100
+  p=$(( (dl_pct + pasang_pct) / 2 ))
+  [ "$p" -gt 99 ] && p=99
+  echo "$p"
+}
+
 # gambar <langkah aktif> <mode: jalan|gagal|selesai> [detik]
 # Gambar ditulis di atas gambar sebelumnya (kursor ke pojok kiri atas),
 # tidak dibersihkan dulu, supaya layar tidak berkedip.
@@ -64,9 +103,15 @@ gambar() {
   aktif=$1
   mode=$2
   detik=${3:-0}
-  # Persen hanya untuk unduh font (langkah 6). Kosong untuk langkah lain.
+  # Persen untuk langkah 3 dan 4 (pasang paket) dan langkah 6 (unduh font).
+  # Langkah 2 (perbarui paket) tetap "berjalan" karena apt tidak memberi ukuran totalnya.
   persen=""
-  if [ "$mode" = jalan ] && [ "$aktif" -eq 6 ]; then persen=$(persen_font); fi
+  if [ "$mode" = jalan ]; then
+    case "$aktif" in
+      3|4) persen=$(persen_pkg) ;;
+      6) persen=$(persen_font) ;;
+    esac
+  fi
   frac=${persen:-0}
 
   printf '\033[H'
@@ -219,7 +264,13 @@ printf '\033[H\033[2J\033[3J'
 gambar 1 jalan 0
 jalankan 1 langkah_mirror || gagal 1
 jalankan 2 langkah_update || gagal 2
+PKG_TOTAL=0
+gambar 3 jalan 0
+siapkan_pkg git
 jalankan 3 langkah_repo || gagal 3
+PKG_TOTAL=0
+gambar 4 jalan 0
+siapkan_pkg python libusb termux-api python-cryptography curl unzip
 jalankan 4 langkah_alat || gagal 4
 jalankan 5 langkah_pyusb || gagal 5
 jalankan_font || gagal 6

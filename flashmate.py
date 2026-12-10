@@ -31,7 +31,7 @@ def ask(prompt):
 
 # Tampilan menu mengikuti mockup: lebar 50 kolom. Warna ANSI hanya dipakai jika keluaran berupa terminal.
 LEBAR = 50
-ORANYE = "1;33"
+ORANYE = "1;38;5;208"
 BIRU = "96"
 ABU = "90"
 TEBAL = "1"
@@ -66,7 +66,7 @@ def tampilkan_judul_menu_utama():
 def tampilkan_baris_menu_utama(nomor, teks):
     """Satu baris menu seperti mockup V1: nomor oranye, teks tebal, panah di kolom ke-50."""
     spasi = " " * (LEBAR - len(nomor) - 2 - len(teks) - 1)
-    print(warna(nomor, ORANYE) + "  " + warna(teks, TEBAL) + spasi + warna("›", ABU))
+    print(warna(nomor, ORANYE) + "  " + warna(teks, TEBAL) + spasi + warna("\uf054", ABU))
 
 
 def bersihkan_layar():
