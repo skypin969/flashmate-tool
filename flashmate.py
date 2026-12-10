@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import textwrap
+import time
 
 from i18n import tr
 import fbusb
@@ -27,6 +28,8 @@ HOME = os.path.expanduser("~")
 TARGET_FILE = os.path.join(HOME, ".config", "flashmate-tool", "target.json")
 # Tanda rencana flash yang error. Dibuat worker, dihapus sebelum setiap JALANKAN.
 RENCANA_GAGAL_FILE = os.path.join(HOME, ".config", "flashmate-tool", "rencana-gagal")
+# Catatan langkah panggilan USB (termux-usb dan worker), untuk mencari langkah yang macet. Ditambah terus, tidak dihapus.
+USB_LOG = os.path.join(HOME, ".config", "flashmate-tool", "usb.log")
 # Penyimpanan bersama HP, dibuat oleh termux-setup-storage (sama seperti SKYTOOL)
 STORAGE_HP = os.path.join(HOME, "storage", "shared")
 # Folder ROM dikenali dari isinya: harus ada folder images dan script flash_all.sh
@@ -145,12 +148,27 @@ def garis_oranye():
     print(INDENT + warna("━" * lebar_teks(), ORANYE))
 
 
-def list_usb_devices():
+def catat_usb(langkah, pesan):
+    """Mencatat satu langkah ke usb.log: waktu, nama langkah, dan hasil. Kalau file tidak bisa ditulis, diabaikan."""
     try:
-        out = subprocess.run(["termux-usb", "-l"], capture_output=True, text=True).stdout
+        os.makedirs(os.path.dirname(USB_LOG), exist_ok=True)
+        waktu = time.strftime("%Y-%m-%d %H:%M:%S")
+        with open(USB_LOG, "a", encoding="utf-8") as f:
+            f.write(f"{waktu} | {langkah:<6} | {pesan}\n")
+    except OSError:
+        pass
+
+
+def list_usb_devices():
+    catat_usb("-l", "mulai")
+    try:
+        hasil = subprocess.run(["termux-usb", "-l"], capture_output=True, text=True)
     except FileNotFoundError as e:
+        catat_usb("-l", "termux-usb tidak ditemukan")
         raise FbError(tr("termux-usb tidak ditemukan. Pasang Termux:API dan paket termux-api (lihat README).")) from e
-    return list(dict.fromkeys(re.findall(r"/dev/bus/usb/[0-9/]+", out)))
+    daftar = list(dict.fromkeys(re.findall(r"/dev/bus/usb/[0-9/]+", hasil.stdout)))
+    catat_usb("-l", f"selesai, kode {hasil.returncode}, perangkat: {len(daftar)}")
+    return daftar
 
 
 PESAN_BANYAK_USB = "Ada lebih dari satu perangkat USB terhubung. Cabut yang lain, sisakan hp, lalu pilih 2 lagi."
@@ -213,14 +231,20 @@ def run_worker(args, tangkap=False, batas=None):
         return False, ""
     cmd = " ".join([f"python3 {shlex.quote(SELF)} --worker"] + [shlex.quote(a) for a in args])
     if not tangkap:
-        subprocess.run(["termux-usb", "-r", "-E", "-e", cmd, dev])
+        catat_usb("-r", f"mulai, {dev}")
+        hasil_r = subprocess.run(["termux-usb", "-r", "-E", "-e", cmd, dev])
+        catat_usb("-r", f"selesai, kode {hasil_r.returncode}")
         return True, ""
+    catat_usb("-r", f"mulai, {dev}")
     try:
         hasil = subprocess.run(["termux-usb", "-r", "-E", "-e", cmd, dev], capture_output=True, text=True,
                                timeout=batas)
     except subprocess.TimeoutExpired:
+        catat_usb("-r", f"batas {batas} detik habis, dihentikan")
         return False, pesan_izin_usb()
-    return hasil.returncode == 0, (hasil.stdout + hasil.stderr).strip()
+    keluaran = (hasil.stdout + hasil.stderr).strip()
+    catat_usb("-r", f"selesai, kode {hasil.returncode}" + ("" if keluaran else ", keluaran kosong"))
+    return hasil.returncode == 0, keluaran
 
 
 class RomState:
@@ -774,7 +798,11 @@ def worker_main(args):
 if __name__ == "__main__":
     try:
         if len(sys.argv) > 1 and sys.argv[1] == "--worker":
-            sys.exit(worker_main(sys.argv[2:]))
+            # Tanda bahwa worker benar-benar jalan. Kalau tanda ini tidak ada di log saat macet, termux-usb yang macet.
+            catat_usb("worker", f"mulai, TERMUX_USB_FD {'ada' if os.environ.get('TERMUX_USB_FD') else 'tidak ada'}")
+            kode = worker_main(sys.argv[2:])
+            catat_usb("worker", f"selesai, kode {kode}")
+            sys.exit(kode)
         main_menu()
     except (KeyboardInterrupt, EOFError):
         print("\n" + INDENT + tr("Keluar."))
