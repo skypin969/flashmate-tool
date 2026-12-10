@@ -169,7 +169,12 @@ gambar() {
   i=1
   while [ "$i" -le "$JUMLAH" ]; do
     teks=$(label "$i")
-    if [ "$i" -lt "$aktif" ] || { [ "$i" -eq "$aktif" ] && [ "$mode" = selesai ]; }; then
+    if [ "$i" -eq 6 ] && [ "${FONT_DILEWATI:-0}" = 1 ]; then
+      tanda="${ORANYE}[!!]${RESET}"
+      isi="${PUTIH}${teks}${RESET}"
+      kanan_teks=$(t dilewati skipped)
+      kanan="${ORANYE}${kanan_teks}${RESET}"
+    elif [ "$i" -lt "$aktif" ] || { [ "$i" -eq "$aktif" ] && [ "$mode" = selesai ]; }; then
       tanda="${HIJAU}[OK]${RESET}"
       isi="${PUTIH}${teks}${RESET}"
       kanan_teks=$(t selesai finished)
@@ -224,6 +229,10 @@ gambar() {
   case "$mode" in
     jalan)
       printf "${ABU}$(t "Log lengkap: ~/flashmate-setup.log" "Full log: ~/flashmate-setup.log")${RESET}\033[K\n"
+      if [ "$aktif" -eq 6 ] && [ -s "$HOME/.flashmate-coba" ]; then
+        n=$(cat "$HOME/.flashmate-coba")
+        printf "${ABU}$(t "Koneksi putus, mencoba lagi $n dari $FONT_COBA." "Connection lost, retrying $n of $FONT_COBA.")${RESET}\033[K\n"
+      fi
       if [ "$BAHASA" = id ]; then
         printf "${ABU}Berjalan ${detik} detik, jangan tutup Termux.${RESET}\033[K\n"
       else
@@ -232,7 +241,12 @@ gambar() {
     gagal)
       printf "${MERAH}$(t "Pemasangan gagal. Lihat log di bawah." "Installation failed. See log below.")${RESET}\033[K\n" ;;
     selesai)
-      printf "${PUTIH}$(t "Pemasangan selesai." "Installation finished.")${RESET}\033[K\n"
+      if [ "${FONT_DILEWATI:-0}" = 1 ]; then
+        printf "${PUTIH}$(t "Pemasangan selesai, font dilewati." "Installation finished, font skipped.")${RESET}\033[K\n"
+        printf "${ABU}$(t "Ulangi perintah awal untuk pasang font." "Run the first command again for the font.")${RESET}\033[K\n"
+      else
+        printf "${PUTIH}$(t "Pemasangan selesai." "Installation finished.")${RESET}\033[K\n"
+      fi
       printf "${ABU}$(t "Tekan Enter untuk membuka menu." "Press Enter to open menu.")${RESET}\033[K\n" ;;
   esac
   printf "${ORANYE}"; ulang $LEBAR "━"; printf "${RESET}\n"
@@ -289,26 +303,51 @@ langkah_pyusb() {
   pip install pyusb
 }
 
+# langkah_font: unduhan yang terputus dilanjutkan dari sisa berkas (-C -), dicoba sampai FONT_COBA kali.
+# Unduhan yang macet (di bawah 1 KB per detik selama 30 detik) dibatalkan lalu dicoba lagi.
+# Kalau semua percobaan gagal, fungsi ini gagal dan font dilewati. Sisa berkas tetap disimpan.
+FONT_COBA=5
 langkah_font() {
   if [ -f "$HOME/.termux/font.ttf" ]; then
     echo "$(t "Font sudah ada, dilewati." "Font already exists, skipped.")"
     return 0
   fi
-  mkdir -p "$HOME/.termux" && \
-  curl -fL -o "$HOME/jbm.zip" "$FONT_URL" && \
-  unzip -o -j "$HOME/jbm.zip" "JetBrainsMonoNerdFont-Regular.ttf" -d "$HOME/.termux" && \
-  mv "$HOME/.termux/JetBrainsMonoNerdFont-Regular.ttf" "$HOME/.termux/font.ttf" && \
-  rm -f "$HOME/jbm.zip" && \
-  termux-reload-settings
+  mkdir -p "$HOME/.termux" || return 1
+  rm -f "$HOME/.flashmate-coba"
+  coba=1
+  while [ "$coba" -le "$FONT_COBA" ]; do
+    if [ "$coba" -gt 1 ]; then
+      echo "$coba" > "$HOME/.flashmate-coba"
+      sleep 3
+    fi
+    curl -fL -C - --connect-timeout 20 --speed-limit 1000 --speed-time 30 -o "$HOME/jbm.zip" "$FONT_URL"
+    rc=$?
+    if [ "$rc" -eq 0 ] && unzip -o -j "$HOME/jbm.zip" "JetBrainsMonoNerdFont-Regular.ttf" -d "$HOME/.termux" \
+       && mv "$HOME/.termux/JetBrainsMonoNerdFont-Regular.ttf" "$HOME/.termux/font.ttf"; then
+      rm -f "$HOME/jbm.zip" "$HOME/.flashmate-coba"
+      termux-reload-settings
+      return 0
+    fi
+    # Berkas rusak, atau server tidak bisa melanjutkan (kode 22 dan 33): mulai ulang dari nol.
+    if [ "$rc" -eq 0 ] || [ "$rc" -eq 22 ] || [ "$rc" -eq 33 ]; then
+      rm -f "$HOME/jbm.zip"
+    fi
+    coba=$((coba + 1))
+  done
+  rm -f "$HOME/.flashmate-coba"
+  return 1
 }
 
-# jalankan_font: ukuran font diambil dulu dari header HTTP supaya persen bisa dihitung
+# jalankan_font: ukuran font diambil dulu dari header HTTP supaya persen bisa dihitung.
+# Kalau semua percobaan gagal, font dilewati dan pemasangan tetap dianggap selesai.
 jalankan_font() {
   TOTAL_FONT=""
   if [ ! -f "$HOME/.termux/font.ttf" ]; then
-    TOTAL_FONT=$(curl -sIL "$FONT_URL" 2>/dev/null | tr -d '\r' | grep -i '^content-length:' | tail -n 1 | tr -dc '0-9')
+    TOTAL_FONT=$(curl -sIL --connect-timeout 20 "$FONT_URL" 2>/dev/null | tr -d '\r' | grep -i '^content-length:' | tail -n 1 | tr -dc '0-9')
   fi
-  jalankan 6 langkah_font
+  if ! jalankan 6 langkah_font; then
+    FONT_DILEWATI=1
+  fi
 }
 
 : > "$LOG"
@@ -331,7 +370,7 @@ gambar 4 jalan 0
 siapkan_pkg python libusb termux-api python-cryptography curl unzip
 jalankan 4 langkah_alat || gagal 4
 jalankan 5 langkah_pyusb || gagal 5
-jalankan_font || gagal 6
+jalankan_font
 gambar 7 selesai
 pulihkan_kursor
 read -r _
