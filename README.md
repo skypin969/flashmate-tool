@@ -7,7 +7,7 @@ Versi Termux dari Flashmate. Yang sudah dibuat baru menu FLASH FASTBOOT ROM.
 Jalankan perintah ini di Termux. Perintah ini memperbarui paket Termux, memasang semua alat untuk ketiga menu, mengambil repo, dan memasang font JetBrains Mono Nerd Font. Saat popup izin penyimpanan muncul, pilih izinkan. Jalankan lagi kapan saja untuk memperbarui repo:
 
 ```
-termux-setup-storage ; cd ~ && pkg update -y && pkg upgrade -y && pkg install -y git python libusb termux-api python-cryptography curl unzip && pip install pyusb && { if [ -d flashmate-tool ]; then git -C flashmate-tool pull; else git clone https://github.com/skypin969/flashmate-tool.git; fi; } && { if [ ! -f ~/.termux/font.ttf ]; then mkdir -p ~/.termux && curl -fL -o ~/jbm.zip https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip && unzip -o -j ~/jbm.zip "JetBrainsMonoNerdFont-Regular.ttf" -d ~/.termux && mv ~/.termux/JetBrainsMonoNerdFont-Regular.ttf ~/.termux/font.ttf && rm -f ~/jbm.zip && termux-reload-settings; fi; }
+termux-setup-storage ; pkg install -y git && cd ~ && { if [ -d flashmate-tool ]; then git -C flashmate-tool pull; else git clone https://github.com/skypin969/flashmate-tool.git; fi; } && sh flashmate-tool/setup.sh
 ```
 
 ## Perintah menu
