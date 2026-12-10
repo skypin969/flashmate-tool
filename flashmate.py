@@ -93,9 +93,17 @@ def lebar_menu():
     return LEBAR
 
 
+def lebar_teks():
+    """Lebar untuk teks di kiri: lebar layar dikurangi INDENT. Garis tetap memakai lebar_menu()."""
+    return lebar_menu() - len(INDENT)
+
+
 ORANYE = "1;38;5;208"
-ABU = "90"
+ABU = "90"  # garis dan bar
+ABU_TEKS = "38;5;130"  # tulisan abu-abu, sekarang oranye redup
+BAR_KOSONG = "48;5;236"  # latar gelap untuk sisa bar progres
 TEBAL = "1"
+INDENT = "  "  # teks dan nomor di sebelah kiri digeser 2 kolom
 
 
 def warna(teks, kode):
@@ -107,15 +115,15 @@ def warna(teks, kode):
 def tampilkan_judul_menu_utama():
     """Judul menu utama seperti mockup V1: FLASHMATE di kiri, TOOL di kanan, garis oranye."""
     kiri, kanan = "FLASHMATE", "TOOL"
-    print(warna(kiri, ORANYE) + " " * (lebar_menu() - len(kiri) - len(kanan)) + warna(kanan, TEBAL))
+    print(INDENT + warna(kiri, ORANYE) + " " * (lebar_teks() - len(kiri) - len(kanan)) + warna(kanan, TEBAL))
     print(warna("━" * lebar_menu(), ORANYE))
     print()
 
 
 def tampilkan_baris_menu_utama(nomor, teks):
     """Satu baris menu: nomor oranye, teks tebal, panah di kolom terakhir."""
-    spasi = " " * (lebar_menu() - len(nomor) - 2 - len(teks) - 1)
-    print(warna(nomor, ORANYE) + "  " + warna(teks, TEBAL) + spasi + warna("", ABU))
+    spasi = " " * (lebar_teks() - len(nomor) - 2 - len(teks) - 1)
+    print(INDENT + warna(nomor, ORANYE) + "  " + warna(teks, TEBAL) + spasi + warna("", ABU))
 
 
 def bersihkan_layar():
@@ -127,7 +135,7 @@ def bersihkan_layar():
 
 def jeda():
     """Menahan hasil aksi di layar sampai Enter ditekan, sebelum menu digambar ulang."""
-    ask(tr("\nTekan Enter untuk kembali ke menu..."))
+    ask("\n" + INDENT + warna(tr("Tekan Enter untuk kembali ke menu..."), ABU_TEKS))
 
 
 def garis_abu():
@@ -164,8 +172,8 @@ def ada_banyak_usb():
 def pick_device():
     devices = list_usb_devices()
     if not devices:
-        print(tr("Hp belum terbaca lewat USB."))
-        print(tr("Pastikan hp dalam mode fastboot, kabel OTG terpasang rapat, dan kabelnya bisa mengirim data."))
+        cetak_bungkus(tr("Hp belum terbaca lewat USB."))
+        cetak_bungkus(tr("Pastikan hp dalam mode fastboot, kabel OTG terpasang rapat, dan kabelnya bisa mengirim data."))
         return None
     if len(devices) > 1:
         raise PerangkatBanyak()
@@ -184,12 +192,12 @@ def run_worker(args, tangkap=False):
     except FbError as e:
         pesan = tr("GAGAL: {e}", e=e)
         if not tangkap:
-            print(pesan)
+            cetak_bungkus(pesan)
         return False, pesan
     except PerangkatBanyak:
         pesan = tr(PESAN_BANYAK_USB)
         if not tangkap:
-            print(pesan)
+            cetak_bungkus(pesan)
         return False, pesan
     if dev is None:
         return False, ""
@@ -240,7 +248,7 @@ def reset_folder(state):
 
 def baris_header_rom():
     kiri, kanan = "FLASHMATE", "FLASH FASTBOOT ROM"
-    return warna(kiri, ORANYE) + " " * (lebar_menu() - len(kiri) - len(kanan)) + warna(kanan, TEBAL)
+    return INDENT + warna(kiri, ORANYE) + " " * (lebar_teks() - len(kiri) - len(kanan)) + warna(kanan, TEBAL)
 
 
 def tampilkan_header_rom():
@@ -251,21 +259,22 @@ def tampilkan_header_rom():
 def tampilkan_info(label, nilai):
     """Satu baris info: label abu-abu di kiri, nilai tebal di kanan."""
     kiri = tr(label)
-    batas = lebar_menu() - len(kiri) - 1
+    lebar = lebar_teks()
+    batas = lebar - len(kiri) - 1
     if len(nilai) > batas:
         nilai = "…" + nilai[-(batas - 1):]
-    print(warna(kiri, ABU) + " " * (lebar_menu() - len(kiri) - len(nilai)) + warna(nilai, TEBAL))
+    print(INDENT + warna(kiri, ABU_TEKS) + " " * (lebar - len(kiri) - len(nilai)) + warna(nilai, TEBAL))
 
 
 def tampilkan_item(nomor, teks, catatan=""):
     """Satu pilihan: nomor oranye, teks tebal, catatan abu-abu di bawahnya jika ada."""
-    print(warna(nomor, ORANYE) + "  " + warna(teks, TEBAL))
+    print(INDENT + warna(nomor, ORANYE) + "  " + warna(teks, TEBAL))
     if catatan:
         # Keterangan sejajar dengan nomor, seperti di mockup (bukan menjorok ke teks pilihan)
-        batas = lebar_menu()
+        batas = lebar_teks()
         if len(catatan) > batas:
             catatan = "…" + catatan[-(batas - 1):]
-        print(warna(catatan, ABU))
+        print(INDENT + warna(catatan, ABU_TEKS))
 
 
 def status_rom(state):
@@ -292,14 +301,14 @@ def tampilkan_menu_rom(state):
     else:
         tampilkan_info("Nama perangkat", tr("belum dicek"))
         if state.pesan_cek:
-            for baris in textwrap.wrap(state.pesan_cek, lebar_menu()) or [""]:
-                print(warna(baris, TEBAL))
+            for baris in textwrap.wrap(state.pesan_cek, lebar_teks()) or [""]:
+                print(INDENT + warna(baris, TEBAL))
             if state.pesan_cek == tr(PESAN_BANYAK_USB):
                 hint = tr("Sisakan hp saja, lalu pilih 2 (cek hp).")
             else:
                 hint = tr("Sambungkan hp, lalu pilih 2 (cek hp).")
-            for baris in textwrap.wrap(hint, lebar_menu()):
-                print(warna(baris, ABU))
+            for baris in textwrap.wrap(hint, lebar_teks()):
+                print(INDENT + warna(baris, ABU_TEKS))
     if state.folder:
         print(baris_info_potong("Folder", os.path.basename(state.folder.rstrip("/")) or state.folder))
         for baris in baris_status("Status", status_rom(state)):
@@ -317,7 +326,7 @@ def tampilkan_menu_rom(state):
 
 def jeda_rom():
     """Hasil aksi tampil, lalu Enter untuk kembali ke menu. Gaya layar Pemasangan."""
-    print(warna(tr("Tekan Enter untuk kembali ke menu..."), ABU))
+    print(INDENT + warna(tr("Tekan Enter untuk kembali ke menu..."), ABU_TEKS))
     garis_oranye()
     ask("")
 
@@ -329,41 +338,41 @@ def pilih_folder(state):
     tampilkan_header_rom()
     if kandidat is None:
         garis_abu()
-        print(tr("Akses penyimpanan HP belum ada. Jalankan ulang perintah awal, lalu izinkan akses penyimpanan."))
+        cetak_bungkus(tr("Akses penyimpanan HP belum ada. Jalankan ulang perintah awal, lalu izinkan akses penyimpanan."))
         return
     tampilkan_info("Dicari di", tr("penyimpanan HP"))
     tampilkan_info("Folder ROM", tr("{n} ditemukan", n=len(kandidat)))
     garis_abu()
     for i, jalur in enumerate(kandidat, 1):
         # Nama utuh jika muat. Bagian yang melewati lebar layar disembunyikan, tanpa baris lokasi.
-        tampilkan_item(str(i), os.path.basename(jalur)[: lebar_menu() - 3])
+        tampilkan_item(str(i), os.path.basename(jalur)[: lebar_teks() - 3])
         garis_abu()
     tampilkan_item("0", tr("Kembali"))
     garis_oranye()
     if not kandidat:
         garis_abu()
-        print(tr("Tidak ada folder ROM di penyimpanan HP. Folder ROM harus berisi folder images dan flash_all.sh. "
+        cetak_bungkus(tr("Tidak ada folder ROM di penyimpanan HP. Folder ROM harus berisi folder images dan flash_all.sh. "
                  "Ekstrak paket ROM dulu, lalu pilih 1 lagi."))
         return
-    pilih = ask_dengan_garis(tr("Pilih: "))
+    pilih = ask_dengan_garis(INDENT + tr("Pilih: "))
     if pilih in ("", "0"):
         return
     garis_abu()
     if not pilih.isdigit() or not 1 <= int(pilih) <= len(kandidat):
-        print(tr("Pilihan tidak ada."))
+        cetak_bungkus(tr("Pilihan tidak ada."))
         return
     jalur = kandidat[int(pilih) - 1]
     if not adalah_folder_rom(jalur):
         reset_folder(state)
-        print(tr("Folder tidak ditemukan. Pilihan folder sebelumnya dihapus. Pilih folder ROM lagi."))
+        cetak_bungkus(tr("Folder tidak ditemukan. Pilihan folder sebelumnya dihapus. Pilih folder ROM lagi."))
         return
     periksa_folder(state, jalur)
 
 
 def cetak_bungkus(teks):
-    """Cetak teks panjang dengan dipotong per baris, supaya tidak melewati lebar layar."""
-    for baris in textwrap.wrap(teks, lebar_menu()) or [""]:
-        print(baris)
+    """Cetak pesan dengan INDENT di kiri, dipotong per baris supaya tidak melewati lebar layar."""
+    for baris in textwrap.wrap(teks, lebar_teks()) or [""]:
+        print(INDENT + baris)
 
 
 def potong_kanan(teks, batas):
@@ -375,34 +384,34 @@ def potong_kanan(teks, batas):
 
 def baris_info_kanan(label, nilai):
     """Satu baris: label abu-abu di kiri, nilai tebal di kanan. Nilai dipotong dari kanan."""
-    lebar = lebar_menu()
+    lebar = lebar_teks()
     kiri = tr(label)
     nilai = potong_kanan(nilai, lebar - len(kiri) - 1)
-    return warna(kiri, ABU) + " " * (lebar - len(kiri) - len(nilai)) + warna(nilai, TEBAL)
+    return INDENT + warna(kiri, ABU_TEKS) + " " * (lebar - len(kiri) - len(nilai)) + warna(nilai, TEBAL)
 
 
 def baris_info_potong(label, nilai):
     """Satu baris info: label abu-abu di kiri, nilai tebal di kanan. Nilai yang terlalu panjang dipotong dari kanan, tanpa '…'."""
-    lebar = lebar_menu()
+    lebar = lebar_teks()
     kiri = tr(label)
     nilai = nilai[: max(lebar - len(kiri) - 1, 0)]
-    return warna(kiri, ABU) + " " * (lebar - len(kiri) - len(nilai)) + warna(nilai, TEBAL)
+    return INDENT + warna(kiri, ABU_TEKS) + " " * (lebar - len(kiri) - len(nilai)) + warna(nilai, TEBAL)
 
 
 def baris_status(label, nilai):
     """Baris status. Kalau label dan nilai tidak muat dalam satu baris, nilai ditulis di baris bawah (tidak dipotong)."""
-    lebar = lebar_menu()
+    lebar = lebar_teks()
     kiri = tr(label)
     if len(kiri) + 1 + len(nilai) <= lebar:
-        return [warna(kiri, ABU) + " " * (lebar - len(kiri) - len(nilai)) + warna(nilai, TEBAL)]
-    return [warna(kiri, ABU), warna(nilai, TEBAL)]
+        return [INDENT + warna(kiri, ABU_TEKS) + " " * (lebar - len(kiri) - len(nilai)) + warna(nilai, TEBAL)]
+    return [INDENT + warna(kiri, ABU_TEKS), INDENT + warna(nilai, TEBAL)]
 
 
 def baris_bar(persen):
-    """Bar progres selebar layar: bagian yang sudah selesai oranye, sisanya abu-abu."""
+    """Bar progres selebar layar: bagian yang sudah selesai blok oranye, sisanya spasi dengan latar gelap (kode 236)."""
     lebar = lebar_menu()
     terisi = round(lebar * persen / 100)
-    return warna("█" * terisi, ORANYE) + warna("░" * (lebar - terisi), ABU)
+    return warna("█" * terisi, ORANYE) + warna(" " * (lebar - terisi), BAR_KOSONG)
 
 
 class LayarPemeriksaan:
@@ -465,7 +474,7 @@ class LayarPemeriksaan:
         b += baris_status("Status", self.status)
         b.append(warna("─" * lebar, ABU))
         b += [
-            warna(tr("Memeriksa file"), TEBAL),
+            INDENT + warna(tr("Memeriksa file"), TEBAL),
             baris_info_kanan("Keseluruhan", f"{self.persen}%"),
             baris_bar(self.persen),
         ]
@@ -474,22 +483,21 @@ class LayarPemeriksaan:
                 b.append(baris_info_kanan("Sedang", self.sedang))
             if self.total_file:
                 b.append(baris_info_kanan("Sudah", tr("{ke} dari {total} file", ke=self.sudah, total=self.total_file)))
-            for teks in textwrap.wrap(tr("Harap tunggu sampai selesai. Jangan tutup Termux."), lebar):
-                b.append(warna(teks, ABU))
+            for teks in textwrap.wrap(tr("Harap tunggu sampai selesai. Jangan tutup Termux."), lebar_teks()):
+                b.append(INDENT + warna(teks, ABU_TEKS))
             b.append(warna("━" * lebar, ORANYE))  # garis penutup, seperti mockup 9
             return b
         r = self.hasil
-        b.append(warna("─" * lebar, ABU))
         b.append(baris_info_kanan("Cocok", str(len(r.of(verify.OK)))))
         b.append(baris_info_kanan("Korup", str(len(r.of(verify.CORRUPT)))))
         b.append(baris_info_kanan("Hilang", str(len(r.of(verify.MISSING)))))
         b.append(baris_info_kanan("Tidak bisa dipastikan", str(len(r.of(verify.UNKNOWN)))))
         for teks in self.catatan:
-            b.extend(textwrap.wrap(teks, lebar) or [""])
+            b.extend(INDENT + baris for baris in (textwrap.wrap(teks, lebar_teks()) or [""]))
         pesan = (tr("FLASH DIBLOKIR: ada file korup atau hilang.") if r.blocked
                  else tr("Pemeriksaan selesai. Folder siap dipakai."))
-        for teks in textwrap.wrap(pesan, lebar):
-            b.append(warna(teks, TEBAL))
+        for teks in textwrap.wrap(pesan, lebar_teks()):
+            b.append(INDENT + warna(teks, TEBAL))
         return b
 
     def _tampil(self):
@@ -604,25 +612,25 @@ def sama_perangkat(dev, product, serial):
 def jalankan_rom(state):
     """JALANKAN: flash sungguhan. Syarat: hp sudah dicek, rencana tidak error, folder dipilih, lalu y/n."""
     if not state.target:
-        print(tr("HP belum dicek. Sambungkan HP dalam mode fastboot, lalu pilih 2 (cek hp)."))
+        cetak_bungkus(tr("HP belum dicek. Sambungkan HP dalam mode fastboot, lalu pilih 2 (cek hp)."))
         return
     if state.plan_blocked:
-        print(tr("JALANKAN dimatikan sampai folder ROM dipilih lagi (menu 1)."))
+        cetak_bungkus(tr("JALANKAN dimatikan sampai folder ROM dipilih lagi (menu 1)."))
         return
     if not state.folder:
-        print(tr("Pilih folder ROM dulu (menu 1)."))
+        cetak_bungkus(tr("Pilih folder ROM dulu (menu 1)."))
         return
     if state.blocked:
-        print(tr("Flash tidak bisa dijalankan karena ada file korup atau hilang. Pilih folder ROM lagi."))
+        cetak_bungkus(tr("Flash tidak bisa dijalankan karena ada file korup atau hilang. Pilih folder ROM lagi."))
         return
     if ada_banyak_usb():
-        print(tr(PESAN_BANYAK_USB))
+        cetak_bungkus(tr(PESAN_BANYAK_USB))
         return
-    print(tr("Flash bisa menghapus data, jadi cadangkan dulu, sebelum melakukan flashing rom. "
+    cetak_bungkus(tr("Flash bisa menghapus data, jadi cadangkan dulu, sebelum melakukan flashing rom. "
              "Selama flashing rom berjalan, hp yang menjalankan Termux tidak boleh mati layarnya, ditutup, "
              "atau ditekan tombolnya."))
-    if ask_dengan_garis(tr("Lanjutkan flash? (y/n) [n]: ")).lower() not in ("y", "ya"):
-        print(tr("Flash dibatalkan."))
+    if ask_dengan_garis(INDENT + tr("Lanjutkan flash? (y/n) [n]: ")).lower() not in ("y", "ya"):
+        cetak_bungkus(tr("Flash dibatalkan."))
         return
     hapus_rencana_gagal()
     run_worker(["rom-run", state.folder, state.target["product"], state.target["serial"]])
@@ -637,7 +645,7 @@ def menu_fastboot_rom():
     cek_fastboot(state)
     while True:
         tampilkan_menu_rom(state)
-        pilih = ask_dengan_garis(tr("Pilih: "))
+        pilih = ask_dengan_garis(INDENT + tr("Pilih: "))
         if pilih == "0":
             return
         if pilih == "1":
@@ -651,7 +659,7 @@ def menu_fastboot_rom():
             jeda_rom()
         else:
             garis_abu()
-            print(tr("Pilihan tidak ada."))
+            cetak_bungkus(tr("Pilihan tidak ada."))
             jeda_rom()
 
 
@@ -673,17 +681,16 @@ def main_menu():
                 print(warna("─" * lebar_menu(), ABU))
             tampilkan_baris_menu_utama(nomor, tr(teks))
         print(warna("━" * lebar_menu(), ORANYE))
-        print()
-        pilih = ask_dengan_garis(tr("Pilih: "))
+        pilih = ask_dengan_garis(INDENT + tr("Pilih: "))
         if pilih == "1":
             menu_fastboot_rom()
         elif pilih == "0":
             return
         elif pilih in ("2", "3", "4"):
-            print(tr("Menu ini belum dibuat."))
+            cetak_bungkus(tr("Menu ini belum dibuat."))
             jeda()
         else:
-            print(tr("Pilihan tidak ada."))
+            cetak_bungkus(tr("Pilihan tidak ada."))
             jeda()
 
 
@@ -734,4 +741,4 @@ if __name__ == "__main__":
             sys.exit(worker_main(sys.argv[2:]))
         main_menu()
     except (KeyboardInterrupt, EOFError):
-        print("\n" + tr("Keluar."))
+        print("\n" + INDENT + tr("Keluar."))
