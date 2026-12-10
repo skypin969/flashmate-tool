@@ -154,6 +154,15 @@ def list_usb_devices():
 
 
 PESAN_BANYAK_USB = "Ada lebih dari satu perangkat USB terhubung. Cabut yang lain, sisakan hp, lalu pilih 2 lagi."
+# Cek hp menunggu izin USB dari popup paling lama sekian detik. Lewat itu, menu kembali tanpa Termux ditutup.
+CEK_USB_TIMEOUT = 30
+PESAN_IZIN_USB = "GAGAL: izin USB belum diberikan."
+HINT_IZIN_USB = "Cabut kabel OTG, pasang lagi, lalu pilih 2 (cek hp) dan tekan Oke pada popup."
+
+
+def pesan_izin_usb():
+    """Dua baris: penyebab dan langkah berikutnya. Dipakai kalau izin belum diberikan atau batas waktu habis."""
+    return tr(PESAN_IZIN_USB) + "\n" + tr(HINT_IZIN_USB)
 
 
 class PerangkatBanyak(Exception):
@@ -179,11 +188,13 @@ def pick_device():
     return devices[0]
 
 
-def run_worker(args, tangkap=False):
+def run_worker(args, tangkap=False, batas=None):
     """Menjalankan flashmate.py --worker dengan izin USB dari termux-usb.
     tangkap=True (cek hp dari menu): keluaran worker tidak dicetak mentah, tetapi dikembalikan
     sebagai (berhasil, teks) supaya menu yang menampilkannya. Kalau ada lebih dari satu perangkat USB,
-    tidak ada yang dipilih: program berhenti dengan pesan PESAN_BANYAK_USB."""
+    tidak ada yang dipilih: program berhenti dengan pesan PESAN_BANYAK_USB.
+    batas (detik): kalau izin USB tidak dijawab sampai batas itu, termux-usb dihentikan dan dikembalikan
+    pesan izin USB. Tanpa batas, program menunggu selamanya kalau popup tidak pernah dijawab."""
     if tangkap and not list_usb_devices():
         return False, tr("Hp belum terbaca lewat USB.")
     try:
@@ -204,7 +215,11 @@ def run_worker(args, tangkap=False):
     if not tangkap:
         subprocess.run(["termux-usb", "-r", "-E", "-e", cmd, dev])
         return True, ""
-    hasil = subprocess.run(["termux-usb", "-r", "-E", "-e", cmd, dev], capture_output=True, text=True)
+    try:
+        hasil = subprocess.run(["termux-usb", "-r", "-E", "-e", cmd, dev], capture_output=True, text=True,
+                               timeout=batas)
+    except subprocess.TimeoutExpired:
+        return False, pesan_izin_usb()
     return hasil.returncode == 0, (hasil.stdout + hasil.stderr).strip()
 
 
@@ -216,6 +231,7 @@ class RomState:
         self.plan_blocked = False
         self.target = None
         self.pesan_cek = ""
+        self.hint_cek = ""
 
 
 def adalah_folder_rom(jalur):
@@ -302,7 +318,9 @@ def tampilkan_menu_rom(state):
         if state.pesan_cek:
             for baris in textwrap.wrap(state.pesan_cek, lebar_teks()) or [""]:
                 print(INDENT + warna(baris, TEBAL))
-            if state.pesan_cek == tr(PESAN_BANYAK_USB):
+            if state.hint_cek:
+                hint = state.hint_cek
+            elif state.pesan_cek == tr(PESAN_BANYAK_USB):
                 hint = tr("Sisakan hp saja, lalu pilih 2 (cek hp).")
             else:
                 hint = tr("Sambungkan hp, lalu pilih 2 (cek hp).")
@@ -587,16 +605,35 @@ def hapus_rencana_gagal():
         pass
 
 
+def tampilkan_menunggu_usb(state):
+    """Layar saat cek hp menunggu izin USB dari popup. Tidak ada menu dan tidak ada prompt Pilih,
+    karena program sedang menunggu termux-usb (batas waktu CEK_USB_TIMEOUT detik)."""
+    bersihkan_layar()
+    tampilkan_header_rom()
+    tampilkan_info("Nama perangkat", tr("belum dicek"))
+    print(INDENT + warna(tr("Menunggu izin USB..."), TEBAL))
+    for baris in textwrap.wrap(tr("Tekan Oke atau Izinkan pada popup. Batas waktu {d} detik.", d=CEK_USB_TIMEOUT),
+                               lebar_teks()):
+        print(INDENT + warna(baris, ABU_TEKS))
+    garis_oranye()
+
+
 def cek_fastboot(state):
     """Cek hp dalam mode fastboot. Hasil dibaca dari file, jadi data lama tidak terbawa jika cek gagal.
     Tidak ada teks mentah: hasil tampil sebagai info di menu, atau pesan gagal di bawah info."""
     hapus_target()
-    _, teks = run_worker(["rom-info"], tangkap=True)
+    tampilkan_menunggu_usb(state)
+    _, teks = run_worker(["rom-info"], tangkap=True, batas=CEK_USB_TIMEOUT)
     state.target = baca_target()
     state.pesan_cek = ""
+    state.hint_cek = ""
     if state.target is None:
         baris = [b.strip() for b in teks.splitlines() if b.strip()]
-        state.pesan_cek = baris[0] if baris else tr("GAGAL: hp dalam mode fastboot tidak ditemukan.")
+        # Tanpa keluaran sama sekali berarti worker tidak pernah jalan: izin USB belum diberikan.
+        if not baris:
+            baris = pesan_izin_usb().splitlines()
+        state.pesan_cek = baris[0]
+        state.hint_cek = " ".join(baris[1:])
 
 
 def sama_perangkat(dev, product, serial):

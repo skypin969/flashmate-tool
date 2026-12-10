@@ -316,4 +316,10 @@ EN = {
     "Ada lebih dari satu perangkat USB terhubung. Cabut yang lain, sisakan hp, lalu pilih 2 lagi.":
         "More than one USB device is connected. Unplug the others, keep only the phone, then choose 2 again.",
     "Sisakan hp saja, lalu pilih 2 (cek hp).": "Keep only the phone, then choose 2 (check phone).",
+    "GAGAL: izin USB belum diberikan.": "FAILED: USB permission not given.",
+    "Cabut kabel OTG, pasang lagi, lalu pilih 2 (cek hp) dan tekan Oke pada popup.":
+        "Unplug the OTG cable, plug it back in, then choose 2 (check phone) and press OK on the popup.",
+    "Menunggu izin USB...": "Waiting for USB permission...",
+    "Tekan Oke atau Izinkan pada popup. Batas waktu {d} detik.":
+        "Press OK or Allow on the popup. Time limit {d} seconds.",
 }
