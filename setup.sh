@@ -18,6 +18,13 @@ FONT_URL="https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBr
 OPSI="-o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef"
 export DEBIAN_FRONTEND=noninteractive
 
+# Kursor disembunyikan selama pemasangan supaya tidak berkedip.
+# Kursor dimunculkan lagi saat keluar, termasuk saat Ctrl+C atau gagal.
+pulihkan_kursor() { printf '\033[?25h'; }
+trap pulihkan_kursor EXIT
+trap 'exit 1' INT TERM
+printf '\033[?25l'
+
 # ulang <jumlah> <teks>: cetak teks sebanyak jumlah yang diminta
 ulang() {
   i=0
@@ -39,12 +46,14 @@ label() {
 }
 
 # gambar <langkah aktif> <mode: jalan|gagal|selesai> [detik]
+# Gambar ditulis di atas gambar sebelumnya (kursor ke pojok kiri atas),
+# tidak dibersihkan dulu, supaya layar tidak berkedip.
 gambar() {
   aktif=$1
   mode=$2
   detik=${3:-0}
 
-  printf '\033[H\033[2J\033[3J'
+  printf '\033[H'
   printf "${ORANYE}FLASHMATE${RESET}"
   ulang $((LEBAR - 9 - 10)) " "
   printf "${PUTIH}PEMASANGAN${RESET}\n"
@@ -101,15 +110,16 @@ gambar() {
   printf "${ABU}"; ulang $LEBAR "─"; printf "${RESET}\n"
   case "$mode" in
     jalan)
-      printf "${ABU}Log lengkap: ~/flashmate-setup.log${RESET}\n"
-      printf "${ABU}Sudah berjalan ${detik} detik, jangan tutup Termux.${RESET}\n" ;;
+      printf "${ABU}Log lengkap: ~/flashmate-setup.log${RESET}\033[K\n"
+      printf "${ABU}Sudah berjalan ${detik} detik, jangan tutup Termux.${RESET}\033[K\n" ;;
     gagal)
-      printf "${MERAH}Pemasangan gagal. Lihat log di bawah.${RESET}\n" ;;
+      printf "${MERAH}Pemasangan gagal. Lihat log di bawah.${RESET}\033[K\n" ;;
     selesai)
-      printf "${PUTIH}Pemasangan selesai.${RESET}\n"
-      printf "${ABU}Tekan Enter untuk membuka menu.${RESET}\n" ;;
+      printf "${PUTIH}Pemasangan selesai.${RESET}\033[K\n"
+      printf "${ABU}Tekan Enter untuk membuka menu.${RESET}\033[K\n" ;;
   esac
   printf "${ORANYE}"; ulang $LEBAR "━"; printf "${RESET}\n"
+  printf '\033[J'
 }
 
 # jalankan <langkah> <fungsi>: jalankan fungsi di latar, layar diperbarui tiap detik
@@ -164,6 +174,7 @@ langkah_font() {
 
 : > "$LOG"
 # Langkah 1 (ambil repo) sudah dikerjakan perintah di README sebelum skrip ini jalan
+printf '\033[H\033[2J\033[3J'
 gambar 2 jalan 0
 jalankan 2 langkah_mirror || gagal 2
 jalankan 3 langkah_update || gagal 3
@@ -171,5 +182,6 @@ jalankan 4 langkah_alat || gagal 4
 jalankan 5 langkah_pyusb || gagal 5
 jalankan 6 langkah_font || gagal 6
 gambar 7 selesai
+pulihkan_kursor
 read -r _
 exec python3 "$HOME/flashmate-tool/flashmate.py"
