@@ -88,15 +88,28 @@ persen_font() {
   echo "$p"
 }
 
+# hitung_pkg: dari daftar $HOME/.flashmate-uris, catat posisi log dan total ukuran.
+hitung_pkg() {
+  PKG_MULAI=$(wc -l < "$LOG" | tr -d ' ')
+  PKG_N=$(wc -l < "$HOME/.flashmate-uris" | tr -d ' ')
+  PKG_TOTAL=0
+  while read -r nama ukuran; do PKG_TOTAL=$((PKG_TOTAL + ukuran)); done < "$HOME/.flashmate-uris"
+}
+
 # siapkan_pkg <paket...>: daftar berkas yang akan diunduh apt beserta ukurannya.
 # Hanya membaca daftar dari apt, tidak mengunduh apa pun.
 siapkan_pkg() {
   apt-get --print-uris -y install "$@" 2>/dev/null \
     | sed -n "s/^'[^']*' \([^ ]*\) \([0-9][0-9]*\).*/\1 \2/p" > "$HOME/.flashmate-uris"
-  PKG_MULAI=$(wc -l < "$LOG" | tr -d ' ')
-  PKG_N=$(wc -l < "$HOME/.flashmate-uris" | tr -d ' ')
-  PKG_TOTAL=0
-  while read -r nama ukuran; do PKG_TOTAL=$((PKG_TOTAL + ukuran)); done < "$HOME/.flashmate-uris"
+  hitung_pkg
+}
+
+# siapkan_upgrade: sama seperti siapkan_pkg, untuk "pkg upgrade" (semua paket yang punya versi baru).
+# Dipanggil setelah "pkg update" selesai, supaya daftarnya sudah terbaru.
+siapkan_upgrade() {
+  apt-get --print-uris -y upgrade 2>/dev/null \
+    | sed -n "s/^'[^']*' \([^ ]*\) \([0-9][0-9]*\).*/\1 \2/p" > "$HOME/.flashmate-uris"
+  hitung_pkg
 }
 
 # persen_pkg: separuh pertama dari unduhan (byte yang sudah ada di cache apt),
@@ -135,12 +148,12 @@ gambar() {
   mode=$2
   detik=${3:-0}
   LEBAR=$(ukur_lebar)
-  # Persen untuk langkah 3 dan 4 (pasang paket) dan langkah 6 (unduh font).
-  # Langkah 2 (perbarui paket) tetap "berjalan" karena apt tidak memberi ukuran totalnya.
+  # Persen untuk langkah 2 (upgrade paket), 3 dan 4 (pasang paket), dan 6 (unduh font).
+  # Langkah 2 tetap "berjalan" selama "pkg update" mengambil daftar paket (PKG_TOTAL masih 0).
   persen=""
   if [ "$mode" = jalan ]; then
     case "$aktif" in
-      3|4) persen=$(persen_pkg) ;;
+      2|3|4) persen=$(persen_pkg) ;;
       6) persen=$(persen_font) ;;
     esac
   fi
@@ -251,8 +264,12 @@ langkah_mirror() {
   printf 'deb https://packages-cf.termux.dev/apt/termux-main stable main\n' > "$PREFIX/etc/apt/sources.list"
 }
 
-langkah_update() {
-  pkg update -y && pkg upgrade -y $OPSI
+langkah_index() {
+  pkg update -y
+}
+
+langkah_upgrade() {
+  pkg upgrade -y $OPSI
 }
 
 langkah_repo() {
@@ -301,7 +318,10 @@ if [ ! -d "$HOME/storage" ]; then termux-setup-storage >/dev/null 2>&1; fi
 printf '\033[H\033[2J\033[3J'
 gambar 1 jalan 0
 jalankan 1 langkah_mirror || gagal 1
-jalankan 2 langkah_update || gagal 2
+PKG_TOTAL=0
+jalankan 2 langkah_index || gagal 2
+siapkan_upgrade
+jalankan 2 langkah_upgrade || gagal 2
 PKG_TOTAL=0
 gambar 3 jalan 0
 siapkan_pkg git
