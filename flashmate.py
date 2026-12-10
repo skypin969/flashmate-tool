@@ -32,6 +32,8 @@ def ask(prompt):
 
 # Tampilan menu mengikuti mockup: lebar 52 kolom. Warna ANSI hanya dipakai jika keluaran berupa terminal.
 LEBAR = 52
+# Menu utama memakai huruf lebih besar, jadi lebarnya 41 kolom. Layar lain tetap LEBAR (52).
+LEBAR_MENU = 41
 ORANYE = "1;38;5;208"
 BIRU = "96"
 ABU = "90"
@@ -58,14 +60,14 @@ def tampilkan_pilihan(nomor, teks, catatan=""):
 def tampilkan_judul_menu_utama():
     """Judul menu utama seperti mockup V1: FLASHMATE di kiri, TOOL di kanan, garis oranye."""
     kiri, kanan = "FLASHMATE", "TOOL"
-    print(warna(kiri, ORANYE) + " " * (LEBAR - len(kiri) - len(kanan)) + warna(kanan, TEBAL))
-    print(warna("━" * LEBAR, ORANYE))
+    print(warna(kiri, ORANYE) + " " * (LEBAR_MENU - len(kiri) - len(kanan)) + warna(kanan, TEBAL))
+    print(warna("━" * LEBAR_MENU, ORANYE))
     print()
 
 
 def tampilkan_baris_menu_utama(nomor, teks):
-    """Satu baris menu seperti mockup V1: nomor oranye, teks tebal, panah di kolom ke-52."""
-    spasi = " " * (LEBAR - len(nomor) - 2 - len(teks) - 1)
+    """Satu baris menu: nomor oranye, teks tebal, panah di kolom terakhir (LEBAR_MENU)."""
+    spasi = " " * (LEBAR_MENU - len(nomor) - 2 - len(teks) - 1)
     print(warna(nomor, ORANYE) + "  " + warna(teks, TEBAL) + spasi + warna("\uf054", ABU))
 
 
@@ -287,9 +289,9 @@ def main_menu():
         tampilkan_judul_menu_utama()
         for i, (nomor, teks) in enumerate(MENU_UTAMA):
             if i:
-                print(warna("─" * LEBAR, ABU))
+                print(warna("─" * LEBAR_MENU, ABU))
             tampilkan_baris_menu_utama(nomor, tr(teks))
-        print(warna("━" * LEBAR, ORANYE))
+        print(warna("━" * LEBAR_MENU, ORANYE))
         print()
         pilih = ask(tr("Pilih: "))
         if pilih == "1":

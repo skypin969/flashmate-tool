@@ -6,7 +6,7 @@
 
 LOG="$HOME/flashmate-setup.log"
 JUMLAH=6
-LEBAR=52
+LEBAR=41
 ORANYE='\033[1;38;5;208m'
 PUTIH='\033[1;37m'
 ABU='\033[90m'
@@ -60,9 +60,9 @@ label() {
     1) t "Ganti mirror ke Cloudflare" "Change mirror to Cloudflare" ;;
     2) t "Perbarui paket Termux" "Update package Termux" ;;
     3) t "Ambil repo flashmate-tool" "Get repo flashmate-tool" ;;
-    4) t "Pasang alat (python, libusb, dll.)" "Install tools (python, libusb, etc.)" ;;
+    4) t "Pasang python & libusb" "Install python & libusb" ;;
     5) t "Pasang pyusb" "Install pyusb" ;;
-    6) t "Pasang font JetBrainsMono Nerd Font" "Install font JetBrainsMono Nerd Font" ;;
+    6) t "Pasang font JetBrainsMono" "Install JetBrainsMono font" ;;
   esac
 }
 
@@ -182,10 +182,11 @@ gambar() {
   else
     pct=$(( ((aktif - 1) * 100 + frac) / JUMLAH ))
   fi
-  isi_bar=$(( pct * 40 / 100 ))
+  barlebar=$((LEBAR - 7))
+  isi_bar=$(( pct * barlebar / 100 ))
   printf '['
   j=0
-  while [ "$j" -lt 40 ]; do
+  while [ "$j" -lt "$barlebar" ]; do
     if [ "$j" -lt "$isi_bar" ]; then
       printf "${ORANYE}█${RESET}"
     else
@@ -200,9 +201,9 @@ gambar() {
     jalan)
       printf "${ABU}$(t "Log lengkap: ~/flashmate-setup.log" "Full log: ~/flashmate-setup.log")${RESET}\033[K\n"
       if [ "$BAHASA" = id ]; then
-        printf "${ABU}Sudah berjalan ${detik} detik, jangan tutup Termux.${RESET}\033[K\n"
+        printf "${ABU}Berjalan ${detik} detik, jangan tutup Termux.${RESET}\033[K\n"
       else
-        printf "${ABU}Already running ${detik} seconds, do not close Termux.${RESET}\033[K\n"
+        printf "${ABU}Running ${detik} s, do not close Termux.${RESET}\033[K\n"
       fi ;;
     gagal)
       printf "${MERAH}$(t "Pemasangan gagal. Lihat log di bawah." "Installation failed. See log below.")${RESET}\033[K\n" ;;
@@ -230,7 +231,7 @@ gagal() {
   gambar "$1" gagal 0
   echo
   echo "$(t "8 baris terakhir dari log:" "8 last lines from log:")"
-  tail -n 8 "$LOG" | cut -c1-50
+  tail -n 8 "$LOG" | cut -c1-$LEBAR
   echo "$(t "Log lengkap: ~/flashmate-setup.log" "Full log: ~/flashmate-setup.log")"
   exit 1
 }
