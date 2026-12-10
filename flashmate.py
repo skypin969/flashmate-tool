@@ -18,17 +18,22 @@ import textwrap
 import time
 
 from i18n import tr
+import fastboot_shim
 import fbusb
 import romplan
 import verify
 from fbusb import FbError
-from romscript import FileRomSource, human, list_scripts
+from romscript import Erase, FileRomSource, human, list_scripts
 
 SELF = os.path.abspath(__file__)
 HOME = os.path.expanduser("~")
 TARGET_FILE = os.path.join(HOME, ".config", "flashmate-tool", "target.json")
 # Tanda rencana flash yang error. Dibuat worker, dihapus sebelum setiap JALANKAN.
 RENCANA_GAGAL_FILE = os.path.join(HOME, ".config", "flashmate-tool", "rencana-gagal")
+# Folder kerja flash: shim fastboot per proses, dan file status yang ditulis worker untuk layar.
+RUN_FOLDER = os.path.join(HOME, ".config", "flashmate-tool", "run")
+# Jumlah baris log script yang tampil di panel layar flash.
+PANEL_BARIS = 6
 # Catatan langkah USB (termux-usb, worker, dan perintah fastboot). Disimpan di fbusb.USB_LOG.
 USB_LOG = fbusb.USB_LOG
 # Penyimpanan bersama HP, dibuat oleh termux-setup-storage (sama seperti SKYTOOL)
@@ -215,50 +220,24 @@ def pick_device():
     return devices[0]
 
 
-def run_worker(args, tangkap=False, batas=None):
-    """Menjalankan flashmate.py --worker dengan izin USB dari termux-usb.
-    tangkap=True (cek hp dari menu): keluaran worker tidak dicetak mentah, tetapi dikembalikan
-    sebagai (berhasil, teks) supaya menu yang menampilkannya. Kalau ada lebih dari satu perangkat USB,
-    tidak ada yang dipilih: program berhenti dengan pesan PESAN_BANYAK_USB.
+def run_worker(args, batas=None):
+    """Menjalankan flashmate.py --worker dengan izin USB dari termux-usb, untuk cek hp dari menu.
+    Keluaran worker dikembalikan sebagai (berhasil, teks) supaya menu yang menampilkannya.
+    Kalau ada lebih dari satu perangkat USB, tidak ada yang dipilih: program berhenti dengan pesan PESAN_BANYAK_USB.
     batas (detik): kalau izin USB tidak dijawab sampai batas itu, termux-usb dihentikan dan dikembalikan
     pesan izin USB. Tanpa batas, program menunggu selamanya kalau popup tidak pernah dijawab."""
-    if tangkap and not list_usb_devices():
+    if not list_usb_devices():
         return False, tr("Hp belum terbaca lewat USB.") + "\n" + tr(HINT_HP_TIDAK_TERBACA)
     try:
         dev = pick_device()
     except FbError as e:
-        pesan = tr("GAGAL: {e}", e=e)
-        if not tangkap:
-            cetak_bungkus(pesan)
-        return False, pesan
+        return False, tr("GAGAL: {e}", e=e)
     except PerangkatBanyak:
-        pesan = tr(PESAN_BANYAK_USB)
-        if not tangkap:
-            cetak_bungkus(pesan)
-        return False, pesan
+        return False, tr(PESAN_BANYAK_USB)
     if dev is None:
         return False, ""
     # -u: keluaran worker tidak ditahan di buffer, jadi tiap baris langsung sampai ke sini.
     cmd = " ".join([f"python3 -u {shlex.quote(SELF)} --worker"] + [shlex.quote(a) for a in args])
-    if not tangkap:
-        catat_usb("-r", f"mulai, {dev}")
-        jalur = None
-        if args[:1] == ["rom-run"]:
-            # File log dibuat di sini, sebelum flash mulai. Layar membaca isi file ini selama flash berjalan.
-            berkas, jalur = buka_file_log()
-            if berkas is not None:
-                berkas.close()
-        if jalur is not None:
-            _jalankan_dengan_file_log(cmd + " " + shlex.quote(jalur), dev, jalur)
-            return True, ""
-        # Tanpa file log: keluaran worker dibaca baris demi baris lalu dicetak, supaya teks tetap tampil.
-        proses = subprocess.Popen(["termux-usb", "-r", "-E", "-e", cmd, dev],
-                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        for baris in proses.stdout:
-            print(baris, end="", flush=True)
-        kode = proses.wait()
-        catat_usb("-r", f"selesai, kode {kode}")
-        return True, ""
     catat_usb("-r", f"mulai, {dev}")
     posisi = fbusb.posisi_log()
     try:
@@ -281,59 +260,231 @@ def run_worker(args, tangkap=False, batas=None):
     return hasil.returncode == 0, keluaran
 
 
-def _tampil_file_sampai_selesai(jalur, proses):
-    """Mencetak isi file log yang terus bertambah, sampai proses selesai. Baca terakhir dilakukan setelah proses
-    selesai, supaya baris terakhir tidak tertinggal."""
-    dekoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
-    posisi = 0
-    while True:
-        selesai = proses.poll() is not None
-        try:
-            with open(jalur, "rb") as f:
-                f.seek(posisi)
-                baru = f.read()
-        except OSError:
-            baru = b""
-        if baru:
-            posisi += len(baru)
-            print(dekoder.decode(baru), end="", flush=True)
-        if selesai:
-            break
-        time.sleep(0.2)
-    sisa = dekoder.decode(b"", final=True)
-    if sisa:
-        print(sisa, end="", flush=True)
+def _baca_baru(jalur, posisi, dekoder):
+    """Teks baru di file sejak posisi. Mengembalikan (teks, posisi_baru). File yang belum ada dianggap kosong."""
+    try:
+        with open(jalur, "rb") as f:
+            f.seek(posisi)
+            data = f.read()
+    except OSError:
+        data = b""
+    return dekoder.decode(data), posisi + len(data)
 
 
-def _jalankan_dengan_file_log(cmd, dev, jalur):
-    """Menjalankan worker yang menulis log ke file jalur, lalu menampilkan isi file itu selama flash berjalan.
-    Layar membaca dari file, bukan dari keluaran termux-usb, jadi tampilan tidak bergantung pada termux-usb
-    meneruskan teks worker. Keluaran termux-usb sendiri dibuang: yang berguna sudah ada di file log."""
-    posisi_usb = fbusb.posisi_log()
-    proses = subprocess.Popen(["termux-usb", "-r", "-E", "-e", cmd, dev],
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    _tampil_file_sampai_selesai(jalur, proses)
-    kode = proses.returncode
-    # Keluaran lain (teks termux-usb, atau traceback kalau worker crash) tidak ditampilkan, tetapi dicatat di usb.log
-    keluaran = (proses.stdout.read() + proses.stderr.read()).strip()
-    catat_usb("-r", f"selesai, kode {kode}")
-    if keluaran:
-        catat_usb("-r", "keluaran lain: " + " | ".join(keluaran.splitlines()))
-    if kode != 0 and not fbusb.worker_mulai_sejak(posisi_usb):
-        # termux-usb menolak sebelum worker jalan (misalnya Batal di popup): pesan izin USB, sama seperti di cek hp.
-        cetak_bungkus(pesan_izin_usb())
+def _pecah_baris(sisa, teks):
+    """Memisahkan teks menjadi baris yang sudah lengkap dan sisa yang belum diakhiri Enter."""
+    potongan = (sisa + teks).split("\n")
+    return [b.rstrip("\r") for b in potongan[:-1]], potongan[-1]
+
+
+def _format_waktu(detik):
+    return "%02d:%02d" % (detik // 60, detik % 60)
+
+
+def _info_target(state):
+    kode = state.target["product"]
+    mx = state.target["max_download"]
+    anti = state.target["anti"]
+    return [
+        ("Nama perangkat", NAMA_PERANGKAT.get(kode, kode)),
+        ("Codename", kode),
+        ("Serial", state.target["serial"] or "-"),
+        ("Batas kiriman hp", human(mx) if isinstance(mx, int) else "-"),
+        ("Antirollback perangkat", str(anti) if anti is not None else "-"),
+        ("Status CRC", tr("aktif") if state.target["crc"] else tr("tidak aktif")),
+    ]
+
+
+def _baris_status_flash(label, nilai, gaya):
+    lebar = lebar_teks()
+    kiri = tr(label)
+    spasi = " " * max(lebar - len(kiri) - len(nilai), 1)
+    return INDENT + warna(kiri, ABU_TEKS) + spasi + warna(nilai, gaya)
+
+
+def _layar_flash(state, pra, detik, baris_log, kode, alasan):
+    """Isi layar flash sebagai daftar baris. Bingkai, status, dan dua hitungan dibuat Flashmate.
+    Baris di dalam panel adalah teks asli dari script, hanya dipotong ke lebar layar kalau terlalu panjang."""
+    lebar = lebar_teks()
+    keluar = [baris_header_rom(), _garis_tebal()]
+    if state.target:
+        for label, nilai in _info_target(state):
+            keluar.append(baris_info_kanan(label, nilai))
+    if state.folder:
+        keluar.append(baris_info_potong("Folder", os.path.basename(state.folder.rstrip("/")) or state.folder))
+    if pra:
+        keluar.append(_garis_tipis())
+        for p in pra:
+            for b in textwrap.wrap(p, lebar) or [""]:
+                keluar.append(INDENT + warna(b, TEBAL))
+    keluar.append(_garis_tipis())
+    if kode is None:
+        keluar.append(_baris_status_flash("Status", tr("flash berjalan"), ORANYE))
+    elif kode == 0:
+        keluar.append(_baris_status_flash("Status", tr("selesai"), TEBAL))
+    else:
+        keluar.append(_baris_status_flash("Status", " GAGAL · kode %d " % kode, "1;30;48;5;208"))
+    keluar.append(_baris_status_flash("Lama berjalan", _format_waktu(detik), TEBAL))
+    keluar.append(_baris_status_flash("Baris diterima", str(len(baris_log)), TEBAL))
+    keluar.append(_garis_tipis())
+    teks = []
+    for b in baris_log:
+        teks.extend(textwrap.wrap(b, lebar) or [""])
+    teks = teks[-PANEL_BARIS:]
+    teks = [""] * (PANEL_BARIS - len(teks)) + teks
+    for t in teks:
+        keluar.append(INDENT + warna(t.ljust(lebar), BAR_KOSONG))
+    if alasan:
+        keluar.append(_garis_tipis())
+        for b in textwrap.wrap(alasan, lebar) or [""]:
+            keluar.append(INDENT + warna(b, ORANYE))
+        for hint in (tr("Hp belum selesai di-flash."),
+                     tr("Pasang ulang kabel OTG dengan rapat, lalu pilih 2 (cek hp)."),
+                     tr("Jika sudah terbaca, pilih 3 (Jalankan) untuk flash dari awal.")):
+            for b in textwrap.wrap(hint, lebar):
+                keluar.append(INDENT + warna(b, ABU_TEKS))
+        keluar.append(_garis_tebal())
+    return keluar
+
+
+def _garis_tebal():
+    return INDENT + warna("━" * lebar_teks(), ORANYE)
+
+
+def _garis_tipis():
+    return INDENT + warna("─" * lebar_teks(), ABU)
+
+
+def _gambar_ulang(baris, sebelum):
+    """Menggambar layar. Gambar sebelumnya ditimpa dengan naik ke barisnya, jadi tidak berkedip karena layar dikosongkan."""
+    tty = sys.stdout.isatty()
+    if tty and sebelum:
+        sys.stdout.write("\033[%dF" % sebelum)
+    akhir = "\033[K" if tty else ""
+    for b in baris:
+        sys.stdout.write(b + akhir + "\n")
+    if tty:
+        sys.stdout.write("\033[J")
+    sys.stdout.flush()
+    return len(baris)
+
+
+def _hapus_log_kosong(jalur):
+    """File log yang kosong tidak perlu disimpan. Mengembalikan True kalau file dihapus."""
     try:
         kosong = os.path.getsize(jalur) == 0
     except OSError:
-        kosong = False
+        kosong = True
     if kosong:
-        # Worker tidak menulis apa pun, jadi file kosong tidak perlu disimpan.
         try:
             os.remove(jalur)
         except OSError:
             pass
+    return kosong
+
+
+def _tampil_flash(state, proses, jalur, status, posisi_usb):
+    """Menampilkan layar flash selama worker berjalan. Baris script dibaca dari file log, pesan Flashmate
+    dibaca dari file status (lihat worker: MULAI, P, F, S)."""
+    dek_log = codecs.getincrementaldecoder("utf-8")(errors="replace")
+    dek_st = codecs.getincrementaldecoder("utf-8")(errors="replace")
+    pos_log = pos_st = 0
+    sisa_log = sisa_st = ""
+    pra, baris_log = [], []
+    mulai = None
+    kode_akhir = None
+    alasan = None
+    sebelum = 0
+    terakhir = None
+    while True:
+        selesai = proses.poll() is not None
+        teks_st, pos_st = _baca_baru(status, pos_st, dek_st)
+        baris_st, sisa_st = _pecah_baris(sisa_st, teks_st)
+        for b in baris_st:
+            if b == "MULAI":
+                mulai = time.monotonic()
+                bersihkan_layar()
+                sembunyikan_kursor()
+            elif b.startswith("P "):
+                pra.append(b[2:])
+            elif b.startswith("F "):
+                alasan = b[2:]
+            elif b.startswith("S "):
+                try:
+                    kode_akhir = int(b[2:])
+                except ValueError:
+                    kode_akhir = 1
+        teks_log, pos_log = _baca_baru(jalur, pos_log, dek_log)
+        baru, sisa_log = _pecah_baris(sisa_log, teks_log)
+        baris_log.extend(baru)
+        if mulai is not None:
+            detik = int(time.monotonic() - mulai)
+            kunci = (len(baris_log), detik, kode_akhir, alasan, len(pra))
+            if kunci != terakhir and not selesai:
+                sebelum = _gambar_ulang(_layar_flash(state, pra, detik, baris_log, kode_akhir, alasan), sebelum)
+                terakhir = kunci
+        if selesai:
+            break
+        time.sleep(0.2)
+    if sisa_log:
+        baris_log.append(sisa_log)
+    kode_proses = proses.returncode
+    keluaran = (proses.stderr.read() or "").strip()
+    catat_usb("-r", f"selesai, kode {kode_proses}")
+    if keluaran:
+        catat_usb("-r", "keluaran lain: " + " | ".join(keluaran.splitlines()))
+    if mulai is None:
+        # Worker belum sempat mulai flash: pesan biasa, tanpa layar flash.
+        for p in pra:
+            cetak_bungkus(p)
+        if alasan:
+            cetak_bungkus(alasan)
+        elif kode_proses != 0:
+            if fbusb.worker_mulai_sejak(posisi_usb):
+                cetak_bungkus(tr("GAGAL: Flashmate berhenti sebelum flash dimulai (kode {kode}).", kode=kode_proses))
+            else:
+                # termux-usb menolak sebelum worker jalan (misalnya Batal di popup): pesan izin USB, sama seperti di cek hp.
+                cetak_bungkus(pesan_izin_usb())
+        _hapus_log_kosong(jalur)
         return
-    print(tr("Log disimpan ke: {jalur}", jalur=jalur))
+    if kode_akhir is None:
+        # Worker berhenti tanpa menulis S: anggap gagal.
+        kode_akhir = kode_proses or 1
+        if not alasan:
+            alasan = tr("GAGAL: Flashmate berhenti sebelum selesai.")
+    detik = int(time.monotonic() - mulai)
+    _gambar_ulang(_layar_flash(state, pra, detik, baris_log, kode_akhir, alasan), sebelum)
+    if not _hapus_log_kosong(jalur):
+        print(tr("Log disimpan ke: {jalur}", jalur=jalur))
+
+
+def jalankan_flash(state):
+    """Menjalankan flash_all.sh yang asli lewat worker. Layar menampilkan baris dari script apa adanya."""
+    try:
+        dev = pick_device()
+    except FbError as e:
+        cetak_bungkus(tr("GAGAL: {e}", e=e))
+        return
+    except PerangkatBanyak:
+        cetak_bungkus(tr(PESAN_BANYAK_USB))
+        return
+    if dev is None:
+        return
+    berkas, jalur = buka_file_log()
+    if berkas is not None:
+        berkas.close()
+    if jalur is None:
+        cetak_bungkus(tr("Flash dibatalkan karena log tidak bisa dibuat."))
+        return
+    os.makedirs(RUN_FOLDER, exist_ok=True)
+    status = os.path.join(RUN_FOLDER, os.path.basename(jalur) + ".status")
+    args = ["rom-run", state.folder, state.target["product"], state.target["serial"], jalur, status]
+    cmd = " ".join([f"python3 -u {shlex.quote(SELF)} --worker"] + [shlex.quote(a) for a in args])
+    catat_usb("-r", f"mulai, {dev}")
+    posisi_usb = fbusb.posisi_log()
+    proses = subprocess.Popen(["termux-usb", "-r", "-E", "-e", cmd, dev],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    _tampil_flash(state, proses, jalur, status, posisi_usb)
 
 
 class RomState:
@@ -742,7 +893,7 @@ def cek_fastboot(state):
     Tidak ada teks mentah: hasil tampil sebagai info di menu, atau pesan gagal di bawah info."""
     hapus_target()
     tampilkan_menunggu_usb(state)
-    _, teks = run_worker(["rom-info"], tangkap=True, batas=CEK_USB_TIMEOUT)
+    _, teks = run_worker(["rom-info"], batas=CEK_USB_TIMEOUT)
     state.target = baca_target()
     state.pesan_cek = ""
     state.hint_cek = ""
@@ -788,7 +939,7 @@ def jalankan_rom(state):
         cetak_bungkus(tr("Flash dibatalkan."))
         return
     hapus_rencana_gagal()
-    run_worker(["rom-run", state.folder, state.target["product"], state.target["serial"]])
+    jalankan_flash(state)
     if os.path.exists(RENCANA_GAGAL_FILE):
         state.plan_blocked = True
 
@@ -892,29 +1043,123 @@ def buat_pencetak(berkas):
     return cetak_log
 
 
+def buat_penulis_status(berkas):
+    """Penulis file status untuk layar flash. Isinya pesan Flashmate, terpisah dari baris script di file log.
+    Baris: 'P teks' (pesan sebelum flash), 'MULAI', 'F teks' (alasan gagal), 'S kode' (selesai)."""
+    def tulis(teks):
+        if berkas is None:
+            return
+        try:
+            berkas.write(teks + "\n")
+            berkas.flush()
+        except OSError:
+            pass
+    return tulis
+
+
 def worker_main(args):
     """Dijalankan di dalam termux-usb: membuka perangkat lalu mengerjakan satu perintah.
-    rom-run dengan 5 argumen: argumen terakhir adalah file log yang sudah dibuat menu."""
+    rom-run dengan 5 argumen: folder, codename, serial, file log, file status (keduanya dibuat menu)."""
     berkas = None
-    cetak = print
-    if args[:1] == ["rom-run"] and len(args) == 5:
+    berkas_status = None
+    if args[:1] == ["rom-run"] and len(args) == 6:
         try:
             berkas = open(args[4], "a", encoding="utf-8")
         except OSError:
             berkas = None
-        cetak = buat_pencetak(berkas)
+        try:
+            berkas_status = open(args[5], "a", encoding="utf-8")
+        except OSError:
+            berkas_status = None
+    cetak = buat_pencetak(berkas)
+    st = buat_penulis_status(berkas_status)
     try:
-        return _jalankan_perintah(args, cetak)
+        return _jalankan_perintah(args, cetak, st)
     finally:
-        if berkas is not None:
-            berkas.close()
+        for b in (berkas, berkas_status):
+            if b is not None:
+                b.close()
 
 
-def _jalankan_perintah(args, cetak):
+def _flash_worker(fb, args, cetak, st):
+    """Pemeriksaan sebelum flash, lalu menjalankan script asli. Pesan Flashmate lewat st (file status),
+    baris script lewat cetak (file log). Mengembalikan kode akhir."""
+    folder, product, serial = args[1], args[2], args[3]
+    src = FileRomSource(folder)
+    scripts = list_scripts(src)
+    if not scripts:
+        st("F " + tr("Script flash (flash_all.sh) tidak ditemukan."))
+        return 1
+    try:
+        dev = romplan.read_device(fb)
+    except FbError as e:
+        st("F " + tr("GAGAL: {e}", e=e))
+        return 1
+    if not sama_perangkat(dev, product, serial):
+        st("F " + tr("Perangkat berbeda dari hasil cek. Flash diblokir. "
+                     "Pilih 2 untuk cek hp lagi, lalu jalankan ulang."))
+        return 1
+    plan = romplan.build_plan(src, scripts[0], dev, folder)
+    if plan.errors:
+        st("P " + tr("TIDAK BISA DIJALANKAN:"))
+        for e in plan.errors:
+            st("P - " + e)
+        tandai_rencana_gagal()
+        st("F " + tr("Rencana tidak dijalankan karena ada error di atas."))
+        return 1
+    for n in plan.notes:
+        st("P " + n)
+    st("MULAI")
+    kode = _jalankan_skrip_asli(fb, folder, plan, dev.max_download, cetak, st)
+    st("S %d" % kode)
+    return kode
+
+
+def _jalankan_skrip_asli(fb, folder, plan, max_dl, cetak, st):
+    """Menjalankan flash_all.sh dengan bash. Perintah fastboot di dalamnya lewat shim (fastboot_shim),
+    yang melayani perintah dari sini, jadi USB tetap dipegang worker. Baris keluaran script dicetak apa adanya."""
+    folder_run = os.path.join(RUN_FOLDER, str(os.getpid()))
+    os.makedirs(folder_run, exist_ok=True)
+    srv = None
+    try:
+        fastboot_shim.tulis_shim(folder_run)
+        boleh_gagal = [s.part for s in plan.steps if isinstance(s, Erase) and not s.checked]
+        srv = fastboot_shim.ShimServer(fb, max_dl, boleh_gagal, os.path.join(folder_run, "s.sock"))
+        srv.mulai()
+        env = dict(os.environ)
+        env["PATH"] = folder_run + os.pathsep + env.get("PATH", "")
+        env["FLASHMATE_SOCK"] = srv.sock_path
+        proses = subprocess.Popen(["bash", SCRIPT_ROM], cwd=folder, env=env, stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                  errors="replace", bufsize=1, start_new_session=True)
+        srv.proses = proses
+        for baris in proses.stdout:
+            cetak(baris.rstrip("\r\n"))
+        kode = proses.wait()
+    finally:
+        if srv is not None:
+            srv.berhenti()
+        shutil.rmtree(folder_run, ignore_errors=True)
+    if srv.alasan:
+        st("F " + srv.alasan)
+        return 1
+    if kode != 0:
+        st("F " + tr("GAGAL: script berhenti dengan kode {kode}.", kode=kode))
+        return kode
+    return 0
+
+
+def _jalankan_perintah(args, cetak, st=None):
+    if st is None:
+        st = buat_penulis_status(None)
     try:
         fb = fbusb.open_fastboot()
     except FbError as e:
-        cetak(tr("GAGAL: {e}", e=e))
+        if args[:1] == ["rom-run"]:
+            # Flash belum mulai: pesan lewat file status, supaya menu yang menampilkannya.
+            st("F " + tr("GAGAL: {e}", e=e))
+        else:
+            cetak(tr("GAGAL: {e}", e=e))
         return 1
     try:
         if args[:1] == ["rom-info"]:
@@ -927,35 +1172,8 @@ def _jalankan_perintah(args, cetak):
                 return 1
             simpan_target(dev)
             return 0
-        if args[:1] == ["rom-run"] and len(args) in (4, 5):
-            folder, product, serial = args[1], args[2], args[3]
-            src = FileRomSource(folder)
-            scripts = list_scripts(src)
-            if not scripts:
-                cetak(tr("Script flash (flash_all.sh) tidak ditemukan."))
-                return 1
-            dev = romplan.read_device(fb)
-            if not sama_perangkat(dev, product, serial):
-                cetak(tr("Perangkat berbeda dari hasil cek. Flash diblokir. "
-                         "Pilih 2 untuk cek hp lagi, lalu jalankan ulang."))
-                return 1
-            plan = romplan.build_plan(src, scripts[0], dev, folder)
-            cetak(romplan.describe_plan(plan, src))
-            if plan.errors:
-                tandai_rencana_gagal()
-                cetak(tr("Rencana tidak dijalankan karena ada error di atas."))
-                return 1
-            try:
-                romplan.run_plan(fb, src, plan, log=cetak)
-            except FbError as e:
-                # Flash berhenti di tengah: hp belum lengkap, jadi petunjuknya flash dari awal.
-                cetak(tr("GAGAL: {e}", e=e))
-                cetak("")
-                cetak(tr("Hp belum selesai di-flash."))
-                cetak(tr("Pasang ulang kabel OTG dengan rapat, lalu pilih 2 (cek hp)."))
-                cetak(tr("Jika sudah terbaca, pilih 3 (Jalankan) untuk flash dari awal."))
-                return 1
-            return 0
+        if args[:1] == ["rom-run"] and len(args) == 6:
+            return _flash_worker(fb, args, cetak, st)
         cetak(tr("Perintah worker tidak dikenal."))
         return 2
     except FbError as e:
