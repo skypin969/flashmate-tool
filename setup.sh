@@ -6,7 +6,17 @@
 
 LOG="$HOME/flashmate-setup.log"
 JUMLAH=6
-LEBAR=41
+# ukur_lebar: jumlah kolom yang tampil di Termux, paling besar 52 dan paling kecil 30.
+# Dibaca ulang tiap layar digambar, supaya ikut berubah saat huruf dicubit.
+ukur_lebar() {
+  k=$(tput cols 2>/dev/null)
+  case "$k" in
+    ''|*[!0-9]*) k=52 ;;
+  esac
+  [ "$k" -gt 52 ] && k=52
+  [ "$k" -lt 30 ] && k=30
+  echo "$k"
+}
 ORANYE='\033[1;38;5;208m'
 PUTIH='\033[1;37m'
 ABU='\033[90m'
@@ -124,6 +134,7 @@ gambar() {
   aktif=$1
   mode=$2
   detik=${3:-0}
+  LEBAR=$(ukur_lebar)
   # Persen untuk langkah 3 dan 4 (pasang paket) dan langkah 6 (unduh font).
   # Langkah 2 (perbarui paket) tetap "berjalan" karena apt tidak memberi ukuran totalnya.
   persen=""
