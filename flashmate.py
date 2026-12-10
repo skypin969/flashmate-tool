@@ -29,6 +29,45 @@ def ask(prompt):
     return input(prompt).strip()
 
 
+# Tampilan menu mengikuti mockup: lebar 50 kolom. Warna ANSI hanya dipakai jika keluaran berupa terminal.
+LEBAR = 50
+ORANYE = "1;33"
+BIRU = "96"
+ABU = "90"
+TEBAL = "1"
+
+
+def warna(teks, kode):
+    if not sys.stdout.isatty():
+        return teks
+    return f"\033[{kode}m{teks}\033[0m"
+
+
+def tampilkan_judul(teks):
+    print()
+    print(warna(teks, ORANYE))
+    print(warna("─" * LEBAR, ABU))
+
+
+def tampilkan_pilihan(nomor, teks, catatan=""):
+    awal = warna(f"{nomor}.", BIRU) + " " * (3 - len(nomor) - 1)
+    print(awal + teks + (f" {warna(catatan, ABU)}" if catatan else ""))
+
+
+def tampilkan_kartu(baris):
+    """Kartu dengan tepi, lebar 50 kolom. baris = daftar pasangan (label, nilai)."""
+    dalam = LEBAR - 2
+    print(warna("┌" + "─" * dalam + "┐", ABU))
+    for label, nilai in baris:
+        kiri = f" {label:<16}"
+        batas = dalam - len(kiri)
+        if len(nilai) > batas:
+            nilai = "…" + nilai[-(batas - 1):]
+        spasi = " " * (batas - len(nilai))
+        print(warna("│", ABU) + warna(kiri, ABU) + warna(nilai, TEBAL) + spasi + warna("│", ABU))
+    print(warna("└" + "─" * dalam + "┘", ABU))
+
+
 def list_usb_devices():
     try:
         out = subprocess.run(["termux-usb", "-l"], capture_output=True, text=True).stdout
@@ -166,19 +205,26 @@ def menu_fastboot_rom():
     # Begitu menu ini dibuka, hp langsung dicek dalam mode fastboot
     cek_fastboot(state)
     while True:
-        print("\n=== FLASH FASTBOOT ROM ===")
+        tampilkan_judul("FLASH FASTBOOT ROM")
+        baris = []
         if state.target:
-            print(f"Nama perangkat: {NAMA_PERANGKAT.get(state.target['product'], state.target['product'])}")
-            print(f"Codename: {state.target['product']}")
+            kode = state.target["product"]
+            baris.append(("Nama perangkat", NAMA_PERANGKAT.get(kode, kode)))
+            baris.append(("Codename", kode))
         else:
-            print("Target belum dicek")
+            baris.append(("Nama perangkat", "belum dicek"))
         if state.folder:
-            print(f"Folder : {state.folder}")
-            print("Status : DIBLOKIR (ada file korup atau hilang)" if state.blocked else "Status : siap")
-        print("1. Pilih folder ROM (file diperiksa otomatis)")
-        print("2. Cek hp dalam mode fastboot")
-        print("3. Jalankan")
-        print("0. Kembali")
+            baris.append(("Folder", state.folder))
+            baris.append(("Status", "DIBLOKIR: file korup/hilang" if state.blocked else "siap"))
+        tampilkan_kartu(baris)
+        print()
+        tampilkan_pilihan("1", "Pilih folder ROM")
+        print(" " * 3 + warna("file diperiksa otomatis", ABU))
+        tampilkan_pilihan("2", "Cek hp dalam mode fastboot")
+        tampilkan_pilihan("3", "Jalankan")
+        print()
+        tampilkan_pilihan("0", "Kembali")
+        print(warna("─" * LEBAR, ABU))
         pilih = ask("Pilih: ")
         if pilih == "1":
             pilih_folder(state)
@@ -194,12 +240,14 @@ def menu_fastboot_rom():
 
 def main_menu():
     while True:
-        print("\n=== FLASHMATE-TOOL ===")
-        print("1. FLASH FASTBOOT ROM")
-        print("2. FLASH FILE IMG (belum dibuat)")
-        print("3. ADB SIDELOAD (belum dibuat)")
-        print("4. KIRIM FILE (belum dibuat)")
-        print("0. Keluar")
+        tampilkan_judul("FLASHMATE-TOOL")
+        tampilkan_pilihan("1", "FLASH FASTBOOT ROM")
+        tampilkan_pilihan("2", "FLASH FILE IMG", "(belum dibuat)")
+        tampilkan_pilihan("3", "ADB SIDELOAD", "(belum dibuat)")
+        tampilkan_pilihan("4", "KIRIM FILE", "(belum dibuat)")
+        print()
+        tampilkan_pilihan("0", "Keluar")
+        print(warna("─" * LEBAR, ABU))
         pilih = ask("Pilih: ")
         if pilih == "1":
             menu_fastboot_rom()
