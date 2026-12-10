@@ -103,7 +103,7 @@ ABU = "90"  # garis dan bar
 ABU_TEKS = "38;5;130"  # tulisan abu-abu, sekarang oranye redup
 BAR_KOSONG = "48;5;236"  # latar gelap untuk sisa bar progres
 TEBAL = "1"
-INDENT = "  "  # teks dan nomor di sebelah kiri digeser 2 kolom
+INDENT = " "  # teks dan nomor di sebelah kiri digeser 1 kolom
 
 
 def warna(teks, kode):
