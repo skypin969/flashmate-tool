@@ -2,12 +2,20 @@
 
 Versi Termux dari Flashmate. Yang sudah dibuat baru menu FLASH FASTBOOT ROM.
 
-## Pasang dan jalankan
+## Perintah awal
 
-Jalankan satu perintah ini di Termux. Saat popup izin penyimpanan muncul, pilih izinkan:
+Jalankan perintah ini di Termux. Perintah ini memasang semua alat untuk ketiga menu dan mengambil repo. Saat popup izin penyimpanan muncul, pilih izinkan. Jalankan lagi kapan saja untuk memperbarui repo:
 
 ```
-termux-setup-storage ; cd ~ && pkg install -y git python libusb termux-api python-cryptography && pip install pyusb && { if [ -d flashmate-tool ]; then git -C flashmate-tool pull; else git clone https://github.com/skypin969/flashmate-tool.git; fi; } && python3 flashmate-tool/flashmate.py
+termux-setup-storage ; cd ~ && pkg install -y git python libusb termux-api python-cryptography && pip install pyusb && { if [ -d flashmate-tool ]; then git -C flashmate-tool pull; else git clone https://github.com/skypin969/flashmate-tool.git; fi; }
+```
+
+## Perintah menu
+
+Setelah perintah awal selesai, jalankan perintah ini untuk membuka menu:
+
+```
+cd ~ && python3 flashmate-tool/flashmate.py
 ```
 
 Yang dibutuhkan:
