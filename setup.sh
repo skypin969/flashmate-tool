@@ -16,6 +16,8 @@ ukur_lebar() {
 ORANYE='\033[1;38;5;208m'
 PUTIH='\033[1;37m'
 ABU='\033[90m'
+ORANYE_REDUP='\033[38;5;130m'
+BAR_KOSONG='\033[48;5;236m'
 HIJAU='\033[1;32m'
 MERAH='\033[1;31m'
 RESET='\033[0m'
@@ -177,10 +179,10 @@ gambar() {
   judul_kanan=$(t PEMASANGAN INSTALLATION)
 
   printf '\033[H'
-  printf "${ORANYE}FLASHMATE${RESET}"
-  ulang $((LEBAR - 9 - ${#judul_kanan})) " "
+  printf " ${ORANYE}FLASHMATE${RESET}"
+  ulang $((LEBAR - 10 - ${#judul_kanan})) " "
   printf "${PUTIH}${judul_kanan}${RESET}\n"
-  printf "${ORANYE}"; ulang $LEBAR "━"; printf "${RESET}\n\n"
+  printf " ${ORANYE}"; ulang $((LEBAR - 1)) "━"; printf "${RESET}\n"
 
   i=1
   while [ "$i" -le "$JUMLAH" ]; do
@@ -216,8 +218,8 @@ gambar() {
       kanan=""
       kanan_teks=""
     fi
-    spasi=$((LEBAR - 5 - ${#teks} - ${#kanan_teks}))
-    printf "%b %b%s%b\n" "$tanda" "$isi" "$(ulang $spasi ' ')" "$kanan"
+    spasi=$((LEBAR - 6 - ${#teks} - ${#kanan_teks}))
+    printf " %b %b%s%b\n" "$tanda" "$isi" "$(ulang $spasi ' ')" "$kanan"
     i=$((i + 1))
   done
 
@@ -227,45 +229,51 @@ gambar() {
   else
     pct=$(( ((aktif - 1) * 100 + frac) / JUMLAH ))
   fi
-  barlebar=$((LEBAR - 7))
+  lbl_pct=$(t "Keseluruhan" "Overall")
+  pct_teks="${pct}%"
+  spasi_pct=$((LEBAR - 1 - ${#lbl_pct} - ${#pct_teks}))
+  printf " ${ORANYE_REDUP}%s${RESET}" "$lbl_pct"
+  ulang $spasi_pct ' '
+  printf "${PUTIH}%s${RESET}\n" "$pct_teks"
+  barlebar=$((LEBAR - 1))
   isi_bar=$(( pct * barlebar / 100 ))
-  printf '['
+  printf ' '
   j=0
   while [ "$j" -lt "$barlebar" ]; do
     if [ "$j" -lt "$isi_bar" ]; then
       printf "${ORANYE}█${RESET}"
     else
-      printf "${ABU}─${RESET}"
+      printf "${BAR_KOSONG} ${RESET}"
     fi
     j=$((j + 1))
   done
-  printf "] %3s%%\n\n" "$pct"
+  printf "\n"
 
-  printf "${ABU}"; ulang $LEBAR "─"; printf "${RESET}\n"
+  printf " ${ABU}"; ulang $((LEBAR - 1)) "─"; printf "${RESET}\n"
   case "$mode" in
     jalan)
-      printf "${ABU}$(t "Log lengkap: ~/flashmate-setup.log" "Full log: ~/flashmate-setup.log")${RESET}\033[K\n"
+      printf " ${ABU}$(t "Log lengkap: ~/flashmate-setup.log" "Full log: ~/flashmate-setup.log")${RESET}\033[K\n"
       if [ "$aktif" -eq 6 ] && [ -s "$HOME/.flashmate-coba" ]; then
         n=$(cat "$HOME/.flashmate-coba")
-        printf "${ABU}$(t "Koneksi putus, mencoba lagi $n dari $FONT_COBA." "Connection lost, retrying $n of $FONT_COBA.")${RESET}\033[K\n"
+        printf " ${ABU}$(t "Koneksi putus, mencoba lagi $n dari $FONT_COBA." "Connection lost, retrying $n of $FONT_COBA.")${RESET}\033[K\n"
       fi
       if [ "$BAHASA" = id ]; then
-        printf "${ABU}Berjalan ${detik} detik, jangan tutup Termux.${RESET}\033[K\n"
+        printf " ${ABU}Berjalan ${detik} detik, jangan tutup Termux.${RESET}\033[K\n"
       else
-        printf "${ABU}Running ${detik} s, do not close Termux.${RESET}\033[K\n"
+        printf " ${ABU}Running ${detik} s, do not close Termux.${RESET}\033[K\n"
       fi ;;
     gagal)
-      printf "${MERAH}$(t "Pemasangan gagal. Lihat log di bawah." "Installation failed. See log below.")${RESET}\033[K\n" ;;
+      printf " ${MERAH}$(t "Pemasangan gagal. Lihat log di bawah." "Installation failed. See log below.")${RESET}\033[K\n" ;;
     selesai)
       if [ "${FONT_DILEWATI:-0}" = 1 ]; then
-        printf "${PUTIH}$(t "Pemasangan selesai, font dilewati." "Installation finished, font skipped.")${RESET}\033[K\n"
-        printf "${ABU}$(t "Ulangi perintah awal untuk pasang font." "Run the first command again for the font.")${RESET}\033[K\n"
+        printf " ${PUTIH}$(t "Pemasangan selesai, font dilewati." "Installation finished, font skipped.")${RESET}\033[K\n"
+        printf " ${ABU}$(t "Ulangi perintah awal untuk pasang font." "Run the first command again for the font.")${RESET}\033[K\n"
       else
-        printf "${PUTIH}$(t "Pemasangan selesai." "Installation finished.")${RESET}\033[K\n"
+        printf " ${PUTIH}$(t "Pemasangan selesai." "Installation finished.")${RESET}\033[K\n"
       fi
-      printf "${ABU}$(t "Tekan Enter untuk membuka menu." "Press Enter to open menu.")${RESET}\033[K\n" ;;
+      printf " ${ORANYE_REDUP}$(t "Tekan Enter untuk membuka menu." "Press Enter to open menu.")${RESET}\033[K\n" ;;
   esac
-  printf "${ORANYE}"; ulang $LEBAR "━"; printf "${RESET}\n"
+  printf " ${ORANYE}"; ulang $((LEBAR - 1)) "━"; printf "${RESET}\n"
   printf '\033[J'
 }
 

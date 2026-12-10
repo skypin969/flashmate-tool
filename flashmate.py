@@ -74,7 +74,7 @@ def ask_dengan_garis(prompt):
         return ask(prompt)
     tampilkan_kursor()
     # ESC 7 menyimpan posisi kursor, ESC 8 mengembalikannya ke baris prompt
-    sys.stdout.write(prompt + "\x1b7\n" + warna("━" * lebar_menu(), ORANYE) + "\x1b8")
+    sys.stdout.write(prompt + "\x1b7\n" + INDENT + warna("━" * lebar_teks(), ORANYE) + "\x1b8")
     sys.stdout.flush()
     jawaban = input().strip()
     sys.stdout.write("\x1b[K")  # kursor pindah ke baris garis setelah Enter: hapus garisnya
@@ -116,8 +116,7 @@ def tampilkan_judul_menu_utama():
     """Judul menu utama seperti mockup V1: FLASHMATE di kiri, TOOL di kanan, garis oranye."""
     kiri, kanan = "FLASHMATE", "TOOL"
     print(INDENT + warna(kiri, ORANYE) + " " * (lebar_teks() - len(kiri) - len(kanan)) + warna(kanan, TEBAL))
-    print(warna("━" * lebar_menu(), ORANYE))
-    print()
+    garis_oranye()
 
 
 def tampilkan_baris_menu_utama(nomor, teks):
@@ -139,11 +138,11 @@ def jeda():
 
 
 def garis_abu():
-    print(warna("─" * lebar_menu(), ABU))
+    print(INDENT + warna("─" * lebar_teks(), ABU))
 
 
 def garis_oranye():
-    print(warna("━" * lebar_menu(), ORANYE))
+    print(INDENT + warna("━" * lebar_teks(), ORANYE))
 
 
 def list_usb_devices():
@@ -271,10 +270,10 @@ def tampilkan_item(nomor, teks, catatan=""):
     print(INDENT + warna(nomor, ORANYE) + "  " + warna(teks, TEBAL))
     if catatan:
         # Keterangan sejajar dengan nomor, seperti di mockup (bukan menjorok ke teks pilihan)
-        batas = lebar_teks()
+        batas = lebar_teks() - len(nomor) - 2
         if len(catatan) > batas:
             catatan = "…" + catatan[-(batas - 1):]
-        print(INDENT + warna(catatan, ABU_TEKS))
+        print(INDENT + " " * (len(nomor) + 2) + warna(catatan, ABU_TEKS))
 
 
 def status_rom(state):
@@ -409,9 +408,9 @@ def baris_status(label, nilai):
 
 def baris_bar(persen):
     """Bar progres selebar layar: bagian yang sudah selesai blok oranye, sisanya spasi dengan latar gelap (kode 236)."""
-    lebar = lebar_menu()
+    lebar = lebar_teks()
     terisi = round(lebar * persen / 100)
-    return warna("█" * terisi, ORANYE) + warna(" " * (lebar - terisi), BAR_KOSONG)
+    return INDENT + warna("█" * terisi, ORANYE) + warna(" " * (lebar - terisi), BAR_KOSONG)
 
 
 class LayarPemeriksaan:
@@ -464,15 +463,15 @@ class LayarPemeriksaan:
         self._tampil()
 
     def _baris(self):
-        lebar = lebar_menu()
+        lebar = lebar_teks()
         b = [
             baris_header_rom(),
-            warna("━" * lebar, ORANYE),
+            INDENT + warna("━" * lebar, ORANYE),
             baris_info_kanan("Folder", self.folder),
             baris_info_kanan("Script", self.script),
         ]
         b += baris_status("Status", self.status)
-        b.append(warna("─" * lebar, ABU))
+        b.append(INDENT + warna("─" * lebar, ABU))
         b += [
             INDENT + warna(tr("Memeriksa file"), TEBAL),
             baris_info_kanan("Keseluruhan", f"{self.persen}%"),
@@ -485,7 +484,7 @@ class LayarPemeriksaan:
                 b.append(baris_info_kanan("Sudah", tr("{ke} dari {total} file", ke=self.sudah, total=self.total_file)))
             for teks in textwrap.wrap(tr("Harap tunggu sampai selesai. Jangan tutup Termux."), lebar_teks()):
                 b.append(INDENT + warna(teks, ABU_TEKS))
-            b.append(warna("━" * lebar, ORANYE))  # garis penutup, seperti mockup 9
+            b.append(INDENT + warna("━" * lebar, ORANYE))  # garis penutup, seperti mockup 9
             return b
         r = self.hasil
         b.append(baris_info_kanan("Cocok", str(len(r.of(verify.OK)))))
@@ -678,9 +677,9 @@ def main_menu():
         tampilkan_judul_menu_utama()
         for i, (nomor, teks) in enumerate(MENU_UTAMA):
             if i:
-                print(warna("─" * lebar_menu(), ABU))
+                garis_abu()
             tampilkan_baris_menu_utama(nomor, tr(teks))
-        print(warna("━" * lebar_menu(), ORANYE))
+        garis_oranye()
         pilih = ask_dengan_garis(INDENT + tr("Pilih: "))
         if pilih == "1":
             menu_fastboot_rom()
