@@ -2,20 +2,19 @@
 
 Versi Termux dari Flashmate. Repo ini masih tahap awal.
 
-## Tahap sekarang: tes kecil
+## Tahap sekarang: pasang alat dan ambil repo
 
-Tes ini hanya membaca info dari hp yang masuk mode fastboot. Tidak ada flash atau perubahan apa pun di hp.
+Tahap ini hanya memasang alat dan mengambil repo. Tidak ada pengecekan hp dan tidak ada perubahan apa pun di hp.
 
 Yang dibutuhkan:
 - Termux dan Termux:API, dipasang dari sumber yang sama
-- hp target dalam mode fastboot
-- kabel OTG
-- hanya hp target yang tersambung lewat USB
 
-Jalankan satu perintah ini di Termux. Perintah ini memasang paket, mengambil repo (atau melewatinya kalau sudah ada), lalu menjalankan tes pada perangkat USB yang terbaca:
+Jalankan satu perintah ini di Termux:
 
 ```
-pkg install -y git python libusb termux-api && pip install pyusb && { [ -d flashmate-tool ] || git clone https://github.com/skypin969/flashmate-tool.git; } && cd flashmate-tool && termux-usb -r -e "python3 $HOME/flashmate-tool/tes_fastboot.py" "$(termux-usb -l | grep -o '/dev/bus/usb/[0-9/]*' | head -n 1)"
+pkg install -y git python libusb termux-api && pip install pyusb && { [ -d flashmate-tool ] || git clone https://github.com/skypin969/flashmate-tool.git; }
 ```
 
-Saat popup izin USB muncul, pilih izinkan. Salin seluruh hasil yang tampil di Termux lalu kirim ke sini.
+Pengecekan hp dalam mode fastboot tidak dijalankan di tahap ini. Pengecekan itu nanti dilakukan di dalam menu, saat menunya dipakai.
+
+Setelah selesai, kirim ke sini hasil terakhir yang tampil di Termux, atau tulis "selesai" jika tidak ada error.
