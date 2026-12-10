@@ -14,7 +14,6 @@ import shutil
 import subprocess
 import sys
 import textwrap
-import time
 
 from i18n import tr
 import fbusb
@@ -28,8 +27,8 @@ HOME = os.path.expanduser("~")
 TARGET_FILE = os.path.join(HOME, ".config", "flashmate-tool", "target.json")
 # Tanda rencana flash yang error. Dibuat worker, dihapus sebelum setiap JALANKAN.
 RENCANA_GAGAL_FILE = os.path.join(HOME, ".config", "flashmate-tool", "rencana-gagal")
-# Catatan langkah panggilan USB (termux-usb dan worker), untuk mencari langkah yang macet. Ditambah terus, tidak dihapus.
-USB_LOG = os.path.join(HOME, ".config", "flashmate-tool", "usb.log")
+# Catatan langkah USB (termux-usb, worker, dan perintah fastboot). Disimpan di fbusb.USB_LOG.
+USB_LOG = fbusb.USB_LOG
 # Penyimpanan bersama HP, dibuat oleh termux-setup-storage (sama seperti SKYTOOL)
 STORAGE_HP = os.path.join(HOME, "storage", "shared")
 # Folder ROM dikenali dari isinya: harus ada folder images dan script flash_all.sh
@@ -149,14 +148,8 @@ def garis_oranye():
 
 
 def catat_usb(langkah, pesan):
-    """Mencatat satu langkah ke usb.log: waktu, nama langkah, dan hasil. Kalau file tidak bisa ditulis, diabaikan."""
-    try:
-        os.makedirs(os.path.dirname(USB_LOG), exist_ok=True)
-        waktu = time.strftime("%Y-%m-%d %H:%M:%S")
-        with open(USB_LOG, "a", encoding="utf-8") as f:
-            f.write(f"{waktu} | {langkah:<6} | {pesan}\n")
-    except OSError:
-        pass
+    """Mencatat satu langkah ke usb.log (lihat fbusb.catat)."""
+    fbusb.catat(langkah, pesan)
 
 
 def list_usb_devices():
@@ -181,6 +174,15 @@ HINT_IZIN_USB = "Cabut kabel OTG, pasang lagi, lalu pilih 2 (cek hp) dan tekan O
 def pesan_izin_usb():
     """Dua baris: penyebab dan langkah berikutnya. Dipakai kalau izin belum diberikan atau batas waktu habis."""
     return tr(PESAN_IZIN_USB) + "\n" + tr(HINT_IZIN_USB)
+
+
+PESAN_HP_DIAM = "GAGAL: hp tidak menjawab perintah fastboot."
+HINT_HP_DIAM = "Hp masih dalam mode fastboot, tetapi tidak membalas. Pilih 2 untuk coba lagi. Rincian langkah ada di usb.log."
+
+
+def pesan_hp_diam():
+    """Dua baris: hp tidak membalas, dan langkah berikutnya. Dipakai kalau worker sudah jalan tetapi hp diam."""
+    return tr(PESAN_HP_DIAM) + "\n" + tr(HINT_HP_DIAM)
 
 
 class PerangkatBanyak(Exception):
@@ -236,11 +238,15 @@ def run_worker(args, tangkap=False, batas=None):
         catat_usb("-r", f"selesai, kode {hasil_r.returncode}")
         return True, ""
     catat_usb("-r", f"mulai, {dev}")
+    posisi = fbusb.posisi_log()
     try:
         hasil = subprocess.run(["termux-usb", "-r", "-E", "-e", cmd, dev], capture_output=True, text=True,
                                timeout=batas)
     except subprocess.TimeoutExpired:
         catat_usb("-r", f"batas {batas} detik habis, dihentikan")
+        # Kalau worker sempat mulai, izin sudah ada dan hp yang diam. Kalau tidak, berarti izin belum ada.
+        if fbusb.worker_mulai_sejak(posisi):
+            return False, pesan_hp_diam()
         return False, pesan_izin_usb()
     keluaran = (hasil.stdout + hasil.stderr).strip()
     catat_usb("-r", f"selesai, kode {hasil.returncode}" + ("" if keluaran else ", keluaran kosong"))
@@ -763,7 +769,13 @@ def worker_main(args):
         return 1
     try:
         if args[:1] == ["rom-info"]:
-            dev = romplan.read_device(fb)
+            fb.batas_perintah = fbusb.BATAS_CEK_MS
+            try:
+                dev = romplan.read_device(fb)
+            except fbusb.FbDiam:
+                # Hanya untuk cek hp: pesan "pilih 2" berlaku di sini. Saat flash, pesan biasa yang dipakai.
+                print(pesan_hp_diam())
+                return 1
             simpan_target(dev)
             return 0
         if args[:1] == ["rom-run"] and len(args) == 4:

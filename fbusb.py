@@ -7,6 +7,7 @@ TERMUX_USB_FD. Karena itu modul ini hanya jalan lewat flashmate.py
 
 import os
 import re
+import time
 
 from i18n import tr
 import usb.core
@@ -20,6 +21,39 @@ FLASH_TIMEOUT = 600000
 
 FASTBOOT_CLASS = 0xFF
 FASTBOOT_PROTOCOL = 0x03
+# Batas tunggu per perintah saat cek hp (ms). Bootloader biasanya menjawab getvar dalam waktu singkat.
+BATAS_CEK_MS = 3000
+# Catatan langkah USB untuk diagnosis. Ditambah terus, tidak dihapus.
+USB_LOG = os.path.join(os.path.expanduser("~"), ".config", "flashmate-tool", "usb.log")
+
+
+def catat(langkah, pesan):
+    """Mencatat satu langkah ke usb.log. Kalau file tidak bisa ditulis, diabaikan."""
+    try:
+        os.makedirs(os.path.dirname(USB_LOG), exist_ok=True)
+        waktu = time.strftime("%Y-%m-%d %H:%M:%S")
+        with open(USB_LOG, "a", encoding="utf-8") as f:
+            f.write(f"{waktu} | {langkah:<6} | {pesan}\n")
+    except OSError:
+        pass
+
+
+def posisi_log():
+    """Ukuran usb.log sekarang. Dipakai untuk melihat apa yang ditulis sejak titik ini."""
+    try:
+        return os.path.getsize(USB_LOG)
+    except OSError:
+        return 0
+
+
+def worker_mulai_sejak(posisi):
+    """True kalau sejak posisi itu worker sudah tercatat mulai, yaitu program kita sempat jalan."""
+    try:
+        with open(USB_LOG, "rb") as f:
+            f.seek(posisi)
+            return "worker | mulai" in f.read().decode("utf-8", "replace")
+    except OSError:
+        return False
 
 
 class FbError(Exception):
@@ -28,6 +62,10 @@ class FbError(Exception):
 
 class FbRejected(FbError):
     """Perangkat menolak perintah (jawaban FAIL)."""
+
+
+class FbDiam(FbError):
+    """Hp tidak membalas dalam batas waktu. Bootloader masih terhubung, tetapi diam."""
 
 
 class FbResp:
@@ -45,14 +83,24 @@ def _bulk(direction):
 
 
 def _fastboot_interface(dev):
-    try:
-        dev.set_configuration()
-    except usb.core.USBError:
-        pass
+    # set_configuration hanya dikirim kalau perangkat belum punya konfigurasi aktif. Diduga, mengirimnya
+    # lagi saat dibuka ulang membuat bootloader berhenti membalas.
     try:
         cfg = dev.get_active_configuration()
     except usb.core.USBError:
-        return None
+        cfg = None
+    if cfg is None:
+        catat("fb", "set_configuration dikirim")
+        try:
+            dev.set_configuration()
+        except usb.core.USBError:
+            pass
+        try:
+            cfg = dev.get_active_configuration()
+        except usb.core.USBError:
+            return None
+    else:
+        catat("fb", "konfigurasi sudah aktif, set_configuration tidak dikirim")
     for intf in cfg:
         if intf.bInterfaceClass == FASTBOOT_CLASS and intf.bInterfaceProtocol == FASTBOOT_PROTOCOL:
             return intf
@@ -68,6 +116,7 @@ def open_fastboot():
         raise FbError(tr("libusb tidak ditemukan. Pasang paket libusb (lihat README).")) from e
     if not devices:
         raise FbError(tr("pyusb tidak melihat perangkat USB. Cabut dan pasang ulang kabel OTG, lalu coba lagi."))
+    catat("fb", f"perangkat USB terlihat: {len(devices)}")
     for dev in devices:
         intf = _fastboot_interface(dev)
         if intf is not None:
@@ -81,6 +130,7 @@ class Fastboot:
     def __init__(self, dev, intf):
         self.dev = dev
         self.num = intf.bInterfaceNumber
+        self.batas_perintah = READ_TIMEOUT
         self.ep_in = usb.util.find_descriptor(intf, custom_match=_bulk(usb.util.ENDPOINT_IN))
         self.ep_out = usb.util.find_descriptor(intf, custom_match=_bulk(usb.util.ENDPOINT_OUT))
         if self.ep_in is None or self.ep_out is None:
@@ -93,7 +143,9 @@ class Fastboot:
         try:
             usb.util.claim_interface(dev, self.num)
         except usb.core.USBError as e:
+            catat("fb", f"klaim interface gagal: {e}")
             raise FbError(tr("Gagal mengklaim interface USB: {e}", e=e)) from e
+        catat("fb", "klaim interface berhasil")
 
     def close(self):
         try:
@@ -108,6 +160,8 @@ class Fastboot:
             raise FbError(tr("Perintah terlalu panjang."))
         try:
             self.ep_out.write(data, timeout=READ_TIMEOUT)
+        except usb.core.USBTimeoutError as e:
+            raise FbDiam(tr("Hp tidak menjawab perintah fastboot.")) from e
         except usb.core.USBError as e:
             raise FbError(tr("Gagal kirim perintah ke perangkat (USB putus?).")) from e
 
@@ -115,6 +169,9 @@ class Fastboot:
         while True:
             try:
                 raw = bytes(self.ep_in.read(64, timeout=timeout))
+            except usb.core.USBTimeoutError as e:
+                catat("fb", f"tidak dijawab dalam {timeout} ms")
+                raise FbDiam(tr("Hp tidak menjawab perintah fastboot.")) from e
             except usb.core.USBError as e:
                 raise FbError(tr("Tidak ada respon dari perangkat (timeout atau USB putus).")) from e
             s = raw.decode("ascii", "replace")
@@ -132,9 +189,14 @@ class Fastboot:
                 return FbResp("DATA", "", size)
             raise FbError(tr("Respon tidak dikenal: {s}", s=s))
 
-    def cmd(self, text, timeout=READ_TIMEOUT):
+    def cmd(self, text, timeout=None):
+        if timeout is None:
+            timeout = self.batas_perintah
+        catat("fb", f"kirim {text}")
         self._write(text)
-        return self._read_resp(timeout)
+        r = self._read_resp(timeout)
+        catat("fb", f"jawab {r.code}")
+        return r
 
     def getvar(self, name):
         """Nilai getvar, atau None jika gagal atau tidak didukung."""
@@ -214,6 +276,8 @@ def read_max_download(fb):
             "Bootloader menolak max-download-size ({e}). Flash dibatalkan karena batas kiriman tidak diketahui. "
             "Untuk hp ini, coba cara manual lewat fastboot di Termux.", e=e,
         )) from e
+    except FbDiam:
+        raise
     except FbError as e:
         raise FbError(tr(
             "Perangkat tidak memberi jawaban untuk max-download-size ({e}). "

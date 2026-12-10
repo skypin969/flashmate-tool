@@ -322,4 +322,8 @@ EN = {
     "Menunggu izin USB...": "Waiting for USB permission...",
     "Tekan Oke atau Izinkan pada popup. Batas waktu {d} detik.":
         "Press OK or Allow on the popup. Time limit {d} seconds.",
+    "GAGAL: hp tidak menjawab perintah fastboot.": "FAILED: phone did not answer the fastboot command.",
+    "Hp masih dalam mode fastboot, tetapi tidak membalas. Pilih 2 untuk coba lagi. Rincian langkah ada di usb.log.":
+        "The phone is still in fastboot mode but does not reply. Choose 2 to try again. Step details are in usb.log.",
+    "Hp tidak menjawab perintah fastboot.": "The phone did not answer the fastboot command.",
 }
