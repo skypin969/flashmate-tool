@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import textwrap
+import time
 
 from i18n import tr
 import fbusb
@@ -774,12 +775,68 @@ def main_menu():
             jeda()
 
 
+FOLDER_LOG_FLASH = ("/sdcard/Download", os.path.join(HOME, "storage", "downloads"))
+FOLDER_LOG_CADANGAN = os.path.join(HOME, ".config", "flashmate-tool", "log")
+
+
+def buka_file_log():
+    """Membuka file txt untuk satu kali flash. Nama memuat tanggal dan jam, file lama tidak ditimpa.
+    Mengembalikan (berkas, jalur). Kalau file tidak bisa dibuat, berkas None dan flash tetap jalan."""
+    folder = next((f for f in FOLDER_LOG_FLASH if os.path.isdir(f) and os.access(f, os.W_OK)), None)
+    if folder is None:
+        folder = FOLDER_LOG_CADANGAN
+        print(tr("Belum bisa menyimpan ke /sdcard/Download. Log disimpan di {folder}. "
+                 "Untuk /sdcard/Download, jalankan termux-setup-storage sekali.", folder=folder))
+    try:
+        os.makedirs(folder, exist_ok=True)
+        dasar = "flashmate-log-" + time.strftime("%Y-%m-%d_%H%M")
+        for n in range(1, 100):
+            jalur = os.path.join(folder, dasar + (".txt" if n == 1 else f"-{n}.txt"))
+            try:
+                return open(jalur, "x", encoding="utf-8"), jalur
+            except FileExistsError:
+                continue
+        raise OSError(tr("terlalu banyak file dengan nama yang sama"))
+    except OSError as e:
+        print(tr("Catatan: log tidak bisa dibuat sebagai file ({e}).", e=e))
+        return None, None
+
+
+def buat_pencetak(berkas):
+    """Mencetak ke layar dan menulis baris yang sama ke file log, baris demi baris."""
+    def cetak_log(teks=""):
+        print(teks)
+        if berkas is None:
+            return
+        try:
+            berkas.write(teks + "\n")
+            berkas.flush()
+        except OSError:
+            # Flash tetap jalan dan layar tetap tampil walau file log gagal ditulis.
+            pass
+    return cetak_log
+
+
 def worker_main(args):
     """Dijalankan di dalam termux-usb: membuka perangkat lalu mengerjakan satu perintah."""
+    berkas, jalur_log = None, None
+    cetak = print
+    if args[:1] == ["rom-run"] and len(args) == 4:
+        berkas, jalur_log = buka_file_log()
+        cetak = buat_pencetak(berkas)
+    try:
+        return _jalankan_perintah(args, cetak)
+    finally:
+        if berkas is not None:
+            berkas.close()
+            print(tr("Log disimpan ke: {jalur}", jalur=jalur_log))
+
+
+def _jalankan_perintah(args, cetak):
     try:
         fb = fbusb.open_fastboot()
     except FbError as e:
-        print(tr("GAGAL: {e}", e=e))
+        cetak(tr("GAGAL: {e}", e=e))
         return 1
     try:
         if args[:1] == ["rom-info"]:
@@ -788,7 +845,7 @@ def worker_main(args):
                 dev = romplan.read_device(fb)
             except fbusb.FbDiam:
                 # Hanya untuk cek hp: pesan "pilih 2" berlaku di sini. Saat flash, pesan biasa yang dipakai.
-                print(pesan_hp_diam())
+                cetak(pesan_hp_diam())
                 return 1
             simpan_target(dev)
             return 0
@@ -797,25 +854,25 @@ def worker_main(args):
             src = FileRomSource(folder)
             scripts = list_scripts(src)
             if not scripts:
-                print(tr("Script flash (flash_all.sh) tidak ditemukan."))
+                cetak(tr("Script flash (flash_all.sh) tidak ditemukan."))
                 return 1
             dev = romplan.read_device(fb)
             if not sama_perangkat(dev, product, serial):
-                print(tr("Perangkat berbeda dari hasil cek. Flash diblokir. "
+                cetak(tr("Perangkat berbeda dari hasil cek. Flash diblokir. "
                          "Pilih 2 untuk cek hp lagi, lalu jalankan ulang."))
                 return 1
             plan = romplan.build_plan(src, scripts[0], dev, folder)
-            print(romplan.describe_plan(plan, src))
+            cetak(romplan.describe_plan(plan, src))
             if plan.errors:
                 tandai_rencana_gagal()
-                print(tr("Rencana tidak dijalankan karena ada error di atas."))
+                cetak(tr("Rencana tidak dijalankan karena ada error di atas."))
                 return 1
-            romplan.run_plan(fb, src, plan, log=print)
+            romplan.run_plan(fb, src, plan, log=cetak)
             return 0
-        print(tr("Perintah worker tidak dikenal."))
+        cetak(tr("Perintah worker tidak dikenal."))
         return 2
     except FbError as e:
-        print(tr("GAGAL: {e}", e=e))
+        cetak(tr("GAGAL: {e}", e=e))
         return 1
     finally:
         fb.close()
