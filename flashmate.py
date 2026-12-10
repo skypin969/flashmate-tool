@@ -20,6 +20,10 @@ from romscript import FileRomSource, human, list_scripts
 
 SELF = os.path.abspath(__file__)
 SETTINGS_FILE = os.path.join(os.path.expanduser("~"), ".config", "flashmate-tool", "pengaturan.json")
+TARGET_FILE = os.path.join(os.path.dirname(SETTINGS_FILE), "target.json")
+
+# Nama pasar dari codename, sama seperti di Flashmate. Codename yang belum ada di sini tampil apa adanya.
+NAMA_PERANGKAT = {"spinel": "Redmi Note 15 4G", "malachite": "Poco X7 5G"}
 
 
 def mode_uji_aktif():
@@ -84,6 +88,7 @@ class RomState:
         self.folder = None
         self.script = None
         self.blocked = False
+        self.target = None
 
 
 def show_progress(name, done, size):
@@ -117,6 +122,42 @@ def pilih_folder(state):
         print("FLASH DIBLOKIR: ada file korup atau hilang.")
     else:
         print("Pemeriksaan selesai. Folder siap dipakai.")
+
+
+def simpan_target(dev):
+    """Dipanggil worker setelah hp terbaca: codename dan serial disimpan supaya menu bisa menampilkannya."""
+    try:
+        os.makedirs(os.path.dirname(TARGET_FILE), exist_ok=True)
+        with open(TARGET_FILE, "w", encoding="utf-8") as f:
+            json.dump({"product": dev.product, "serial": dev.serial}, f)
+    except OSError as e:
+        print(f"Catatan: hasil cek tidak bisa disimpan untuk menu ({e}).")
+
+
+def baca_target():
+    try:
+        with open(TARGET_FILE, encoding="utf-8") as f:
+            d = json.load(f)
+        product = str(d.get("product", "")).strip()
+    except (OSError, ValueError, AttributeError):
+        return None
+    if not product:
+        return None
+    return {"product": product, "serial": str(d.get("serial", "")).strip()}
+
+
+def hapus_target():
+    try:
+        os.remove(TARGET_FILE)
+    except OSError:
+        pass
+
+
+def cek_fastboot(state):
+    """Cek hp dalam mode fastboot. Hasil dibaca dari file, jadi data lama tidak terbawa jika cek gagal."""
+    hapus_target()
+    run_worker(["rom-info"])
+    state.target = baca_target()
 
 
 def menu_pengaturan():
@@ -163,8 +204,15 @@ def jalankan_rom(state):
 
 def menu_fastboot_rom():
     state = RomState()
+    # Begitu menu ini dibuka, hp langsung dicek dalam mode fastboot
+    cek_fastboot(state)
     while True:
         print("\n=== FLASH FASTBOOT ROM ===")
+        if state.target:
+            print(f"Nama perangkat: {NAMA_PERANGKAT.get(state.target['product'], state.target['product'])}")
+            print(f"Codename: {state.target['product']}")
+        else:
+            print("Target belum dicek")
         if state.folder:
             print(f"Folder : {state.folder}")
             print("Status : DIBLOKIR (ada file korup atau hilang)" if state.blocked else "Status : siap")
@@ -177,7 +225,7 @@ def menu_fastboot_rom():
         if pilih == "1":
             pilih_folder(state)
         elif pilih == "2":
-            run_worker(["rom-info"])
+            cek_fastboot(state)
         elif pilih == "3":
             menu_pengaturan()
         elif pilih == "4":
@@ -217,6 +265,7 @@ def worker_main(args):
     try:
         if args[:1] == ["rom-info"]:
             dev = romplan.read_device(fb)
+            simpan_target(dev)
             print(f"Codename: {dev.product or '-'}")
             print(f"Serial: {dev.serial or '-'}")
             print(f"Batas kiriman hp: {human(dev.max_download)}")
