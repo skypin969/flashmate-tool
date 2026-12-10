@@ -4,7 +4,7 @@ Versi Termux dari Flashmate. Yang sudah dibuat baru menu FLASH FASTBOOT ROM.
 
 ## Perintah awal
 
-Jalankan perintah ini di Termux. Perintah ini memperbarui paket Termux, memasang semua alat untuk ketiga menu, mengambil repo, dan memasang font JetBrains Mono Nerd Font. Saat popup izin penyimpanan muncul, pilih izinkan. Jalankan lagi kapan saja untuk memperbarui repo:
+Jalankan perintah ini di Termux. Perintah ini memperbarui paket Termux, memasang alat yang dibutuhkan Flashmate (git, python, libusb, termux-api, curl, dan pyusb), mengambil repo, dan memasang font JetBrains Mono Nerd Font. Saat popup izin penyimpanan muncul, pilih izinkan. Jalankan lagi kapan saja untuk memperbarui repo:
 
 ```
 cd ~ && curl -fsSL -o setup-flashmate.sh https://raw.githubusercontent.com/skypin969/flashmate-tool/main/setup.sh && sh setup-flashmate.sh
@@ -31,7 +31,11 @@ Yang dibutuhkan:
 
 ## Isi repo
 
-- cek_usb.py: cek koneksi USB ke hp dalam mode fastboot, satu langkah tiap kali. Hanya membaca data dari hp. Jalankan: python3 flashmate-tool/cek_usb.py
+- cek_usb.py: cek koneksi USB ke hp dalam mode fastboot, satu langkah tiap kali. Hanya membaca data dari hp. Jalankan perintah ini:
+
+```
+cd ~ && python3 flashmate-tool/cek_usb.py
+```
 - flashmate.py: menu utama dan mode worker (dijalankan lewat termux-usb)
 - fbusb.py: protokol fastboot lewat USB
 - romscript.py: membaca flash_all.sh

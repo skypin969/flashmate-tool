@@ -329,7 +329,7 @@ langkah_repo() {
 
 langkah_alat() {
   unduh_paralel
-  pkg install -y $OPSI python libusb termux-api curl unzip
+  pkg install -y $OPSI python libusb termux-api curl
 }
 
 langkah_pyusb() {
@@ -390,7 +390,7 @@ siapkan_pkg git
 jalankan 3 langkah_repo || gagal 3
 PKG_TOTAL=0
 gambar 4 jalan 0
-siapkan_pkg python libusb termux-api curl unzip
+siapkan_pkg python libusb termux-api curl
 jalankan 4 langkah_alat || gagal 4
 jalankan 5 langkah_pyusb || gagal 5
 jalankan_font
