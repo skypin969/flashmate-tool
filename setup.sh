@@ -223,7 +223,8 @@ gambar() {
     i=$((i + 1))
   done
 
-  printf "\n"
+  printf " ${ABU}"; ulang $((LEBAR - 1)) "─"; printf "${RESET}\n"
+  printf " ${PUTIH}%s${RESET}\n" "$(t "Pemasangan" "Installation")"
   if [ "$mode" = selesai ]; then
     pct=100
   else
