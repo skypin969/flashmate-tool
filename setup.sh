@@ -1,23 +1,175 @@
 #!/bin/sh
-# Pemasangan awal Flashmate-Tool di Termux.
+# Pemasangan awal Flashmate-Tool di Termux, tampil seperti installer.
 # Dijalankan dari README: sh flashmate-tool/setup.sh
-set -e
+# Output mentah pkg, pip, dan curl masuk ke log, tidak tampil di layar.
 
-# Ganti mirror ke Cloudflare karena mirror default di hp ini lambat
-printf 'deb https://packages-cf.termux.dev/apt/termux-main stable main\n' > "$PREFIX/etc/apt/sources.list"
+LOG="$HOME/flashmate-setup.log"
+JUMLAH=6
+LEBAR=50
+ORANYE='\033[1;33m'
+PUTIH='\033[1;37m'
+ABU='\033[90m'
+HIJAU='\033[1;32m'
+MERAH='\033[1;31m'
+RESET='\033[0m'
+FONT_URL="https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip"
+# Kalau ada pertanyaan tentang file konfigurasi, pakai file yang sudah ada.
+# Tanpa ini, pemasangan berhenti menunggu jawaban yang tidak tampil di layar.
+OPSI="-o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef"
+export DEBIAN_FRONTEND=noninteractive
 
-pkg update -y
-pkg upgrade -y
-pkg install -y python libusb termux-api python-cryptography curl unzip
-pip install pyusb
+# ulang <jumlah> <teks>: cetak teks sebanyak jumlah yang diminta
+ulang() {
+  i=0
+  while [ "$i" -lt "$1" ]; do
+    printf '%s' "$2"
+    i=$((i + 1))
+  done
+}
 
-if [ ! -f ~/.termux/font.ttf ]; then
-  mkdir -p ~/.termux
-  curl -fL -o ~/jbm.zip https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip
-  unzip -o -j ~/jbm.zip "JetBrainsMonoNerdFont-Regular.ttf" -d ~/.termux
-  mv ~/.termux/JetBrainsMonoNerdFont-Regular.ttf ~/.termux/font.ttf
-  rm -f ~/jbm.zip
+label() {
+  case "$1" in
+    1) echo "Ambil repo flashmate-tool" ;;
+    2) echo "Ganti mirror ke Cloudflare" ;;
+    3) echo "Perbarui paket Termux" ;;
+    4) echo "Pasang alat (python, libusb, dll.)" ;;
+    5) echo "Pasang pyusb" ;;
+    6) echo "Pasang font JetBrainsMono Nerd Font" ;;
+  esac
+}
+
+# gambar <langkah aktif> <mode: jalan|gagal|selesai> [detik]
+gambar() {
+  aktif=$1
+  mode=$2
+  detik=${3:-0}
+
+  printf '\033[H\033[2J\033[3J'
+  printf "${ORANYE}FLASHMATE${RESET}"
+  ulang $((LEBAR - 9 - 10)) " "
+  printf "${PUTIH}PEMASANGAN${RESET}\n"
+  printf "${ORANYE}"; ulang $LEBAR "━"; printf "${RESET}\n\n"
+
+  i=1
+  while [ "$i" -le "$JUMLAH" ]; do
+    teks=$(label "$i")
+    if [ "$i" -lt "$aktif" ] || { [ "$i" -eq "$aktif" ] && [ "$mode" = selesai ]; }; then
+      tanda="${HIJAU}[OK]${RESET}"
+      isi="${PUTIH}${teks}${RESET}"
+      kanan="${ABU}selesai${RESET}"
+      kanan_teks="selesai"
+    elif [ "$i" -eq "$aktif" ] && [ "$mode" = gagal ]; then
+      tanda="${MERAH}[XX]${RESET}"
+      isi="${PUTIH}${teks}${RESET}"
+      kanan="${MERAH}GAGAL${RESET}"
+      kanan_teks="GAGAL"
+    elif [ "$i" -eq "$aktif" ]; then
+      tanda="${ORANYE}[>>]${RESET}"
+      isi="${PUTIH}${teks}${RESET}"
+      kanan="${ORANYE}berjalan${RESET}"
+      kanan_teks="berjalan"
+    else
+      tanda="${ABU}[  ]${RESET}"
+      isi="${ABU}${teks}${RESET}"
+      kanan=""
+      kanan_teks=""
+    fi
+    spasi=$((LEBAR - 5 - ${#teks} - ${#kanan_teks}))
+    printf "%b %b%s%b\n" "$tanda" "$isi" "$(ulang $spasi ' ')" "$kanan"
+    i=$((i + 1))
+  done
+
+  printf "\n"
+  if [ "$mode" = selesai ]; then
+    pct=100
+  else
+    pct=$(( (aktif - 1) * 100 / JUMLAH ))
+  fi
+  isi_bar=$(( pct * 40 / 100 ))
+  printf '['
+  j=0
+  while [ "$j" -lt 40 ]; do
+    if [ "$j" -lt "$isi_bar" ]; then
+      printf "${ORANYE}█${RESET}"
+    else
+      printf "${ABU}─${RESET}"
+    fi
+    j=$((j + 1))
+  done
+  printf "] %3s%%\n\n" "$pct"
+
+  printf "${ABU}"; ulang $LEBAR "─"; printf "${RESET}\n"
+  case "$mode" in
+    jalan)
+      printf "${ABU}Log lengkap: ~/flashmate-setup.log${RESET}\n"
+      printf "${ABU}Sudah berjalan ${detik} detik, jangan tutup Termux.${RESET}\n" ;;
+    gagal)
+      printf "${MERAH}Pemasangan gagal. Lihat log di bawah.${RESET}\n" ;;
+    selesai)
+      printf "${PUTIH}Pemasangan selesai.${RESET}\n"
+      printf "${ABU}Tekan Enter untuk membuka menu.${RESET}\n" ;;
+  esac
+  printf "${ORANYE}"; ulang $LEBAR "━"; printf "${RESET}\n"
+}
+
+# jalankan <langkah> <fungsi>: jalankan fungsi di latar, layar diperbarui tiap detik
+jalankan() {
+  mulai=$(date +%s)
+  "$2" >> "$LOG" 2>&1 &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    gambar "$1" jalan $(( $(date +%s) - mulai ))
+    sleep 1
+  done
+  wait "$pid"
+}
+
+gagal() {
+  gambar "$1" gagal 0
+  echo
+  echo "8 baris terakhir dari log:"
+  tail -n 8 "$LOG" | cut -c1-50
+  echo "Log lengkap: ~/flashmate-setup.log"
+  exit 1
+}
+
+langkah_mirror() {
+  printf 'deb https://packages-cf.termux.dev/apt/termux-main stable main\n' > "$PREFIX/etc/apt/sources.list"
+}
+
+langkah_update() {
+  pkg update -y && pkg upgrade -y $OPSI
+}
+
+langkah_alat() {
+  pkg install -y $OPSI python libusb termux-api python-cryptography curl unzip
+}
+
+langkah_pyusb() {
+  pip install pyusb
+}
+
+langkah_font() {
+  if [ -f "$HOME/.termux/font.ttf" ]; then
+    echo "Font sudah ada, dilewati."
+    return 0
+  fi
+  mkdir -p "$HOME/.termux" && \
+  curl -fL -o "$HOME/jbm.zip" "$FONT_URL" && \
+  unzip -o -j "$HOME/jbm.zip" "JetBrainsMonoNerdFont-Regular.ttf" -d "$HOME/.termux" && \
+  mv "$HOME/.termux/JetBrainsMonoNerdFont-Regular.ttf" "$HOME/.termux/font.ttf" && \
+  rm -f "$HOME/jbm.zip" && \
   termux-reload-settings
-fi
+}
 
-echo "Pemasangan selesai."
+: > "$LOG"
+# Langkah 1 (ambil repo) sudah dikerjakan perintah di README sebelum skrip ini jalan
+gambar 2 jalan 0
+jalankan 2 langkah_mirror || gagal 2
+jalankan 3 langkah_update || gagal 3
+jalankan 4 langkah_alat || gagal 4
+jalankan 5 langkah_pyusb || gagal 5
+jalankan 6 langkah_font || gagal 6
+gambar 7 selesai
+read -r _
+exec python3 "$HOME/flashmate-tool/flashmate.py"
