@@ -313,6 +313,7 @@ EN = {
     "Lanjutkan flash? (y/n) [n]: ": "Continue flash? (y/n) [n]: ",
     "DIBLOKIR: rencana error": "BLOCKED: plan error",
     "Tekan Enter untuk kembali ke menu...": "Press Enter to go back to menu...",
+    "Tekan Enter untuk kembali ke menu utama...": "Press Enter to go back to the main menu...",
     "Ada lebih dari satu perangkat USB terhubung. Cabut yang lain, sisakan hp, lalu pilih 2 lagi.":
         "More than one USB device is connected. Unplug the others, keep only the phone, then choose 2 again.",
     "Sisakan hp saja, lalu pilih 2 (cek hp).": "Keep only the phone, then choose 2 (check phone).",

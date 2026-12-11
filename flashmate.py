@@ -587,6 +587,8 @@ def jalankan_flash(state):
     proses = subprocess.Popen(["termux-usb", "-r", "-E", "-e", cmd, dev],
                               stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     _tampil_flash(state, proses, jalur, status, posisi_usb)
+    # Worker sudah dijalankan (berhasil atau gagal). Pemanggil memakai ini untuk memilih Enter ke menu utama.
+    return True
 
 
 class RomState:
@@ -712,9 +714,13 @@ def tampilkan_menu_rom(state):
     garis_oranye()
 
 
-def jeda_rom():
-    """Hasil aksi tampil, lalu Enter untuk kembali ke menu. Gaya layar Pemasangan."""
-    print(INDENT + warna(tr("Tekan Enter untuk kembali ke menu..."), ABU_TEKS))
+def jeda_rom(ke_menu_utama=False):
+    """Hasil aksi tampil, lalu Enter. Gaya layar Pemasangan.
+    ke_menu_utama=True dipakai setelah flash dijalankan: Enter kembali ke menu utama."""
+    if ke_menu_utama:
+        print(INDENT + warna(tr("Tekan Enter untuk kembali ke menu utama..."), ABU_TEKS))
+    else:
+        print(INDENT + warna(tr("Tekan Enter untuk kembali ke menu..."), ABU_TEKS))
     garis_oranye()
     ask("")
 
@@ -1040,9 +1046,11 @@ def jalankan_rom(state):
         cetak_bungkus(tr("Flash dibatalkan."))
         return
     hapus_rencana_gagal()
-    jalankan_flash(state)
+    sudah_jalan = jalankan_flash(state)
     if os.path.exists(RENCANA_GAGAL_FILE):
         state.plan_blocked = True
+    # True hanya kalau flash benar-benar dijalankan. Batal (n) dan gagal sebelum flash dimulai tidak termasuk.
+    return bool(sudah_jalan)
 
 
 def menu_fastboot_rom():
@@ -1062,7 +1070,10 @@ def menu_fastboot_rom():
             cek_fastboot(state)
         elif pilih == "3" and bisa_jalankan(state):
             garis_abu()
-            jalankan_rom(state)
+            if jalankan_rom(state):
+                # Flash sudah dijalankan: setelah Enter kembali ke menu utama.
+                jeda_rom(ke_menu_utama=True)
+                return
             jeda_rom()
         else:
             garis_abu()
