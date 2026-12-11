@@ -383,14 +383,18 @@ def _gambar_flash(state, pra, detik, baris_log, kode, alasan):
 
 
 def _gambar_ulang(baris):
-    """Menggambar layar dari pojok kiri atas. Layar dan riwayatnya dikosongkan dulu, supaya gambar
-    dari redraw sebelumnya tidak tertinggal atau menumpuk di riwayat layar."""
-    tty = sys.stdout.isatty()
-    if tty:
-        sys.stdout.write("\033[H\033[2J\033[3J")
-    akhir = "\033[K" if tty else ""
-    for b in baris:
-        sys.stdout.write(b + akhir + "\n")
+    """Menggambar layar dari baris 1. Tiap baris ditulis di nomor barisnya sendiri, jadi layar tidak perlu
+    dikosongkan dulu (tidak ada kedipan). Tidak ada baris baru yang menggulung layar, jadi gambar lama
+    tidak tertinggal di riwayat layar."""
+    if not sys.stdout.isatty():
+        for b in baris:
+            sys.stdout.write(b + "\n")
+        sys.stdout.flush()
+        return len(baris)
+    keluar = ["\033[%d;1H%s\033[K" % (nomor, b) for nomor, b in enumerate(baris, start=1)]
+    # Kursor diletakkan di baris setelah bingkai, lalu sisa layar di bawahnya dihapus
+    keluar.append("\033[%d;1H\033[J" % (len(baris) + 1))
+    sys.stdout.write("".join(keluar))
     sys.stdout.flush()
     return len(baris)
 
