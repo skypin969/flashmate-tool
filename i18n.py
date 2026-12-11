@@ -328,8 +328,6 @@ EN = {
     "Hp masih dalam mode fastboot, tetapi tidak membalas. Pilih 2 untuk coba lagi. Rincian langkah ada di usb.log.":
         "The phone is still in fastboot mode but does not reply. Choose 2 to try again. Step details are in usb.log.",
     "Hp tidak menjawab perintah fastboot.": "The phone did not answer the fastboot command.",
-    "Belum bisa menyimpan ke /sdcard/Download. Log disimpan di {folder}. Untuk /sdcard/Download, jalankan termux-setup-storage sekali.":
-        "Cannot save to /sdcard/Download yet. The log is saved in {folder}. For /sdcard/Download, run termux-setup-storage once.",
     "Catatan: log tidak bisa dibuat sebagai file ({e}).": "Note: the log could not be created as a file ({e}).",
     "terlalu banyak file dengan nama yang sama": "too many files with the same name",
     "Log disimpan ke: {jalur}": "Log saved to: {jalur}",
@@ -337,6 +335,10 @@ EN = {
     "Hp belum selesai di-flash.": "The phone has not finished flashing.",
     "(rincian lengkap di log)": "(full details in the log)",
     "Catatan Flashmate:": "Flashmate note:",
+    "Batas": "Limit",
+    "Antirollback": "Antirollback",
+    "CRC": "CRC",
+    "baris": "lines",
     "Pasang ulang kabel OTG dengan rapat, lalu pilih 2 (cek hp).":
         "Plug the OTG cable back in firmly, then choose 2 (check phone).",
     "Jika sudah terbaca, pilih 3 (Jalankan) untuk flash dari awal.":

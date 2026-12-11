@@ -295,11 +295,26 @@ def _info_target(state):
     ]
 
 
-def _baris_status_flash(label, nilai, gaya):
-    lebar = lebar_teks()
-    kiri = tr(label)
-    spasi = " " * max(lebar - len(kiri) - len(nilai), 1)
-    return INDENT + warna(kiri, ABU_TEKS) + spasi + warna(nilai, gaya)
+def _baris_info_ringkas(info):
+    """Tiga baris info di layar flash: nama dan codename, serial, lalu batas, antirollback, dan CRC."""
+    return [
+        INDENT + warna(info["Nama perangkat"] + " · " + info["Codename"], TEBAL),
+        baris_info_kanan("Serial", info["Serial"]),
+        INDENT + warna(tr("Batas") + " " + info["Batas kiriman hp"] + " · " + tr("Antirollback") + " "
+                       + info["Antirollback perangkat"] + " · " + tr("CRC") + " " + info["Status CRC"], TEBAL),
+    ]
+
+
+def _baris_status_ringkas(kode, detik, jumlah):
+    """Satu baris status: keadaan flash, lama berjalan, dan jumlah baris log yang diterima."""
+    if kode is None:
+        nilai, gaya = tr("flash berjalan"), ORANYE
+    elif kode == 0:
+        nilai, gaya = tr("selesai"), TEBAL
+    else:
+        nilai, gaya = " GAGAL · kode %d " % kode, "1;30;48;5;208"
+    return (INDENT + warna(tr("Status") + " ", ABU_TEKS) + warna(nilai, gaya)
+            + warna("  ·  %s  ·  %s %d" % (_format_waktu(detik), tr("baris"), jumlah), TEBAL))
 
 
 def _layar_flash(state, pra, detik, baris_log, kode, alasan):
@@ -308,10 +323,7 @@ def _layar_flash(state, pra, detik, baris_log, kode, alasan):
     lebar = lebar_teks()
     keluar = [baris_header_rom(), _garis_tebal()]
     if state.target:
-        for label, nilai in _info_target(state):
-            keluar.append(baris_info_kanan(label, nilai))
-    if state.folder:
-        keluar.append(baris_info_potong("Folder", os.path.basename(state.folder.rstrip("/")) or state.folder))
+        keluar.extend(_baris_info_ringkas(dict(_info_target(state))))
     if pra:
         keluar.append(_garis_tipis())
         for p in pra:
@@ -322,14 +334,7 @@ def _layar_flash(state, pra, detik, baris_log, kode, alasan):
             for b in potongan:
                 keluar.append(INDENT + warna(b, TEBAL))
     keluar.append(_garis_tipis())
-    if kode is None:
-        keluar.append(_baris_status_flash("Status", tr("flash berjalan"), ORANYE))
-    elif kode == 0:
-        keluar.append(_baris_status_flash("Status", tr("selesai"), TEBAL))
-    else:
-        keluar.append(_baris_status_flash("Status", " GAGAL · kode %d " % kode, "1;30;48;5;208"))
-    keluar.append(_baris_status_flash("Lama berjalan", _format_waktu(detik), TEBAL))
-    keluar.append(_baris_status_flash("Baris diterima", str(len(baris_log)), TEBAL))
+    keluar.append(_baris_status_ringkas(kode, detik, len(baris_log)))
     keluar.append(_garis_tipis())
     teks = []
     for b in baris_log:
@@ -382,6 +387,31 @@ def _catat_pra(jalur, pra):
                 f.write(p + "\n")
     except OSError:
         pass
+
+
+def _hapus_berkas(jalur):
+    if jalur:
+        try:
+            os.remove(jalur)
+        except OSError:
+            pass
+
+
+def _simpan_log_terakhir(jalur, pra):
+    """Log flash yang gagal disimpan sebagai satu file, ditimpa setiap gagal. Mengembalikan jalur file itu, atau None."""
+    if not jalur:
+        return None
+    try:
+        if pra:
+            _catat_pra(jalur, pra)
+        if os.path.getsize(jalur) == 0:
+            os.remove(jalur)
+            return None
+        tujuan = os.path.join(FOLDER_LOG, LOG_TERAKHIR)
+        os.replace(jalur, tujuan)
+        return tujuan
+    except OSError:
+        return None
 
 
 def _hapus_log_kosong(jalur):
@@ -459,7 +489,8 @@ def _tampil_flash(state, proses, jalur, status, posisi_usb):
             else:
                 # termux-usb menolak sebelum worker jalan (misalnya Batal di popup): pesan izin USB, sama seperti di cek hp.
                 cetak_bungkus(pesan_izin_usb())
-        _hapus_log_kosong(jalur)
+        if not _hapus_log_kosong(jalur):
+            _simpan_log_terakhir(jalur, [])
         return
     if kode_akhir is None:
         # Worker berhenti tanpa menulis S: anggap gagal.
@@ -468,10 +499,12 @@ def _tampil_flash(state, proses, jalur, status, posisi_usb):
             alasan = tr("GAGAL: Flashmate berhenti sebelum selesai.")
     detik = int(time.monotonic() - mulai)
     _gambar_ulang(_layar_flash(state, pra, detik, baris_log, kode_akhir, alasan))
-    if pra:
-        _catat_pra(jalur, pra)
-    if not _hapus_log_kosong(jalur):
-        print(tr("Log disimpan ke: {jalur}", jalur=jalur))
+    if kode_akhir == 0 and not alasan:
+        _hapus_berkas(jalur)
+    else:
+        tujuan = _simpan_log_terakhir(jalur, pra)
+        if tujuan:
+            print(tr("Log disimpan ke: {jalur}", jalur=tujuan))
 
 
 def jalankan_flash(state):
@@ -494,6 +527,9 @@ def jalankan_flash(state):
         return
     os.makedirs(RUN_FOLDER, exist_ok=True)
     status = os.path.join(RUN_FOLDER, os.path.basename(jalur) + ".status")
+    if os.path.exists(status):
+        # Nama log sekarang tetap, jadi file status flash sebelumnya harus dihapus dulu. Worker menambah isinya.
+        os.remove(status)
     args = ["rom-run", state.folder, state.target["product"], state.target["serial"], jalur, status]
     cmd = " ".join([f"python3 -u {shlex.quote(SELF)} --worker"] + [shlex.quote(a) for a in args])
     catat_usb("-r", f"mulai, {dev}")
@@ -1016,28 +1052,20 @@ def main_menu():
             jeda()
 
 
-FOLDER_LOG_FLASH = ("/sdcard/Download", os.path.join(HOME, "storage", "downloads"))
-FOLDER_LOG_CADANGAN = os.path.join(HOME, ".config", "flashmate-tool", "log")
+# Log flash hanya disimpan di folder pribadi Termux, bukan di Download. File yang sedang dipakai diberi nama tetap
+# dan ditimpa setiap flash. Kalau flash berhasil, file itu dihapus. Kalau gagal, disimpan sebagai log terakhir.
+FOLDER_LOG = os.path.join(HOME, ".config", "flashmate-tool", "log")
+LOG_SEDANG_BERJALAN = "flashmate-log-sedang-berjalan.txt"
+LOG_TERAKHIR = "flashmate-log-terakhir.txt"
 
 
 def buka_file_log():
-    """Membuka file txt untuk satu kali flash. Nama memuat tanggal dan jam, file lama tidak ditimpa.
-    Mengembalikan (berkas, jalur). Kalau file tidak bisa dibuat, berkas None dan flash tetap jalan."""
-    folder = next((f for f in FOLDER_LOG_FLASH if os.path.isdir(f) and os.access(f, os.W_OK)), None)
-    if folder is None:
-        folder = FOLDER_LOG_CADANGAN
-        print(tr("Belum bisa menyimpan ke /sdcard/Download. Log disimpan di {folder}. "
-                 "Untuk /sdcard/Download, jalankan termux-setup-storage sekali.", folder=folder))
+    """Membuka file log sementara untuk satu kali flash. Mengembalikan (berkas, jalur).
+    Kalau file tidak bisa dibuat, berkas None dan flash tetap jalan."""
     try:
-        os.makedirs(folder, exist_ok=True)
-        dasar = "flashmate-log-" + time.strftime("%Y-%m-%d_%H%M")
-        for n in range(1, 100):
-            jalur = os.path.join(folder, dasar + (".txt" if n == 1 else f"-{n}.txt"))
-            try:
-                return open(jalur, "x", encoding="utf-8"), jalur
-            except FileExistsError:
-                continue
-        raise OSError(tr("terlalu banyak file dengan nama yang sama"))
+        os.makedirs(FOLDER_LOG, exist_ok=True)
+        jalur = os.path.join(FOLDER_LOG, LOG_SEDANG_BERJALAN)
+        return open(jalur, "w", encoding="utf-8"), jalur
     except OSError as e:
         print(tr("Catatan: log tidak bisa dibuat sebagai file ({e}).", e=e))
         return None, None
