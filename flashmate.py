@@ -11,19 +11,17 @@ import json
 import os
 import re
 import shlex
-import shutil
 import subprocess
 import sys
 import textwrap
 import time
 
 from i18n import tr
-import fastboot_shim
 import fbusb
 import romplan
 import verify
 from fbusb import FbError
-from romscript import Erase, FileRomSource, human, list_scripts
+from romscript import FileRomSource, human, list_scripts
 
 SELF = os.path.abspath(__file__)
 HOME = os.path.expanduser("~")
@@ -40,9 +38,6 @@ USB_LOG = fbusb.USB_LOG
 STORAGE_HP = os.path.join(HOME, "storage", "shared")
 # Folder ROM dikenali dari isinya: harus ada folder images dan script flash_all.sh
 SCRIPT_ROM = "flash_all.sh"
-
-# Nama pasar dari codename, sama seperti di Flashmate. Codename yang belum ada di sini tampil apa adanya.
-NAMA_PERANGKAT = {"spinel": "Redmi Note 15 4G", "malachite": "Poco X7 5G"}
 
 
 def _pulihkan_kursor():
@@ -286,7 +281,6 @@ def _info_target(state):
     mx = state.target["max_download"]
     anti = state.target["anti"]
     return [
-        ("Nama perangkat", NAMA_PERANGKAT.get(kode, kode)),
         ("Codename", kode),
         ("Serial", state.target["serial"] or "-"),
         ("Batas kiriman hp", human(mx) if isinstance(mx, int) else "-"),
@@ -296,9 +290,9 @@ def _info_target(state):
 
 
 def _baris_info_ringkas(info):
-    """Tiga baris info di layar flash: nama dan codename, serial, lalu batas, antirollback, dan CRC."""
+    """Tiga baris info di layar flash: codename, serial, lalu batas, antirollback, dan CRC."""
     return [
-        INDENT + warna(info["Nama perangkat"] + " · " + info["Codename"], TEBAL),
+        INDENT + warna(info["Codename"], TEBAL),
         baris_info_kanan("Serial", info["Serial"]),
         INDENT + warna(tr("Batas") + " " + info["Batas kiriman hp"] + " · " + tr("Antirollback") + " "
                        + info["Antirollback perangkat"] + " · " + tr("CRC") + " " + info["Status CRC"], TEBAL),
@@ -613,7 +607,6 @@ def tampilkan_menu_rom(state):
     tampilkan_header_rom()
     if state.target:
         kode = state.target["product"]
-        tampilkan_info("Nama perangkat", NAMA_PERANGKAT.get(kode, kode))
         tampilkan_info("Codename", kode)
         tampilkan_info("Serial", state.target["serial"] or "-")
         mx = state.target["max_download"]
@@ -622,7 +615,7 @@ def tampilkan_menu_rom(state):
         tampilkan_info("Antirollback perangkat", str(anti) if anti is not None else "-")
         tampilkan_info("Status CRC", tr("aktif") if state.target["crc"] else tr("tidak aktif"))
     else:
-        tampilkan_info("Nama perangkat", tr("belum dicek"))
+        tampilkan_info("Codename", tr("belum dicek"))
         if state.pesan_cek:
             for baris in textwrap.wrap(state.pesan_cek, lebar_teks()) or [""]:
                 print(INDENT + warna(baris, TEBAL))
@@ -919,7 +912,7 @@ def tampilkan_menunggu_usb(state):
     karena program sedang menunggu termux-usb (batas waktu CEK_USB_TIMEOUT detik)."""
     bersihkan_layar()
     tampilkan_header_rom()
-    tampilkan_info("Nama perangkat", tr("belum dicek"))
+    tampilkan_info("Codename", tr("belum dicek"))
     print(INDENT + warna(tr("Menunggu izin USB..."), TEBAL))
     for baris in textwrap.wrap(tr("Tekan Oke atau Izinkan pada popup. Batas waktu {d} detik.", d=CEK_USB_TIMEOUT),
                                lebar_teks()):
@@ -1113,8 +1106,8 @@ def worker_main(args):
 
 
 def _flash_worker(fb, args, cetak, st):
-    """Pemeriksaan sebelum flash, lalu menjalankan script asli. Pesan Flashmate lewat st (file status),
-    baris script lewat cetak (file log). Mengembalikan kode akhir."""
+    """Pemeriksaan sebelum flash, lalu menjalankan langkah seperti Flashmate Android. Pesan Flashmate lewat
+    st (file status), baris langkah lewat cetak (file log). Mengembalikan kode akhir."""
     folder, product, serial = args[1], args[2], args[3]
     src = FileRomSource(folder)
     scripts = list_scripts(src)
@@ -1143,43 +1136,19 @@ def _flash_worker(fb, args, cetak, st):
     for kode_st, teks in plan.crc_blok:
         st(kode_st + " " + teks)
     st("MULAI")
-    kode = _jalankan_skrip_asli(fb, folder, plan, dev.max_download, cetak, st)
+    kode = _jalankan_rencana(fb, src, plan, cetak, st)
     st("S %d" % kode)
     return kode
 
 
-def _jalankan_skrip_asli(fb, folder, plan, max_dl, cetak, st):
-    """Menjalankan flash_all.sh dengan bash. Perintah fastboot di dalamnya lewat shim (fastboot_shim),
-    yang melayani perintah dari sini, jadi USB tetap dipegang worker. Baris keluaran script dicetak apa adanya."""
-    folder_run = os.path.join(RUN_FOLDER, str(os.getpid()))
-    os.makedirs(folder_run, exist_ok=True)
-    srv = None
+def _jalankan_rencana(fb, src, plan, cetak, st):
+    """Menjalankan langkah seperti Flashmate Android (romplan.run_plan): perintah fastboot dikirim langsung
+    lewat USB yang dipegang worker. Baris langkah dicetak ke log. Mengembalikan kode akhir."""
     try:
-        fastboot_shim.tulis_shim(folder_run)
-        boleh_gagal = [s.part for s in plan.steps if isinstance(s, Erase) and not s.checked]
-        srv = fastboot_shim.ShimServer(fb, max_dl, boleh_gagal, os.path.join(folder_run, "s.sock"),
-                                       dilewati=plan.crc_dilewati, cetak=cetak)
-        srv.mulai()
-        env = dict(os.environ)
-        env["PATH"] = folder_run + os.pathsep + env.get("PATH", "")
-        env["FLASHMATE_SOCK"] = srv.sock_path
-        proses = subprocess.Popen(["bash", SCRIPT_ROM], cwd=folder, env=env, stdin=subprocess.DEVNULL,
-                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                  errors="replace", bufsize=1, start_new_session=True)
-        srv.proses = proses
-        for baris in proses.stdout:
-            cetak(baris.rstrip("\r\n"))
-        kode = proses.wait()
-    finally:
-        if srv is not None:
-            srv.berhenti()
-        shutil.rmtree(folder_run, ignore_errors=True)
-    if srv.alasan:
-        st("F " + srv.alasan)
+        romplan.run_plan(fb, src, plan, cetak)
+    except (FbError, OSError) as e:
+        st("F " + str(e))
         return 1
-    if kode != 0:
-        st("F " + tr("GAGAL: script berhenti dengan kode {kode}.", kode=kode))
-        return kode
     return 0
 
 

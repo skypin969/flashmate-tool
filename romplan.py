@@ -212,7 +212,7 @@ def _guarded(checked, label, log, block):
         log("   OK")
     except FbError as e:
         if checked:
-            raise FbError(tr("{label}: {e}", label=label, e=e)) from e
+            raise FbError(tr("{label} GAGAL: {e}", label=label, e=e)) from e
         log(tr("   Gagal, dilewati (script asli juga tidak mengecek langkah ini): {e}", e=e))
 
 

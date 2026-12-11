@@ -27,7 +27,6 @@ CHUNK_RAW = 0xCAC1
 CHUNK_FILL = 0xCAC2
 CHUNK_SKIP = 0xCAC3
 CHUNK_CRC = 0xCAC4
-DEFAULT_MAX_DOWNLOAD = 256 * 1024 * 1024
 SPARSE_MAGIC_BYTES = b"\x3a\xff\x26\xed"
 
 
@@ -61,6 +60,7 @@ class _Measure:
         self.crc_got = None
         self.parts_exp = None
         self.parts_got = None
+        self.parts_unknown = False
         self.sum_exp = None
         self.sum_got = None
         self.avb_exp = None
@@ -160,19 +160,20 @@ def _read_checksum_ini(text):
 
 
 def _read_max_download(text):
-    """Batas bagian sparse dari flash_gen_crc_list.py jika ada di paket."""
+    """Batas bagian sparse dari flash_gen_crc_list.py jika ada di paket. Tanpa nilai cadangan:
+    kalau paket tidak menyatakannya, hasilnya None dan pembanding CRC per bagian tidak dipakai."""
     if text is None:
-        return DEFAULT_MAX_DOWNLOAD
+        return None
     m = re.search(r"MAX_DOWNLOAD_SIZE\s*=\s*([0-9][0-9*\s]*)", text)
     if not m:
-        return DEFAULT_MAX_DOWNLOAD
+        return None
     v = 1
     for part in m.group(1).split("*"):
         part = part.strip()
         if not part.isdigit():
-            return DEFAULT_MAX_DOWNLOAD
+            return None
         v *= int(part)
-    return v if v >= 1024 * 1024 else DEFAULT_MAX_DOWNLOAD
+    return v if v >= 1024 * 1024 else None
 
 
 def _read_avb_hashes(vb):
@@ -221,11 +222,20 @@ def _slot_base(p):
 
 
 def keys_for(parts):
-    """Nama yang dicoba di daftar untuk tiap partisi: nama asli, tanpa akhiran slot, lalu _a, _b, _ab."""
+    """Nama yang dicoba di daftar untuk tiap partisi.
+    Partisi berslot (_a atau _b) hanya mencoba slotnya sendiri, nama tanpa slot, dan _ab (dipakai bersama),
+    jadi boot_a tidak pernah memakai CRC milik boot_b. _ab bisa memakai _a atau _b (contoh: modem_a dan modem_ab).
+    Partisi tanpa akhiran mencoba namanya, lalu _a, _b, _ab."""
     keys = []
     for p in parts:
         base = _slot_base(p)
-        for k in (p, base, base + "_a", base + "_b", base + "_ab"):
+        if p.endswith("_ab"):
+            kandidat = (p, base, base + "_a", base + "_b")
+        elif p.endswith("_a") or p.endswith("_b"):
+            kandidat = (p, base, base + "_ab")
+        else:
+            kandidat = (p, base + "_a", base + "_b", base + "_ab")
+        for k in kandidat:
             if k not in keys:
                 keys.append(k)
     return keys
@@ -314,7 +324,7 @@ class _Meter:
 
 
 def _sparse_part_crcs(meter, head, max_dl):
-    """CRC tiap bagian file sparse, dengan aturan pecah yang sama seperti flash_gen_crc_list.py Xiaomi."""
+    """CRC tiap bagian file sparse, dengan aturan pecah yang sama seperti flash_gen_crc_list.py."""
     major = _u16(head, 4)
     file_hdr = _u16(head, 8)
     chunk_hdr = _u16(head, 10)
@@ -418,10 +428,13 @@ def _measure_file(src, path, m, max_dl, on_bytes):
         head = meter.read_up_to(28)
         sparse = len(head) == 28 and head[:4] == SPARSE_MAGIC_BYTES
         if sparse:
-            try:
-                m.parts_got = _sparse_part_crcs(meter, head, max_dl)
-            except _SparseError as e:
-                m.struct_error = str(e)
+            if max_dl is None:
+                m.parts_unknown = True
+            else:
+                try:
+                    m.parts_got = _sparse_part_crcs(meter, head, max_dl)
+                except _SparseError as e:
+                    m.struct_error = str(e)
         meter.drain()
         if m.crc_exp is not None:
             m.crc_got = meter.crc
@@ -476,6 +489,8 @@ def _judge(m, crc_trusted, sparse_trusted, sum_trusted, avb_trusted, has_lists):
         return FileCheck(m.file, OK, tr("cocok (vbmeta)"))
     if m.avb_ok is False and avb_trusted:
         return FileCheck(m.file, CORRUPT, tr("isi tidak sama dengan vbmeta.img"))
+    if m.parts_unknown and m.parts_exp is not None:
+        return FileCheck(m.file, UNKNOWN, tr("batas pemotongan tidak ada di paket (flash_gen_crc_list.py), daftar sparse tidak bisa dibandingkan"))
     listed = any(x is not None for x in (m.crc_exp, m.parts_exp, m.sum_exp, m.avb_exp))
     if not has_lists:
         note = tr("paket ini tidak punya daftar pembanding")

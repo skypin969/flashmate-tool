@@ -77,7 +77,6 @@ EN = {
     "\nTekan Enter untuk kembali ke menu...": "\nPress Enter to go back to menu...",
     "Pilihan tidak ada.": "Option not exist.",
     "Menu ini belum dibuat.": "This menu not yet made.",
-    "Nama perangkat": "Device name",
     "belum dicek": "not yet checked",
     "Codename": "Codename",
     "Folder": "Folder",
@@ -208,6 +207,8 @@ EN = {
     "Perintah oem {cmd}": "Oem command {cmd}",
     "Reboot perangkat": "Reboot device",
     # verify.py
+    "batas pemotongan tidak ada di paket (flash_gen_crc_list.py), daftar sparse tidak bisa dibandingkan":
+        "split limit is missing from the package (flash_gen_crc_list.py), sparse list cannot be compared",
     "kepala file sparse tidak dikenali": "sparse file header not recognized",
     "ukuran blok sparse tidak wajar": "sparse block size not reasonable",
     "file terpotong": "file truncated",
@@ -323,7 +324,7 @@ EN = {
     "Catatan: log tidak bisa dibuat sebagai file ({e}).": "Note: the log could not be created as a file ({e}).",
     "terlalu banyak file dengan nama yang sama": "too many files with the same name",
     "Log disimpan ke: {jalur}": "Log saved to: {jalur}",
-    "{label}: {e}": "{label}: {e}",
+    "{label} GAGAL: {e}": "{label} FAILED: {e}",
     "Hp belum selesai di-flash.": "The phone has not finished flashing.",
     "CRC TIDAK DIKIRIM: {daftar}": "CRC NOT SENT: {daftar}",
     "Sebab: jumlah bagian tidak cocok dengan daftar": "Reason: number of parts does not match the list",
