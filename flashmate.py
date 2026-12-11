@@ -290,17 +290,15 @@ def _info_target(state):
 
 
 def _baris_info_ringkas(info):
-    """Lima baris info di layar flash. Label rata kiri, nilai rata di satu kolom."""
+    """Lima baris info di layar flash: label di kiri, nilai rata kanan sampai ujung layar."""
     isi = [
-        (tr("Codename"), info["Codename"]),
-        (tr("Serial"), info["Serial"]),
-        (tr("Batas kiriman"), info["Batas kiriman hp"]),
-        (tr("Antirollback"), info["Antirollback perangkat"]),
-        (tr("CRC"), info["Status CRC"]),
+        ("Codename", info["Codename"]),
+        ("Serial", info["Serial"]),
+        ("Batas kiriman", info["Batas kiriman hp"]),
+        ("Antirollback", info["Antirollback perangkat"]),
+        ("CRC", info["Status CRC"]),
     ]
-    lebar_label = max(len(label) for label, _ in isi) + 2
-    return [INDENT + warna(label, ABU_TEKS) + " " * (lebar_label - len(label)) + warna(nilai, TEBAL)
-            for label, nilai in isi]
+    return [baris_info_kanan(label, nilai) for label, nilai in isi]
 
 
 def _baris_status_ringkas(kode, detik, jumlah):
@@ -315,7 +313,7 @@ def _baris_status_ringkas(kode, detik, jumlah):
             + warna("  ·  %s  ·  %s %d" % (_format_waktu(detik), tr("baris"), jumlah), TEBAL))
 
 
-def _layar_flash(state, pra, detik, baris_log, kode, alasan):
+def _layar_flash(state, pra, detik, baris_log, kode, alasan, panel=PANEL_BARIS):
     """Isi layar flash sebagai daftar baris. Bingkai, status, dan dua hitungan dibuat Flashmate.
     Baris di dalam panel adalah teks asli dari script, hanya dipotong ke lebar layar kalau terlalu panjang."""
     lebar = lebar_teks()
@@ -334,8 +332,8 @@ def _layar_flash(state, pra, detik, baris_log, kode, alasan):
     teks = []
     for b in baris_log:
         teks.extend(textwrap.wrap(b, lebar) or [""])
-    teks = teks[-PANEL_BARIS:]
-    teks = [""] * (PANEL_BARIS - len(teks)) + teks
+    teks = teks[-panel:]
+    teks = [""] * (panel - len(teks)) + teks
     for t in teks:
         keluar.append(INDENT + t)
     keluar.append(_garis_bawah_log())
@@ -363,17 +361,36 @@ def _garis_bawah_log():
     return INDENT + warna("─" * lebar_teks(), ORANYE)
 
 
+def _tinggi_terminal():
+    """Jumlah baris layar terminal sekarang, atau None kalau tidak bisa dibaca."""
+    try:
+        return os.get_terminal_size().lines
+    except OSError:
+        return None
+
+
+def _gambar_flash(state, pra, detik, baris_log, kode, alasan):
+    """Menggambar layar flash. Kalau layar HP lebih pendek dari bingkai, panel log dipendekkan
+    supaya bingkai tidak terpotong dan tidak menumpuk di riwayat layar."""
+    bingkai = _layar_flash(state, pra, detik, baris_log, kode, alasan)
+    tinggi = _tinggi_terminal()
+    sisa = 3  # baris untuk pesan penutup di bawah bingkai, misalnya "Tekan Enter"
+    if tinggi and len(bingkai) > tinggi - sisa:
+        kelebihan = len(bingkai) - (tinggi - sisa)
+        bingkai = _layar_flash(state, pra, detik, baris_log, kode, alasan,
+                               panel=max(5, PANEL_BARIS - kelebihan))
+    return _gambar_ulang(bingkai)
+
+
 def _gambar_ulang(baris):
-    """Menggambar layar dari pojok kiri atas, lalu sisa layar di bawahnya dihapus.
-    Tidak naik-turun sesuai jumlah baris gambar sebelumnya, jadi tidak ada sisa gambar lama yang tertinggal."""
+    """Menggambar layar dari pojok kiri atas. Layar dan riwayatnya dikosongkan dulu, supaya gambar
+    dari redraw sebelumnya tidak tertinggal atau menumpuk di riwayat layar."""
     tty = sys.stdout.isatty()
     if tty:
-        sys.stdout.write("\033[H")
+        sys.stdout.write("\033[H\033[2J\033[3J")
     akhir = "\033[K" if tty else ""
     for b in baris:
         sys.stdout.write(b + akhir + "\n")
-    if tty:
-        sys.stdout.write("\033[J")
     sys.stdout.flush()
     return len(baris)
 
@@ -455,7 +472,7 @@ def _tampil_flash(state, proses, jalur, status, posisi_usb):
             detik = int(time.monotonic() - mulai)
             kunci = (len(baris_log), detik, kode_akhir, alasan, len(pra))
             if kunci != terakhir and not selesai:
-                _gambar_ulang(_layar_flash(state, pra, detik, baris_log, kode_akhir, alasan))
+                _gambar_flash(state, pra, detik, baris_log, kode_akhir, alasan)
                 terakhir = kunci
         if selesai:
             break
@@ -488,7 +505,7 @@ def _tampil_flash(state, proses, jalur, status, posisi_usb):
         if not alasan:
             alasan = tr("GAGAL: Flashmate berhenti sebelum selesai.")
     detik = int(time.monotonic() - mulai)
-    _gambar_ulang(_layar_flash(state, pra, detik, baris_log, kode_akhir, alasan))
+    _gambar_flash(state, pra, detik, baris_log, kode_akhir, alasan)
     if kode_akhir == 0 and not alasan:
         _hapus_berkas(jalur)
     else:
