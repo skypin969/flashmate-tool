@@ -30,8 +30,6 @@ TARGET_FILE = os.path.join(HOME, ".config", "flashmate-tool", "target.json")
 RENCANA_GAGAL_FILE = os.path.join(HOME, ".config", "flashmate-tool", "rencana-gagal")
 # Folder kerja flash: shim fastboot per proses, dan file status yang ditulis worker untuk layar.
 RUN_FOLDER = os.path.join(HOME, ".config", "flashmate-tool", "run")
-# Jumlah baris log script yang tampil di panel layar flash.
-PANEL_BARIS = 20
 # Catatan langkah USB (termux-usb, worker, dan perintah fastboot). Disimpan di fbusb.USB_LOG.
 USB_LOG = fbusb.USB_LOG
 # Penyimpanan bersama HP, dibuat oleh termux-setup-storage (sama seperti SKYTOOL)
@@ -313,9 +311,58 @@ def _baris_status_ringkas(kode, detik, jumlah):
             + warna("  ·  %s  ·  %s %d" % (_format_waktu(detik), tr("baris"), jumlah), TEBAL))
 
 
-def _layar_flash(state, pra, detik, baris_log, kode, alasan, panel=PANEL_BARIS):
-    """Isi layar flash sebagai daftar baris. Bingkai, status, dan dua hitungan dibuat Flashmate.
-    Baris di dalam panel adalah teks asli dari script, hanya dipotong ke lebar layar kalau terlalu panjang."""
+_RE_LANGKAH = re.compile(r"^\[(\d+)/(\d+)\]\s*(.*)$")
+_RE_KIRIM = re.compile(r"Kirim bagian (\d+)/(\d+)")
+
+
+def _posisi_dari_log(baris_log):
+    """Posisi flash menurut log asli yang dicetak script: langkah terakhir "[n/m] ...", dan bagian
+    terakhir yang dikirim untuk langkah itu. Semua diambil langsung dari teks log, tidak ditebak."""
+    langkah = None
+    bagian = None
+    for b in baris_log:
+        cocok = _RE_LANGKAH.match(b.strip())
+        if cocok:
+            langkah = (int(cocok.group(1)), int(cocok.group(2)), cocok.group(3).strip())
+            bagian = None
+            continue
+        kirim = _RE_KIRIM.search(b)
+        if kirim and langkah:
+            bagian = (int(kirim.group(1)), int(kirim.group(2)))
+    return langkah, bagian
+
+
+def _baris_proses(baris_log, kode_akhir):
+    """Bagian proses di layar, gaya layar pengecekan file. Nama langkah, bagian, dan nomor langkah
+    diambil dari log asli script. Sedang menampilkan teks log sebelum " dari " (sama seperti log)."""
+    lebar = lebar_teks()
+    langkah, bagian = _posisi_dari_log(baris_log)
+    if langkah is None:
+        persen, sedang, sudah = 0, tr("menyiapkan"), None
+    else:
+        n, m, teks = langkah
+        persen = min(100, n * 100 // m) if m else 0
+        sedang = teks.split(" dari ")[0]
+        if bagian:
+            sedang += " · " + tr("bagian {a} dari {b}", a=bagian[0], b=bagian[1])
+        sudah = tr("{n} dari {m} langkah", n=n, m=m)
+    keluar = [
+        INDENT + warna(tr("Flash ROM"), TEBAL),
+        baris_info_kanan("Keseluruhan", "%d%%" % persen),
+        baris_bar(persen),
+        baris_info_kanan("Sedang", sedang),
+    ]
+    if sudah:
+        keluar.append(baris_info_kanan("Sudah", sudah))
+    if kode_akhir is None:
+        for b in textwrap.wrap(tr("Harap tunggu sampai selesai. Jangan tutup Termux."), lebar):
+            keluar.append(INDENT + warna(b, ABU_TEKS))
+    return keluar
+
+
+def _layar_flash(state, pra, detik, baris_log, kode, alasan):
+    """Isi layar flash sebagai daftar baris. Bagian atas (judul, info, pesan, status) tetap seperti biasa.
+    Bagian proses menampilkan langkah yang sedang dikerjakan menurut log asli script."""
     lebar = lebar_teks()
     keluar = [baris_header_rom(), _garis_tebal()]
     if state.target:
@@ -329,22 +376,16 @@ def _layar_flash(state, pra, detik, baris_log, kode, alasan, panel=PANEL_BARIS):
     keluar.append(_garis_tipis())
     keluar.append(_baris_status_ringkas(kode, detik, len(baris_log)))
     keluar.append(_garis_tipis())
-    teks = []
-    for b in baris_log:
-        teks.extend(textwrap.wrap(b, lebar) or [""])
-    teks = teks[-panel:]
-    teks = [""] * (panel - len(teks)) + teks
-    for t in teks:
-        keluar.append(INDENT + t)
-    keluar.append(_garis_bawah_log())
+    keluar.extend(_baris_proses(baris_log, kode))
     if alasan:
+        keluar.append(_garis_tipis())
         for b in textwrap.wrap(alasan, lebar) or [""]:
             keluar.append(INDENT + warna(b, ORANYE))
         for hint in (tr("Hp belum selesai di-flash."),
                      tr("Jika sudah terbaca, pilih 3 (Jalankan) untuk flash dari awal.")):
             for b in textwrap.wrap(hint, lebar):
                 keluar.append(INDENT + warna(b, ABU_TEKS))
-        keluar.append(_garis_tebal())
+    keluar.append(_garis_tebal())
     return keluar
 
 
@@ -356,30 +397,9 @@ def _garis_tipis():
     return INDENT + warna("─" * lebar_teks(), ABU)
 
 
-def _garis_bawah_log():
-    """Garis pemisah oranye tepat di bawah panel log."""
-    return INDENT + warna("─" * lebar_teks(), ORANYE)
-
-
-def _tinggi_terminal():
-    """Jumlah baris layar terminal sekarang, atau None kalau tidak bisa dibaca."""
-    try:
-        return os.get_terminal_size().lines
-    except OSError:
-        return None
-
-
 def _gambar_flash(state, pra, detik, baris_log, kode, alasan):
-    """Menggambar layar flash. Kalau layar HP lebih pendek dari bingkai, panel log dipendekkan
-    supaya bingkai tidak terpotong dan tidak menumpuk di riwayat layar."""
-    bingkai = _layar_flash(state, pra, detik, baris_log, kode, alasan)
-    tinggi = _tinggi_terminal()
-    sisa = 3  # baris untuk pesan penutup di bawah bingkai, misalnya "Tekan Enter"
-    if tinggi and len(bingkai) > tinggi - sisa:
-        kelebihan = len(bingkai) - (tinggi - sisa)
-        bingkai = _layar_flash(state, pra, detik, baris_log, kode, alasan,
-                               panel=max(5, PANEL_BARIS - kelebihan))
-    return _gambar_ulang(bingkai)
+    """Menggambar layar flash. Bingkai sekarang pendek (tidak lagi berisi log panjang), jadi muat di layar HP."""
+    return _gambar_ulang(_layar_flash(state, pra, detik, baris_log, kode, alasan))
 
 
 def _gambar_ulang(baris):
