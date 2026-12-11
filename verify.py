@@ -13,6 +13,11 @@ import zlib
 from i18n import tr
 from romscript import Flash, parse_script
 
+try:
+    import numpy as _np
+except ImportError:  # numpy belum terpasang: pakai cara lama, hasilnya tetap sama
+    _np = None
+
 OK = "OK"
 CORRUPT = "CORRUPT"
 UNKNOWN = "UNKNOWN"
@@ -226,6 +231,13 @@ def keys_for(parts):
     return keys
 
 
+def _jumlah_byte(b):
+    """Jumlah semua nilai byte dalam potongan data. numpy jauh lebih cepat dari sum() bawaan Python."""
+    if _np is not None:
+        return int(_np.frombuffer(b, dtype=_np.uint8).sum(dtype=_np.uint64))
+    return sum(b)
+
+
 class _Meter:
     """Membaca file sambil menghitung CRC32, jumlah byte, dan SHA-256 (bila diminta)."""
 
@@ -251,7 +263,7 @@ class _Meter:
             self.sha.update(b[:k])
             self.sha_left -= k
         if self.want_sum:
-            self.sum += sum(b)
+            self.sum += _jumlah_byte(b)
         self.pending += len(b)
         if self.pending >= 8 << 20:
             self.flush()
