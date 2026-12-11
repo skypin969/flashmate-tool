@@ -397,6 +397,9 @@ jalankan_font() {
 }
 
 : > "$LOG"
+# Pesan error dari perintah yang dijalankan layar (wc, tr, date, dll.) masuk ke log, bukan ke layar.
+# Saat "pkg upgrade" mengganti library Termux, perintah itu bisa gagal sesaat dan pesannya merusak tampilan.
+exec 2>>"$LOG"
 # Izin penyimpanan diminta hanya jika folder ~/storage belum ada.
 # Tanpa pengecekan ini, termux-setup-storage menanyakan y/n di tengah layar.
 if [ ! -d "$HOME/storage" ]; then termux-setup-storage >/dev/null 2>&1; fi
