@@ -329,10 +329,10 @@ EN = {
     "CRC TIDAK DIKIRIM: {daftar}": "CRC NOT SENT: {daftar}",
     "Sebab: jumlah bagian tidak cocok dengan daftar": "Reason: number of parts does not match the list",
     "CRC pada batas perangkat {batas}:": "CRC at device limit {batas}:",
-    "{file}: daftar {expected} bagian, hp {mine}": "{file}: list {expected} parts, phone {mine}",
+    "{file}  daftar {expected} bagian · hp {mine} bagian": "{file}  list {expected} parts · phone {mine} parts",
     "Flash tetap jalan. Bootloader tidak cek tiap bagian saat flash.":
         "Flash continues. Bootloader does not check each part during flash.",
-    "Batas": "Limit",
+    "Batas kiriman": "Send limit",
     "Antirollback": "Antirollback",
     "CRC": "CRC",
     "baris": "lines",

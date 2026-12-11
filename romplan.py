@@ -175,9 +175,10 @@ def build_plan(src, script, dev, rom):
             crc_blok.append(("W", tr("CRC TIDAK DIKIRIM: {daftar}", daftar=", ".join(dilewati))))
             crc_blok.append(("P", tr("Sebab: jumlah bagian tidak cocok dengan daftar")))
             crc_blok.append(("P", tr("CRC pada batas perangkat {batas}:", batas=human(dev.max_download))))
+            lebar_nama = max(len(nama) for nama, _, _ in bad)
             for nama, expected, mine in bad:
-                crc_blok.append(("P", "  " + tr("{file}: daftar {expected} bagian, hp {mine}",
-                                               file=nama, expected=expected, mine=mine)))
+                crc_blok.append(("P", "  " + tr("{file}  daftar {expected} bagian · hp {mine} bagian",
+                                               file=nama.ljust(lebar_nama), expected=expected, mine=mine)))
             crc_blok.append(("P", tr("Flash tetap jalan. Bootloader tidak cek tiap bagian saat flash.")))
     return RomPlan(script, rom, final, errors, dev, notes, crc_dilewati=dilewati, crc_blok=crc_blok)
 

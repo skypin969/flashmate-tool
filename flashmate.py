@@ -31,7 +31,7 @@ RENCANA_GAGAL_FILE = os.path.join(HOME, ".config", "flashmate-tool", "rencana-ga
 # Folder kerja flash: shim fastboot per proses, dan file status yang ditulis worker untuk layar.
 RUN_FOLDER = os.path.join(HOME, ".config", "flashmate-tool", "run")
 # Jumlah baris log script yang tampil di panel layar flash.
-PANEL_BARIS = 8
+PANEL_BARIS = 20
 # Catatan langkah USB (termux-usb, worker, dan perintah fastboot). Disimpan di fbusb.USB_LOG.
 USB_LOG = fbusb.USB_LOG
 # Penyimpanan bersama HP, dibuat oleh termux-setup-storage (sama seperti SKYTOOL)
@@ -290,13 +290,17 @@ def _info_target(state):
 
 
 def _baris_info_ringkas(info):
-    """Tiga baris info di layar flash: codename, serial, lalu batas, antirollback, dan CRC."""
-    return [
-        INDENT + warna(info["Codename"], TEBAL),
-        baris_info_kanan("Serial", info["Serial"]),
-        INDENT + warna(tr("Batas") + " " + info["Batas kiriman hp"] + " · " + tr("Antirollback") + " "
-                       + info["Antirollback perangkat"] + " · " + tr("CRC") + " " + info["Status CRC"], TEBAL),
+    """Lima baris info di layar flash. Label rata kiri, nilai rata di satu kolom."""
+    isi = [
+        (tr("Codename"), info["Codename"]),
+        (tr("Serial"), info["Serial"]),
+        (tr("Batas kiriman"), info["Batas kiriman hp"]),
+        (tr("Antirollback"), info["Antirollback perangkat"]),
+        (tr("CRC"), info["Status CRC"]),
     ]
+    lebar_label = max(len(label) for label, _ in isi) + 2
+    return [INDENT + warna(label, ABU_TEKS) + " " * (lebar_label - len(label)) + warna(nilai, TEBAL)
+            for label, nilai in isi]
 
 
 def _baris_status_ringkas(kode, detik, jumlah):
@@ -333,9 +337,9 @@ def _layar_flash(state, pra, detik, baris_log, kode, alasan):
     teks = teks[-PANEL_BARIS:]
     teks = [""] * (PANEL_BARIS - len(teks)) + teks
     for t in teks:
-        keluar.append(INDENT + warna(t.ljust(lebar), BAR_KOSONG))
+        keluar.append(INDENT + t)
+    keluar.append(_garis_bawah_log())
     if alasan:
-        keluar.append(_garis_tipis())
         for b in textwrap.wrap(alasan, lebar) or [""]:
             keluar.append(INDENT + warna(b, ORANYE))
         for hint in (tr("Hp belum selesai di-flash."),
@@ -352,6 +356,11 @@ def _garis_tebal():
 
 def _garis_tipis():
     return INDENT + warna("─" * lebar_teks(), ABU)
+
+
+def _garis_bawah_log():
+    """Garis pemisah oranye tepat di bawah panel log."""
+    return INDENT + warna("─" * lebar_teks(), ORANYE)
 
 
 def _gambar_ulang(baris):
