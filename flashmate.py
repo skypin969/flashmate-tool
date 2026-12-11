@@ -412,8 +412,10 @@ def _gambar_ulang(baris):
         sys.stdout.flush()
         return len(baris)
     keluar = ["\033[%d;1H%s\033[K" % (nomor, b) for nomor, b in enumerate(baris, start=1)]
-    # Kursor diletakkan di baris setelah bingkai, lalu sisa layar di bawahnya dihapus
-    keluar.append("\033[%d;1H\033[J" % (len(baris) + 1))
+    # Kursor sudah ada di akhir baris terakhir bingkai, lalu sisa layar di bawahnya dihapus.
+    # Tidak memindah kursor ke baris setelah bingkai: kalau bingkai setinggi layar, baris itu
+    # tidak ada dan kursor ditahan di baris terakhir sehingga baris penutup ikut terhapus.
+    keluar.append("\033[J" if baris else "\033[1;1H\033[J")
     sys.stdout.write("".join(keluar))
     sys.stdout.flush()
     return len(baris)
