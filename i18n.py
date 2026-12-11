@@ -335,6 +335,8 @@ EN = {
     "Log disimpan ke: {jalur}": "Log saved to: {jalur}",
     "{label}: {e}": "{label}: {e}",
     "Hp belum selesai di-flash.": "The phone has not finished flashing.",
+    "(rincian lengkap di log)": "(full details in the log)",
+    "Catatan Flashmate:": "Flashmate note:",
     "Pasang ulang kabel OTG dengan rapat, lalu pilih 2 (cek hp).":
         "Plug the OTG cable back in firmly, then choose 2 (check phone).",
     "Jika sudah terbaca, pilih 3 (Jalankan) untuk flash dari awal.":

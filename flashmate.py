@@ -33,7 +33,7 @@ RENCANA_GAGAL_FILE = os.path.join(HOME, ".config", "flashmate-tool", "rencana-ga
 # Folder kerja flash: shim fastboot per proses, dan file status yang ditulis worker untuk layar.
 RUN_FOLDER = os.path.join(HOME, ".config", "flashmate-tool", "run")
 # Jumlah baris log script yang tampil di panel layar flash.
-PANEL_BARIS = 6
+PANEL_BARIS = 8
 # Catatan langkah USB (termux-usb, worker, dan perintah fastboot). Disimpan di fbusb.USB_LOG.
 USB_LOG = fbusb.USB_LOG
 # Penyimpanan bersama HP, dibuat oleh termux-setup-storage (sama seperti SKYTOOL)
@@ -315,7 +315,11 @@ def _layar_flash(state, pra, detik, baris_log, kode, alasan):
     if pra:
         keluar.append(_garis_tipis())
         for p in pra:
-            for b in textwrap.wrap(p, lebar) or [""]:
+            # Di layar cukup baris pertama. Teks lengkapnya ada di akhir file log (lihat _catat_pra).
+            potongan = textwrap.wrap(p, lebar) or [""]
+            if len(potongan) > 1:
+                potongan = [potongan[0], tr("(rincian lengkap di log)")]
+            for b in potongan:
                 keluar.append(INDENT + warna(b, TEBAL))
     keluar.append(_garis_tipis())
     if kode is None:
@@ -354,11 +358,12 @@ def _garis_tipis():
     return INDENT + warna("─" * lebar_teks(), ABU)
 
 
-def _gambar_ulang(baris, sebelum):
-    """Menggambar layar. Gambar sebelumnya ditimpa dengan naik ke barisnya, jadi tidak berkedip karena layar dikosongkan."""
+def _gambar_ulang(baris):
+    """Menggambar layar dari pojok kiri atas, lalu sisa layar di bawahnya dihapus.
+    Tidak naik-turun sesuai jumlah baris gambar sebelumnya, jadi tidak ada sisa gambar lama yang tertinggal."""
     tty = sys.stdout.isatty()
-    if tty and sebelum:
-        sys.stdout.write("\033[%dF" % sebelum)
+    if tty:
+        sys.stdout.write("\033[H")
     akhir = "\033[K" if tty else ""
     for b in baris:
         sys.stdout.write(b + akhir + "\n")
@@ -366,6 +371,17 @@ def _gambar_ulang(baris, sebelum):
         sys.stdout.write("\033[J")
     sys.stdout.flush()
     return len(baris)
+
+
+def _catat_pra(jalur, pra):
+    """Teks lengkap pesan Flashmate sebelum flash ditulis di akhir file log, supaya tidak tercampur dengan baris script."""
+    try:
+        with open(jalur, "a", encoding="utf-8") as f:
+            f.write("\n" + tr("Catatan Flashmate:") + "\n")
+            for p in pra:
+                f.write(p + "\n")
+    except OSError:
+        pass
 
 
 def _hapus_log_kosong(jalur):
@@ -393,7 +409,6 @@ def _tampil_flash(state, proses, jalur, status, posisi_usb):
     mulai = None
     kode_akhir = None
     alasan = None
-    sebelum = 0
     terakhir = None
     while True:
         selesai = proses.poll() is not None
@@ -420,7 +435,7 @@ def _tampil_flash(state, proses, jalur, status, posisi_usb):
             detik = int(time.monotonic() - mulai)
             kunci = (len(baris_log), detik, kode_akhir, alasan, len(pra))
             if kunci != terakhir and not selesai:
-                sebelum = _gambar_ulang(_layar_flash(state, pra, detik, baris_log, kode_akhir, alasan), sebelum)
+                _gambar_ulang(_layar_flash(state, pra, detik, baris_log, kode_akhir, alasan))
                 terakhir = kunci
         if selesai:
             break
@@ -452,7 +467,9 @@ def _tampil_flash(state, proses, jalur, status, posisi_usb):
         if not alasan:
             alasan = tr("GAGAL: Flashmate berhenti sebelum selesai.")
     detik = int(time.monotonic() - mulai)
-    _gambar_ulang(_layar_flash(state, pra, detik, baris_log, kode_akhir, alasan), sebelum)
+    _gambar_ulang(_layar_flash(state, pra, detik, baris_log, kode_akhir, alasan))
+    if pra:
+        _catat_pra(jalur, pra)
     if not _hapus_log_kosong(jalur):
         print(tr("Log disimpan ke: {jalur}", jalur=jalur))
 
@@ -1124,7 +1141,7 @@ def _jalankan_skrip_asli(fb, folder, plan, max_dl, cetak, st):
         fastboot_shim.tulis_shim(folder_run)
         boleh_gagal = [s.part for s in plan.steps if isinstance(s, Erase) and not s.checked]
         srv = fastboot_shim.ShimServer(fb, max_dl, boleh_gagal, os.path.join(folder_run, "s.sock"),
-                                       dilewati=plan.crc_dilewati)
+                                       dilewati=plan.crc_dilewati, cetak=cetak)
         srv.mulai()
         env = dict(os.environ)
         env["PATH"] = folder_run + os.pathsep + env.get("PATH", "")

@@ -2,8 +2,8 @@
 
 Script dijalankan dengan bash. Perintah `fastboot` di dalamnya diarahkan ke file shim yang
 ditaruh di depan PATH. Shim meneruskan perintah lewat soket Unix ke worker, karena hanya worker
-yang memegang koneksi USB. Worker menjalankan perintah itu lalu mengirim balik baris keluaran
-dalam format fastboot. Baris dari script dan dari fastboot dicetak apa adanya ke log.
+yang memegang koneksi USB. Worker mencetak baris keluaran dalam format fastboot ke log begitu tiap
+langkah selesai, tidak menunggu satu perintah penuh. Baris dari script dan dari fastboot dicetak apa adanya ke log.
 
 Aturan gagal:
 - Perintah yang gagal dan bukan erase partisi yang di-skip oleh script (langkah tanpa pengecekan)
@@ -76,6 +76,18 @@ class _Gagal(Exception):
     """Perintah fastboot gagal dan barisnya sudah dicatat."""
 
 
+class _KeluaranLangsung(list):
+    """Daftar baris yang langsung diteruskan ke cetak begitu baris ditambah. Baris tidak disimpan untuk
+    dikirim balik, jadi log terus bergerak walaupun satu perintah lama (misalnya flash super) belum selesai."""
+
+    def __init__(self, cetak):
+        super().__init__()
+        self._cetak = cetak
+
+    def append(self, teks):
+        self._cetak(teks)
+
+
 def _baca_baris(conn):
     data = b""
     while not data.endswith(b"\n"):
@@ -107,8 +119,10 @@ def _tunggu_tutup(conn):
 class ShimServer:
     """Melayani perintah fastboot dari shim. Semua akses ke hp lewat fb dilakukan di satu thread ini."""
 
-    def __init__(self, fb, max_dl, boleh_gagal, sock_path, dilewati=()):
+    def __init__(self, fb, max_dl, boleh_gagal, sock_path, dilewati=(), cetak=None):
         self.fb = fb
+        # Dipanggil untuk setiap baris keluaran fastboot begitu baris itu jadi. Kalau None, baris dikirim balik lewat soket.
+        self.cetak = cetak
         self.max_dl = max_dl
         self.boleh_gagal = set(boleh_gagal)
         # Partisi langkah "hanya jika CRC" yang tidak dikirim karena daftar CRC tidak cocok dengan batas perangkat
@@ -253,9 +267,14 @@ class ShimServer:
             return
         raise ValueError(tr("perintah belum didukung Flashmate: {cmd}", cmd=cmd))
 
+    def _baris_baru(self):
+        if self.cetak is None:
+            return []
+        return _KeluaranLangsung(self.cetak)
+
     def _proses(self, argv, cwd):
         """Mengembalikan (baris, kode, fatal). Baris sudah dalam format fastboot."""
-        baris = []
+        baris = self._baris_baru()
         args = list(argv)
         while len(args) >= 2 and args[0] == "-s":
             # -s SERIAL diabaikan: hanya satu perangkat yang terhubung ke Flashmate
