@@ -1,6 +1,6 @@
 # Flashmate-Tool
 
-Versi Termux dari Flashmate. Yang sudah dibuat baru menu FLASH FASTBOOT ROM.
+Versi Termux dari Flashmate. Yang sudah dibuat menu FLASH FASTBOOT ROM dan ADB SIDELOAD.
 
 ## Perintah awal
 
@@ -21,12 +21,13 @@ cd ~ && python3 flashmate-tool/flashmate.py
 Yang dibutuhkan:
 - Termux dan Termux:API, dipasang dari sumber yang sama
 - Untuk FLASH FASTBOOT ROM: hp target dalam mode fastboot, kabel OTG, dan hanya hp target yang tersambung lewat USB
+- Untuk ADB SIDELOAD: hp target dalam recovery dengan menu Apply from ADB, kabel OTG, dan hanya hp target yang tersambung lewat USB
 
 ## Menu
 
 - 1. FLASH FASTBOOT ROM: pilih folder ROM dari daftar folder di penyimpanan HP (folder yang berisi folder images dan flash_all.sh; file diperiksa otomatis), cek hp dalam mode fastboot, lalu JALANKAN. JALANKAN minta konfirmasi y/n
 - 2. FLASH FILE IMG: belum dibuat
-- 3. ADB SIDELOAD: belum dibuat
+- 3. ADB SIDELOAD: CEK ADB SIDELOAD untuk memeriksa hp, PILIH FILE ZIP untuk memilih zip dari penyimpanan HP, lalu JALANKAN untuk mengirim zip. Log tampil di layar saja dan tidak disimpan ke file
 - 4. KIRIM FILE: belum dibuat
 
 ## Isi repo

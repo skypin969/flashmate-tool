@@ -348,4 +348,78 @@ EN = {
         "Plug the OTG cable back in firmly, then choose 2 (check phone).",
     "Jika sudah terbaca, pilih 3 (Jalankan) untuk flash dari awal.":
         "If it is read, choose 3 (Run) to flash from the beginning.",
+    # ADB SIDELOAD (adbsideload.py dan bagian ADB di flashmate.py)
+    "Ada perangkat USB, tetapi belum dalam mode ADB sideload. Di hp pilih Apply update → Apply from ADB, lalu pilih 1 lagi.":
+        "There is a USB device, but it is not in ADB sideload mode yet. On the phone choose Apply update → Apply from ADB, then choose 1 again.",
+    "Gagal kirim ke perangkat (USB putus?).": "Failed to send to the device (USB disconnected?).",
+    "Gagal kirim ke perangkat ({n} dari {m} byte). USB putus?": "Failed to send to the device ({n} of {m} bytes). USB disconnected?",
+    "Gagal membaca zip pada blok {index}.": "Failed to read the zip at block {index}.",
+    "Interface ADB tidak punya endpoint bulk.": "The ADB interface has no bulk endpoint.",
+    "Panjang pesan ADB tidak valid.": "Invalid ADB message length.",
+    "Perangkat meminta blok di luar ukuran file.": "The device asked for a block outside the file size.",
+    "Perangkat meminta otorisasi ADB. Sideload tidak bisa dilanjutkan.": "The device asks for ADB authorization. Sideload cannot continue.",
+    "Perangkat menutup koneksi saat transfer.": "The device closed the connection during transfer.",
+    "Perangkat menutup koneksi sebelum transfer selesai.": "The device closed the connection before the transfer finished.",
+    "Permintaan blok tidak dikenal: {nilai}": "Unknown block request: {nilai}",
+    "Pesan ADB rusak dari perangkat.": "Corrupt ADB message from the device.",
+    "Recovery membatalkan sideload.": "Recovery cancelled the sideload.",
+    "Recovery menolak sideload. Pastikan hp target di recovery dan sudah memilih Apply from ADB.":
+        "Recovery refused the sideload. Make sure the phone is in recovery and Apply from ADB is selected.",
+    "Ukuran zip tidak valid (file kosong).": "The zip size is not valid (empty file).",
+    "pyusb tidak melihat perangkat USB. Pastikan kabel terpasang, lalu pilih 1 lagi.":
+        "pyusb does not see any USB device. Make sure the cable is connected, then choose 1 again.",
+    "Ada lebih dari satu perangkat USB terhubung. Sisakan hp saja, lalu pilih 1 lagi.":
+        "More than one USB device is connected. Leave only the phone connected, then choose 1 again.",
+    "Hp belum terbaca lewat USB. Pastikan hp sudah di recovery dan kabel terpasang, lalu pilih 1 lagi.":
+        "The phone is not read over USB yet. Make sure it is in recovery and the cable is connected, then choose 1 again.",
+    "izin USB belum diberikan. Pilih 1 (cek ADB sideload), lalu tekan Oke pada popup.":
+        "USB permission not given yet. Choose 1 (check ADB sideload), then press Allow on the popup.",
+    "proses berhenti sebelum selesai. Pilih 1 untuk coba lagi.": "the process stopped before it finished. Choose 1 to try again.",
+    "CEK ADB SIDELOAD": "CHECK ADB SIDELOAD",
+    "PILIH FILE ZIP": "PICK ZIP FILE",
+    "PILIH ZIP BERIKUTNYA": "PICK NEXT ZIP",
+    "JALANKAN": "RUN",
+    "KIRIM ZIP": "SEND ZIP",
+    "kirim": "send",
+    "Perangkat ADB siap. Pilih zip, lalu tekan JALANKAN.": "ADB device is ready. Pick a zip, then press RUN.",
+    "Peringatan: file ini tidak terbaca sebagai zip.": "Warning: this file does not look like a zip.",
+    "Pilih file zip dulu.": "Pick a zip file first.",
+    "Tidak ada file zip di penyimpanan HP. Simpan zip dulu, lalu pilih 2 lagi.":
+        "No zip file in phone storage. Save a zip first, then choose 2 again.",
+    "File zip": "Zip files",
+    "Perangkat ADB": "ADB device",
+    "belum dipilih": "not picked yet",
+    "belum dikirim": "not sent yet",
+    "Zip Terkirim": "Zip Sent",
+    "Langkah di : ": "Steps on : ",
+    "perangkat": "device",
+    "Proses mengirim file ke {label}": "Sending the file to {label}",
+    "Gagal membaca zip: {e}": "Failed to read the zip: {e}",
+    "Tanpa MindTheGApps :": "Without MindTheGApps :",
+    "Pasang MindTheGApps :": "Install MindTheGApps :",
+    "Di sini :": "Here :",
+    "Jika ditanya install paket tambahan :": "If asked to install additional packages :",
+    "pilih No": "choose No",
+    "Lalu :": "Then :",
+    "Di recovery pilih: Factory reset, lalu konfirmasi (hanya untuk pemasangan rom pertama)":
+        "In recovery choose: Factory reset, then confirm (only for the first rom install)",
+    'Selanjutnya pasang kabel, ketuk notifikasi "Mengisi daya perangkat ini", lalu pilih: "pengisian daya terbalik".':
+        'Next connect the cable, tap the "Charging this device" notification, then choose: "reverse charging".',
+    "Lalu pilih: Apply update → Apply from ADB": "Then choose: Apply update → Apply from ADB",
+    "Kembali ke sini, tekan {cek} (setujui popup izin USB jika muncul), lalu {pilih}, lalu {jalankan}, lihat log di bawah.":
+        "Come back here, press {cek} (approve the USB popup if it appears), then {pilih}, then {jalankan}, and check the log below.",
+    'Ketuk notifikasi "Mengisi daya perangkat ini", lalu pilih: "pengisian daya terbalik"':
+        'Tap the "Charging this device" notification, then choose: "reverse charging"',
+    "Di {label} (recovery), pilih Apply update → Apply from ADB": "On {label} (recovery), choose Apply update → Apply from ADB",
+    "Di sini, tekan {cek} (setujui popup izin USB jika muncul), lalu {jalankan}":
+        "Here, press {cek} (approve the USB popup if it appears), then {jalankan}",
+    'Saat di {label} muncul "Install anyway?", pilih Yes': 'When {label} shows "Install anyway?", choose Yes',
+    'MindTheGApps sudah terkirim. Pastikan di layar {label} ada tulisan "Install completed with status 0", lalu ikuti langkah di {label} di atas.':
+        'MindTheGApps has been sent. Make sure the {label} screen shows "Install completed with status 0", then follow the steps on {label} above.',
+    'Zip sudah terkirim. Pastikan di layar {label} ada tulisan "Install completed with status 0", lalu ikuti langkah di {label} di atas.':
+        'Zip has been sent. Make sure the {label} screen shows "Install completed with status 0", then follow the steps on {label} above.',
+    'menunggu {label} memproses file... Jika di layar {label} muncul "Install anyway?", No atau Yes, pilih Yes. Jika di layar {label} tidak memunculkan "Install anyway?", No atau Yes, tapi di layar {label} langsung muncul tulisan "Install completed with status 0", langsung Reboot system now.':
+        'waiting for {label} to process the file... If {label} shows "Install anyway?", No or Yes, choose Yes. If {label} does not show "Install anyway?", No or Yes, but {label} immediately shows "Install completed with status 0", go straight to Reboot system now.',
+    'menunggu {label} memproses file... Jika di layar {label} muncul pilihan Yes atau No, pilih No.':
+        'waiting for {label} to process the file... If {label} shows a Yes or No choice, choose No.',
 }

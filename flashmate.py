@@ -11,12 +11,15 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import textwrap
 import time
 
+import i18n
 from i18n import tr
+import adbsideload
 import fbusb
 import romplan
 import verify
@@ -1081,6 +1084,507 @@ def menu_fastboot_rom():
             jeda_rom()
 
 
+# ---------- ADB SIDELOAD ----------
+# Layar mengikuti mockup yang disetujui dan petunjuk di Flashmate Android (AdbSideloadActivity).
+# Baris dari worker dibaca lewat FIFO sementara. Log hanya ada di layar dan di memori, tidak disimpan ke berkas.
+ADB_HINT_IZIN = "Pilih 1 (cek ADB sideload), lalu tekan Oke pada popup."
+ADB_PESAN_IZIN = "izin USB belum diberikan. Pilih 1 (cek ADB sideload), lalu tekan Oke pada popup."
+ADB_PESAN_TIDAK_TERBACA = "Hp belum terbaca lewat USB. Pastikan hp sudah di recovery dan kabel terpasang, lalu pilih 1 lagi."
+ADB_PESAN_BANYAK_USB = "Ada lebih dari satu perangkat USB terhubung. Sisakan hp saja, lalu pilih 1 lagi."
+ADB_PESAN_TIDAK_SELESAI = "proses berhenti sebelum selesai. Pilih 1 untuk coba lagi."
+ADB_BULAN_ID = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+ADB_BULAN_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+class AdbState:
+    """Keadaan layar ADB SIDELOAD selama layar dibuka. Log hanya ada di memori."""
+
+    def __init__(self):
+        self.codename = ""
+        self.zip_path = None
+        self.zip_name = ""
+        self.zip_size = 0
+        self.sent = False
+        # Setiap baris: (jenis, teks). Jenis: "L" biasa, "S" status (diganti di tempat), "J" judul, "G" gagal.
+        self.log = []
+        self.status_aktif = False
+
+
+def tinggi_layar():
+    return shutil.get_terminal_size((LEBAR, 40)).lines
+
+
+def garis_abu_str():
+    return INDENT + warna("─" * lebar_teks(), ABU)
+
+
+def garis_oranye_str():
+    return INDENT + warna("━" * lebar_teks(), ORANYE)
+
+
+def item_str(nomor, teks):
+    return INDENT + warna(nomor, ORANYE) + "  " + warna(teks, TEBAL)
+
+
+def adalah_mindthegapps(nama):
+    return "mindthegapps" in nama.lower()
+
+
+def label_perangkat(st):
+    return st.codename or tr("perangkat")
+
+
+def adalah_zip(jalur):
+    """Zip selalu diawali huruf PK."""
+    try:
+        with open(jalur, "rb") as f:
+            return f.read(2) == b"PK"
+    except OSError:
+        return False
+
+
+def ukuran_ringkas(byte):
+    """Ukuran untuk daftar zip: GB satu desimal, MB, atau KB. Koma sebagai pemisah desimal jika bahasa Indonesia."""
+    if byte >= 1024 ** 3:
+        teks = f"{byte / 1024 ** 3:.1f} GB"
+    elif byte >= 1024 ** 2:
+        mb = byte / 1024 ** 2
+        teks = f"{mb:.0f} MB" if mb >= 10 else f"{mb:.1f} MB"
+    else:
+        teks = f"{max(byte // 1024, 1)} KB"
+    return teks.replace(".", ",") if i18n.bahasa() == "id" else teks
+
+
+def tanggal_ringkas(mtime):
+    t = time.localtime(mtime)
+    bulan = ADB_BULAN_ID if i18n.bahasa() == "id" else ADB_BULAN_EN
+    return f"{t.tm_mday} {bulan[t.tm_mon - 1]} {t.tm_year}"
+
+
+def cari_zip():
+    """Semua file .zip di penyimpanan HP, dicari seperti folder ROM: folder Android dilewati, symlink tidak diikuti.
+    Mengembalikan daftar (mtime, ukuran, jalur), terbaru di atas. None jika penyimpanan belum bisa dibaca."""
+    if not os.path.isdir(STORAGE_HP):
+        return None
+    akar = os.path.realpath(STORAGE_HP)
+    hasil = []
+    for dirpath, dirnames, filenames in os.walk(akar):
+        dirnames[:] = [d for d in dirnames if d != "Android"]
+        for nama in filenames:
+            if not nama.lower().endswith(".zip"):
+                continue
+            jalur = os.path.join(dirpath, nama)
+            if os.path.islink(jalur) or not os.path.isfile(jalur):
+                continue
+            try:
+                info = os.stat(jalur)
+            except OSError:
+                continue
+            hasil.append((info.st_mtime, info.st_size, jalur))
+    hasil.sort(key=lambda x: x[0], reverse=True)
+    return hasil
+
+
+def adb_tambah_log(st, teks, jenis="L"):
+    # Baris status yang sudah diikuti baris baru tidak diganti lagi, jadi jadi baris biasa (seperti log() di Android).
+    adb_bersih_status(st)
+    st.log.append((jenis, teks))
+
+
+def adb_status_log(st, teks):
+    """Baris status diganti di tempat selama ia baris terakhir, seperti logStatus di Flashmate Android."""
+    if st.status_aktif and st.log and st.log[-1][0] == "S":
+        st.log[-1] = ("S", teks)
+    else:
+        st.log.append(("S", teks))
+    st.status_aktif = True
+
+
+def adb_bersih_status(st):
+    """Baris status berhenti diganti. Baris yang terakhir tampil tetap ada di log, seperti clearStatus."""
+    if st.log and st.log[-1][0] == "S":
+        st.log[-1] = ("L", st.log[-1][1])
+    st.status_aktif = False
+
+
+def adb_baris_log(st):
+    """Semua baris log, dibungkus lebar layar. Status abu-abu, judul dan GAGAL oranye, lainnya biasa."""
+    keluar = []
+    for jenis, teks in st.log:
+        for b in textwrap.wrap(teks, lebar_teks(), break_on_hyphens=False) or [""]:
+            if jenis == "S":
+                keluar.append(INDENT + warna(b, ABU_TEKS))
+            elif jenis in ("J", "G"):
+                keluar.append(INDENT + warna(b, ORANYE))
+            else:
+                keluar.append(INDENT + b)
+    return keluar
+
+
+def adb_baris_tampil(st, baris_awal):
+    """Baris kotak log yang muat di layar, mulai dari baris_awal. Tingginya mengikuti isi.
+    Kalau tidak muat, baris yang paling lama disembunyikan."""
+    baris = adb_baris_log(st)
+    if baris:
+        baris = [garis_abu_str()] + baris
+    ruang = max(tinggi_layar() - baris_awal + 1, 1)
+    return baris[-ruang:]
+
+
+def adb_tulis_log(st, baris_awal):
+    """Kotak log ditulis ulang di tempat yang sama tanpa membersihkan layar, jadi tidak berkedip.
+    Hanya area di bawah prompt yang dihapus lalu ditulis lagi."""
+    baris = adb_baris_tampil(st, baris_awal)
+    if not sys.stdout.isatty():
+        if baris:
+            print("\n".join(baris))
+        return
+    if baris_awal <= tinggi_layar():
+        sys.stdout.write(f"\x1b[{baris_awal};1H")
+    sys.stdout.write("\x1b[J" + "\n".join(baris))
+    sys.stdout.flush()
+
+
+def adb_pilih(st, jumlah_atas):
+    """Prompt Pilih. Kalau ada log, log tampil di bawah prompt sebelum jawaban diketik, jadi hasil aksi
+    sebelumnya langsung terlihat. Kursor kembali ke prompt untuk jawaban."""
+    prompt = INDENT + tr("Pilih: ")
+    baris = adb_baris_tampil(st, jumlah_atas + 2)
+    if not baris:
+        return ask_dengan_garis(prompt)
+    if not sys.stdout.isatty():
+        print("\n".join(baris))
+        return ask(prompt)
+    tampilkan_kursor()
+    sys.stdout.write(prompt + "\n" + "\n".join(baris) + f"\x1b[{len(baris)}A\r\x1b[{len(prompt)}C")
+    sys.stdout.flush()
+    jawaban = input().strip()
+    sembunyikan_kursor()
+    return jawaban
+
+
+def adb_judul():
+    kiri, kanan = "FLASHMATE", "ADB SIDELOAD"
+    return [INDENT + warna(kiri, ORANYE) + " " * (lebar_teks() - len(kiri) - len(kanan)) + warna(kanan, TEBAL),
+            garis_oranye_str()]
+
+
+def adb_baris_file(st):
+    """Baris File. Nama yang tidak muat di sebelah kanan label ditulis di baris sendiri, dibungkus, tidak dipotong."""
+    if not st.zip_name:
+        return [baris_info_kanan("File", tr("belum dipilih"))]
+    lebar = lebar_teks()
+    if len(tr("File")) + 1 + len(st.zip_name) <= lebar:
+        return [baris_info_kanan("File", st.zip_name)]
+    keluar = [INDENT + warna(tr("File"), ABU_TEKS)]
+    for b in textwrap.wrap(st.zip_name, lebar - 2, break_on_hyphens=True) or [""]:
+        keluar.append(INDENT + "  " + warna(b, TEBAL))
+    return keluar
+
+
+def adb_teks_langkah(nomor, teks):
+    """Satu langkah bernomor. Baris lanjutan menjorok sejajar dengan teks, tidak kembali ke kolom 0."""
+    awal = f"{nomor}  "
+    baris = textwrap.wrap(teks, lebar_teks() - len(awal), break_on_hyphens=False) or [""]
+    keluar = [INDENT + warna(nomor, ORANYE) + "  " + baris[0]]
+    for b in baris[1:]:
+        keluar.append(INDENT + " " * len(awal) + b)
+    return keluar
+
+
+def adb_langkah_pasang(st):
+    """Langkah sebelum kirim. Zip MindTheGApps punya langkah sendiri (lihat guideLines di Flashmate Android)."""
+    label = label_perangkat(st)
+    cek = tr("CEK ADB SIDELOAD")
+    jalankan = tr("JALANKAN")
+    if adalah_mindthegapps(st.zip_name):
+        return [
+            tr('Ketuk notifikasi "Mengisi daya perangkat ini", lalu pilih: "pengisian daya terbalik"'),
+            tr("Di {label} (recovery), pilih Apply update → Apply from ADB", label=label),
+            tr("Di sini, tekan {cek} (setujui popup izin USB jika muncul), lalu {jalankan}",
+               cek=cek, jalankan=jalankan),
+            tr('Saat di {label} muncul "Install anyway?", pilih Yes', label=label),
+        ]
+    pilih = tr("PILIH FILE ZIP")
+    return [
+        tr("Di recovery pilih: Factory reset, lalu konfirmasi (hanya untuk pemasangan rom pertama)"),
+        tr('Selanjutnya pasang kabel, ketuk notifikasi "Mengisi daya perangkat ini", lalu pilih: "pengisian daya terbalik".'),
+        tr("Lalu pilih: Apply update → Apply from ADB"),
+        tr("Kembali ke sini, tekan {cek} (setujui popup izin USB jika muncul), lalu {pilih}, lalu {jalankan}, lihat log di bawah.",
+           cek=cek, pilih=pilih, jalankan=jalankan),
+    ]
+
+
+def adb_baris_selesai(st):
+    """Baris langkah di kartu Zip Terkirim, sesuai jenis zip (lihat doneRowsFor di Flashmate Android).
+    Tiap baris: (label, isi, sorot)."""
+    if adalah_mindthegapps(st.zip_name):
+        return [("", "Reboot system now", False)]
+    if "gapps" in st.zip_name.lower():
+        return [(tr("Jika ditanya install paket tambahan :"), tr("pilih No"), False),
+                (tr("Lalu :"), "reboot system now", False)]
+    return [
+        (tr("Tanpa MindTheGApps :"), "reboot system now", False),
+        (tr("Pasang MindTheGApps :"), "Advanced → Reboot to recovery", False),
+        (tr("Di sini :"), tr("PILIH ZIP BERIKUTNYA"), True),
+    ]
+
+
+def adb_teks_baris_selesai(label, isi, sorot):
+    teks = f"{label} {isi}" if label else isi
+    keluar = []
+    for b in textwrap.wrap(teks, lebar_teks(), break_on_hyphens=False) or [""]:
+        keluar.append(INDENT + (warna(b, ORANYE) if sorot else b))
+    return keluar
+
+
+def adb_menu_teks(st):
+    if st.sent:
+        pilihan = [("1", tr("PILIH ZIP BERIKUTNYA")), ("0", tr("Kembali"))]
+    else:
+        pilihan = [("1", tr("CEK ADB SIDELOAD")), ("2", tr("PILIH FILE ZIP")),
+                   ("3", tr("JALANKAN")), ("0", tr("Kembali"))]
+    keluar = []
+    for i, (nomor, teks) in enumerate(pilihan):
+        if i:
+            keluar.append(garis_abu_str())
+        keluar.append(item_str(nomor, teks))
+    keluar.append(garis_oranye_str())
+    return keluar
+
+
+def adb_baris_judul_langkah(label):
+    """Judul 'Langkah di : <perangkat>'. Dibungkus kalau tidak muat di lebar layar."""
+    teks = tr("Langkah di : ") + label
+    return [INDENT + b for b in textwrap.wrap(teks, lebar_teks(), break_on_hyphens=False) or [""]]
+
+
+def adb_baris_layar(st):
+    """Bagian layar di atas prompt Pilih. Sebelum kirim (A) atau sesudah kirim (B), sesuai keadaan st.sent."""
+    label = label_perangkat(st)
+    keluar = adb_judul()
+    if st.sent:
+        keluar += adb_baris_file(st)
+        keluar.append(baris_info_kanan("Status", tr("Selesai")))
+        keluar.append(garis_oranye_str())
+        keluar.append(INDENT + warna(tr("Zip Terkirim"), ORANYE))
+        keluar.append(garis_abu_str())
+        keluar += adb_baris_judul_langkah(label)
+        for label_baris, isi, sorot in adb_baris_selesai(st):
+            keluar += adb_teks_baris_selesai(label_baris, isi, sorot)
+    else:
+        keluar.append(baris_info_kanan("Perangkat ADB", st.codename or tr("belum dicek")))
+        keluar += adb_baris_file(st)
+        keluar.append(baris_info_kanan("Status", tr("belum dikirim")))
+        keluar.append(garis_abu_str())
+        keluar += adb_baris_judul_langkah(label)
+        for nomor, teks in enumerate(adb_langkah_pasang(st), 1):
+            keluar += adb_teks_langkah(str(nomor), teks)
+    keluar.append(garis_abu_str())
+    keluar += adb_menu_teks(st)
+    return keluar
+
+
+def pilih_zip_adb():
+    """Daftar file zip di penyimpanan HP, terbaru di atas. Mengembalikan jalur zip yang dipilih, atau None."""
+    kandidat = cari_zip()
+    bersihkan_layar()
+    print("\n".join(adb_judul()))
+    if kandidat is None:
+        print(garis_abu_str())
+        cetak_bungkus(tr("Akses penyimpanan HP belum ada. Jalankan ulang perintah awal, lalu izinkan akses penyimpanan."))
+        jeda()
+        return None
+    print(baris_info_kanan("Dicari di", tr("penyimpanan HP")))
+    print(baris_info_kanan("File zip", tr("{n} ditemukan", n=len(kandidat))))
+    print(garis_abu_str())
+    for i, (mtime, ukuran, jalur) in enumerate(kandidat, 1):
+        nomor = str(i)
+        awal = f"{nomor}  "
+        baris = textwrap.wrap(os.path.basename(jalur), lebar_teks() - len(awal)) or [""]
+        print(INDENT + warna(nomor, ORANYE) + "  " + warna(baris[0], TEBAL))
+        for b in baris[1:]:
+            print(INDENT + " " * len(awal) + warna(b, TEBAL))
+        print(INDENT + " " * len(awal) + warna(f"{ukuran_ringkas(ukuran)} · {tanggal_ringkas(mtime)}", ABU_TEKS))
+        print(garis_abu_str())
+    print(item_str("0", tr("Kembali")))
+    print(garis_oranye_str())
+    if not kandidat:
+        print(garis_abu_str())
+        cetak_bungkus(tr("Tidak ada file zip di penyimpanan HP. Simpan zip dulu, lalu pilih 2 lagi."))
+        jeda()
+        return None
+    pilih = ask_dengan_garis(INDENT + tr("Pilih: "))
+    if pilih in ("", "0"):
+        return None
+    if not pilih.isdigit() or not 1 <= int(pilih) <= len(kandidat):
+        print(garis_abu_str())
+        cetak_bungkus(tr("Pilihan tidak ada."))
+        jeda()
+        return None
+    return kandidat[int(pilih) - 1][2]
+
+
+def jalankan_worker_adb(args, tangani):
+    """Menjalankan worker ADB lewat termux-usb. Baris dari worker dibaca lewat FIFO sementara, lalu diteruskan
+    ke tangani(kode, isi). Mengembalikan 'ok' atau 'gagal'. Tidak ada berkas log."""
+    try:
+        daftar = list_usb_devices()
+    except FbError as e:
+        tangani("G", str(e))
+        return "gagal"
+    if not daftar:
+        tangani("G", tr(ADB_PESAN_TIDAK_TERBACA))
+        return "gagal"
+    if len(daftar) > 1:
+        tangani("G", tr(ADB_PESAN_BANYAK_USB))
+        return "gagal"
+    os.makedirs(RUN_FOLDER, exist_ok=True)
+    jalur = os.path.join(RUN_FOLDER, f"adb-{os.getpid()}.fifo")
+    _hapus_berkas(jalur)
+    os.mkfifo(jalur, 0o600)
+    perintah = " ".join(
+        ["python3 -u", shlex.quote(SELF), "--worker"]
+        + [shlex.quote(a) for a in [args[0], jalur] + list(args[1:])]
+    )
+    hasil = "gagal"
+    dimulai = False
+    ada_e = False
+    ada_g = False
+    proc = None
+    # Pembaca dibuka dulu (tanpa blokir), supaya penulis di worker bisa langsung menulis.
+    fd = os.open(jalur, os.O_RDONLY | os.O_NONBLOCK)
+    try:
+        fbusb.catat("adb", f"termux-usb mulai, {daftar[0]}")
+        proc = subprocess.Popen(["termux-usb", "-r", "-E", "-e", perintah, daftar[0]],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        mulai = time.monotonic()
+        sisa = b""
+        while True:
+            # Status proses dicek sebelum membaca. Kalau sudah selesai, sisa data pasti sudah ada di pipa.
+            selesai_proses = proc.poll() is not None
+            try:
+                potongan = os.read(fd, 4096)
+            except BlockingIOError:
+                potongan = None
+            if potongan:
+                sisa += potongan
+                while b"\n" in sisa:
+                    baris, sisa = sisa.split(b"\n", 1)
+                    kode, _, isi = baris.decode("utf-8", "replace").partition(" ")
+                    if kode == "M":
+                        dimulai = True
+                    elif kode == "E":
+                        ada_e = True
+                        hasil = "ok" if isi.strip() == "ok" else "gagal"
+                    else:
+                        if kode == "G":
+                            ada_g = True
+                        tangani(kode, isi)
+                continue
+            if selesai_proses:
+                break
+            if not dimulai and time.monotonic() - mulai > CEK_USB_TIMEOUT:
+                proc.terminate()
+                break
+            time.sleep(0.05)
+        proc.wait()
+        if not dimulai:
+            # termux-usb menolak sebelum worker jalan, misalnya popup izin dibatalkan atau tidak dijawab.
+            tangani("G", tr(ADB_PESAN_IZIN))
+            ada_g = True
+            hasil = "gagal"
+        elif not ada_e:
+            if not ada_g:
+                tangani("G", tr(ADB_PESAN_TIDAK_SELESAI))
+            hasil = "gagal"
+    finally:
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
+        os.close(fd)
+        _hapus_berkas(jalur)
+    return hasil
+
+
+def _jalankan_adb(st, baris_log, args):
+    """Menjalankan worker dan menampilkan barisnya di kotak log saat itu juga."""
+    def tangani(kode, isi):
+        if kode == "C":
+            st.codename = isi.strip()
+        elif kode == "S":
+            adb_status_log(st, isi)
+        elif kode == "G":
+            adb_bersih_status(st)
+            adb_tambah_log(st, tr("GAGAL: {e}", e=isi), "G")
+        adb_tulis_log(st, baris_log)
+
+    hasil = jalankan_worker_adb(args, tangani)
+    adb_bersih_status(st)
+    adb_tulis_log(st, baris_log)
+    return hasil
+
+
+def aksi_cek_adb(st, baris_log):
+    adb_tambah_log(st, f"== {tr('CEK ADB SIDELOAD')} ==", "J")
+    adb_tulis_log(st, baris_log)
+    if _jalankan_adb(st, baris_log, ["adb-cek"]) == "ok":
+        adb_tambah_log(st, tr("Perangkat ADB siap. Pilih zip, lalu tekan JALANKAN."))
+
+
+def aksi_kirim_adb(st, baris_log):
+    if not st.zip_path or st.zip_size <= 0:
+        adb_tambah_log(st, tr("Pilih file zip dulu."))
+        return
+    adb_tambah_log(st, f"== {tr('KIRIM ZIP')} ==", "J")
+    adb_tambah_log(st, "[1/1] " + tr("kirim") + " " + st.zip_name)
+    adb_tulis_log(st, baris_log)
+    if _jalankan_adb(st, baris_log, ["adb-kirim", st.zip_path]) == "ok":
+        st.sent = True
+
+
+def adb_pilih_zip(st, jalur):
+    st.zip_path = jalur
+    st.zip_name = os.path.basename(jalur)
+    try:
+        st.zip_size = os.path.getsize(jalur)
+    except OSError:
+        st.zip_size = 0
+    st.sent = False
+    if not adalah_zip(jalur):
+        adb_tambah_log(st, tr("Peringatan: file ini tidak terbaca sebagai zip."))
+
+
+def menu_adb_sideload():
+    """Layar ADB SIDELOAD: cek hp, pilih zip, lalu kirim. 0 kembali ke menu utama."""
+    st = AdbState()
+    while True:
+        bersihkan_layar()
+        atas = adb_baris_layar(st)
+        print("\n".join(atas))
+        pilih = adb_pilih(st, len(atas))
+        if pilih in ("", "0"):
+            return
+        # Prompt ada di baris len(atas)+1, jadi setelah Enter kursor ada di baris len(atas)+2.
+        baris_log = len(atas) + 2
+        if st.sent:
+            if pilih == "1":
+                zip_baru = pilih_zip_adb()
+                if zip_baru:
+                    adb_pilih_zip(st, zip_baru)
+            else:
+                adb_tambah_log(st, tr("Pilihan tidak ada."))
+        elif pilih == "1":
+            aksi_cek_adb(st, baris_log)
+        elif pilih == "2":
+            zip_baru = pilih_zip_adb()
+            if zip_baru:
+                adb_pilih_zip(st, zip_baru)
+        elif pilih == "3":
+            aksi_kirim_adb(st, baris_log)
+        else:
+            adb_tambah_log(st, tr("Pilihan tidak ada."))
+
+
 MENU_UTAMA = [
     ("1", "FLASH FASTBOOT ROM"),
     ("2", "FLASH FILE IMG"),
@@ -1102,9 +1606,11 @@ def main_menu():
         pilih = ask_dengan_garis(INDENT + tr("Pilih: "))
         if pilih == "1":
             menu_fastboot_rom()
+        elif pilih == "3":
+            menu_adb_sideload()
         elif pilih == "0":
             return
-        elif pilih in ("2", "3", "4"):
+        elif pilih in ("2", "4"):
             cetak_bungkus(tr("Menu ini belum dibuat."))
             jeda()
         else:
@@ -1161,9 +1667,101 @@ def buat_penulis_status(berkas):
     return tulis
 
 
+def adb_teks_tunggu(nama, label):
+    """Teks status saat zip sudah dikirim dan hp sedang memasang (lihat waitTextFor di Flashmate Android)."""
+    if adalah_mindthegapps(nama):
+        return tr('menunggu {label} memproses file... Jika di layar {label} muncul "Install anyway?", No atau Yes, '
+                  'pilih Yes. Jika di layar {label} tidak memunculkan "Install anyway?", No atau Yes, tapi di layar '
+                  '{label} langsung muncul tulisan "Install completed with status 0", langsung Reboot system now.',
+                  label=label)
+    return tr("menunggu {label} memproses file... Jika di layar {label} muncul pilihan Yes atau No, pilih No.",
+              label=label)
+
+
+def adb_teks_selesai(nama, label):
+    """Teks log setelah zip terkirim (lihat finishTextFor di Flashmate Android)."""
+    if adalah_mindthegapps(nama):
+        return tr('MindTheGApps sudah terkirim. Pastikan di layar {label} ada tulisan "Install completed with status 0", '
+                  'lalu ikuti langkah di {label} di atas.', label=label)
+    return tr('Zip sudah terkirim. Pastikan di layar {label} ada tulisan "Install completed with status 0", '
+              'lalu ikuti langkah di {label} di atas.', label=label)
+
+
+def worker_adb(args):
+    """Dijalankan di dalam termux-usb: cek hp atau kirim zip lewat ADB sideload.
+    Argumen: mode, jalur FIFO, dan (untuk kirim) jalur zip. Baris untuk layar dikirim lewat FIFO, satu per baris:
+    M (mulai), C codename, S status, G gagal, E ok atau gagal. Tidak ada berkas log."""
+    mode, jalur = args[0], args[1]
+    try:
+        tulis = open(jalur, "w", encoding="utf-8", buffering=1)
+    except OSError:
+        tulis = None
+
+    def kirim(kode, isi=""):
+        if tulis is None:
+            return
+        try:
+            tulis.write(f"{kode} {isi.replace(chr(10), ' ')}\n")
+            tulis.flush()
+        except OSError:
+            pass
+
+    try:
+        kirim("M")
+        try:
+            dev = adbsideload.open_adb()
+        except FbError as e:
+            kirim("G", str(e))
+            kirim("E", "gagal")
+            return 1
+        try:
+            codename = dev.connect()
+            kirim("C", codename)
+            if mode == "adb-cek":
+                kirim("E", "ok")
+                return 0
+            zip_path = args[2]
+            nama = os.path.basename(zip_path)
+            label = codename or tr("perangkat")
+            size = os.path.getsize(zip_path)
+            kirim("S", tr("Proses mengirim file ke {label}", label=label))
+            ditunggu = [False]
+
+            def progres(terkirim):
+                # Tahap menunggu hanya sekali, saat blok terakhir sudah terkirim.
+                if terkirim >= size and not ditunggu[0]:
+                    ditunggu[0] = True
+                    kirim("S", adb_teks_tunggu(nama, label))
+
+            with open(zip_path, "rb") as f:
+                def baca_blok(off, n):
+                    f.seek(off)
+                    return f.read(n)
+
+                dev.sideload(size, baca_blok, progres)
+            kirim("S", adb_teks_selesai(nama, label))
+            kirim("E", "ok")
+            return 0
+        except FbError as e:
+            kirim("G", str(e))
+            kirim("E", "gagal")
+            return 1
+        except OSError as e:
+            kirim("G", tr("Gagal membaca zip: {e}", e=e))
+            kirim("E", "gagal")
+            return 1
+        finally:
+            dev.close()
+    finally:
+        if tulis is not None:
+            tulis.close()
+
+
 def worker_main(args):
     """Dijalankan di dalam termux-usb: membuka perangkat lalu mengerjakan satu perintah.
     rom-run dengan 5 argumen: folder, codename, serial, file log, file status (keduanya dibuat menu)."""
+    if (args[:1] == ["adb-cek"] and len(args) == 2) or (args[:1] == ["adb-kirim"] and len(args) == 3):
+        return worker_adb(args)
     berkas = None
     berkas_status = None
     if args[:1] == ["rom-run"] and len(args) == 6:
