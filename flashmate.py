@@ -332,7 +332,7 @@ def _posisi_dari_log(baris_log):
     return langkah, bagian
 
 
-def _baris_proses(baris_log, kode_akhir):
+def _baris_proses(baris_log, kode_akhir, progres=None):
     """Bagian proses di layar, gaya layar pengecekan file. Nama langkah, bagian, dan nomor langkah
     diambil dari log asli script. Sedang menampilkan teks log sebelum " dari " (sama seperti log)."""
     lebar = lebar_teks()
@@ -346,6 +346,9 @@ def _baris_proses(baris_log, kode_akhir):
         if bagian:
             sedang += " · " + tr("bagian {a} dari {b}", a=bagian[0], b=bagian[1])
         sudah = tr("{n} dari {m} langkah", n=n, m=m)
+    if progres and progres[1] > 0:
+        # Persen dari ukuran byte yang sudah terkirim, supaya bar ikut bergerak selama gambar besar
+        persen = min(100, progres[0] * 100 // progres[1])
     keluar = [
         INDENT + warna(tr("Flash ROM"), TEBAL),
         baris_info_kanan("Keseluruhan", "%d%%" % persen),
@@ -360,7 +363,7 @@ def _baris_proses(baris_log, kode_akhir):
     return keluar
 
 
-def _layar_flash(state, pra, detik, baris_log, kode, alasan):
+def _layar_flash(state, pra, detik, baris_log, kode, alasan, progres=None):
     """Isi layar flash sebagai daftar baris. Bagian atas (judul, info, pesan, status) tetap seperti biasa.
     Bagian proses menampilkan langkah yang sedang dikerjakan menurut log asli script."""
     lebar = lebar_teks()
@@ -376,7 +379,7 @@ def _layar_flash(state, pra, detik, baris_log, kode, alasan):
     keluar.append(_garis_tipis())
     keluar.append(_baris_status_ringkas(kode, detik, len(baris_log)))
     keluar.append(_garis_tipis())
-    keluar.extend(_baris_proses(baris_log, kode))
+    keluar.extend(_baris_proses(baris_log, kode, progres))
     if alasan:
         keluar.append(_garis_tipis())
         for b in textwrap.wrap(alasan, lebar) or [""]:
@@ -397,9 +400,9 @@ def _garis_tipis():
     return INDENT + warna("─" * lebar_teks(), ABU)
 
 
-def _gambar_flash(state, pra, detik, baris_log, kode, alasan):
+def _gambar_flash(state, pra, detik, baris_log, kode, alasan, progres=None):
     """Menggambar layar flash. Bingkai sekarang pendek (tidak lagi berisi log panjang), jadi muat di layar HP."""
-    return _gambar_ulang(_layar_flash(state, pra, detik, baris_log, kode, alasan))
+    return _gambar_ulang(_layar_flash(state, pra, detik, baris_log, kode, alasan, progres))
 
 
 def _gambar_ulang(baris):
@@ -461,7 +464,7 @@ def _hapus_log_kosong(jalur):
 
 def _tampil_flash(state, proses, jalur, status, posisi_usb):
     """Menampilkan layar flash selama worker berjalan. Baris script dibaca dari file log, pesan Flashmate
-    dibaca dari file status (lihat worker: MULAI, P, F, S)."""
+    dibaca dari file status (lihat worker: MULAI, P, F, R, S)."""
     dek_log = codecs.getincrementaldecoder("utf-8")(errors="replace")
     dek_st = codecs.getincrementaldecoder("utf-8")(errors="replace")
     pos_log = pos_st = 0
@@ -469,6 +472,7 @@ def _tampil_flash(state, proses, jalur, status, posisi_usb):
     pra, baris_log = [], []
     mulai = None
     kode_akhir = None
+    progres = None
     alasan = None
     terakhir = None
     while True:
@@ -486,6 +490,12 @@ def _tampil_flash(state, proses, jalur, status, posisi_usb):
                 pra.append((ORANYE, b[2:]))
             elif b.startswith("F "):
                 alasan = b[2:]
+            elif b.startswith("R "):
+                try:
+                    _, a, t = b.split()
+                    progres = (int(a), int(t))
+                except ValueError:
+                    pass
             elif b.startswith("S "):
                 try:
                     kode_akhir = int(b[2:])
@@ -496,9 +506,9 @@ def _tampil_flash(state, proses, jalur, status, posisi_usb):
         baris_log.extend(baru)
         if mulai is not None:
             detik = int(time.monotonic() - mulai)
-            kunci = (len(baris_log), detik, kode_akhir, alasan, len(pra))
+            kunci = (len(baris_log), detik, kode_akhir, alasan, len(pra), progres)
             if kunci != terakhir and not selesai:
-                _gambar_flash(state, pra, detik, baris_log, kode_akhir, alasan)
+                _gambar_flash(state, pra, detik, baris_log, kode_akhir, alasan, progres)
                 terakhir = kunci
         if selesai:
             break
@@ -531,7 +541,7 @@ def _tampil_flash(state, proses, jalur, status, posisi_usb):
         if not alasan:
             alasan = tr("GAGAL: Flashmate berhenti sebelum selesai.")
     detik = int(time.monotonic() - mulai)
-    _gambar_flash(state, pra, detik, baris_log, kode_akhir, alasan)
+    _gambar_flash(state, pra, detik, baris_log, kode_akhir, alasan, progres)
     if kode_akhir == 0 and not alasan:
         _hapus_berkas(jalur)
     else:
@@ -1121,7 +1131,7 @@ def buat_pencetak(berkas):
 
 def buat_penulis_status(berkas):
     """Penulis file status untuk layar flash. Isinya pesan Flashmate, terpisah dari baris script di file log.
-    Baris: 'P teks' (pesan sebelum flash), 'MULAI', 'F teks' (alasan gagal), 'S kode' (selesai)."""
+    Baris: 'P teks' (pesan sebelum flash), 'MULAI', 'F teks' (alasan gagal), 'R terkirim total' (progres byte), 'S kode' (selesai)."""
     def tulis(teks):
         if berkas is None:
             return
@@ -1197,7 +1207,8 @@ def _jalankan_rencana(fb, src, plan, cetak, st):
     """Menjalankan langkah seperti Flashmate Android (romplan.run_plan): perintah fastboot dikirim langsung
     lewat USB yang dipegang worker. Baris langkah dicetak ke log. Mengembalikan kode akhir."""
     try:
-        romplan.run_plan(fb, src, plan, cetak)
+        romplan.run_plan(fb, src, plan, cetak,
+                         progres=lambda a, b: st("R %d %d" % (a, b)))
     except (FbError, OSError) as e:
         st("F " + str(e))
         return 1

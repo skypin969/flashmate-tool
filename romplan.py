@@ -217,7 +217,7 @@ def _guarded(checked, label, log, block):
         log(tr("   Gagal, dilewati (script asli juga tidak mengecek langkah ini): {e}", e=e))
 
 
-def flash_image(fb, path, part, max_dl, log):
+def flash_image(fb, path, part, max_dl, log, kemajuan=None):
     """Kirim satu gambar ke partisi [part]. File biasa yang muat dikirim apa adanya, selain itu dipecah sparse."""
     size = os.path.getsize(path)
     if size <= 0:
@@ -236,20 +236,35 @@ def flash_image(fb, path, part, max_dl, log):
         with open(path, "rb") as f:
             fb.download(size, f)
         fb.flash(part)
+        if kemajuan:
+            kemajuan(size)
         return
 
     log(tr("   {n} bagian, batas tiap bagian {batas}", n=len(parts), batas=human(max_dl)))
     with open(path, "rb") as fh:
+        terkirim = 0
         for i, p in enumerate(parts):
             log(tr("   Kirim bagian {i}/{n} ({size})", i=i + 1, n=len(parts), size=human(p.size)))
             fb.download(p.size, sparse.PartReader(p, fh))
             fb.flash(part)
+            terkirim += p.size
+            if kemajuan:
+                kemajuan(terkirim)
 
 
-def run_plan(fb, src, plan, log):
+def run_plan(fb, src, plan, log, progres=None):
     """Menjalankan rencana sampai selesai. Langkah yang dicek script berhenti proses jika gagal."""
     dev = plan.device
     total = len(plan.steps)
+    # Progres dihitung dari ukuran byte gambar yang dikirim, supaya bar ikut bergerak selama gambar besar.
+    total_byte = sum(src.size(s.file) for s in plan.steps if isinstance(s, Flash))
+    selesai = 0
+
+    def _lapor(n):
+        if progres:
+            progres(n, total_byte)
+
+    _lapor(0)
     for idx, step in enumerate(plan.steps):
         tag = f"[{idx + 1}/{total}]"
         if isinstance(step, EraseIfRawOrExt4):
@@ -263,12 +278,16 @@ def run_plan(fb, src, plan, log):
         elif isinstance(step, Flash):
             size = src.size(step.file)
             path = src.full(step.file)
+            dasar = selesai
             _guarded(
                 step.checked,
                 tr("{tag} {desc} ({ukuran})", tag=tag, desc=describe(step), ukuran=human(size)),
                 log,
-                lambda: flash_image(fb, path, step.part, dev.max_download, log),
+                lambda: flash_image(fb, path, step.part, dev.max_download, log,
+                                    kemajuan=lambda n: _lapor(dasar + min(n, size))),
             )
+            selesai = dasar + size
+            _lapor(selesai)
         elif isinstance(step, SetActive):
             # Gagal = berhenti sebelum oem dan reboot
             _guarded(True, tr("{tag} {desc}", tag=tag, desc=describe(step)), log, lambda: fb.set_active(step.slot))
