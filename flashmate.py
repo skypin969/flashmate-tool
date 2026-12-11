@@ -1600,6 +1600,11 @@ def aksi_kirim_adb(st, baris_log):
             lama = format_durasi(time.monotonic() - st.mulai_kirim)
             adb_tambah_waktu(st, tr("Selesai dalam"), lama)
             adb_tulis_log(st, baris_log)
+    elif st.mulai_kirim is not None:
+        # Gagal setelah pengiriman mulai: baris GAGAL sudah ada, lalu berapa lama sampai berhenti.
+        lama = format_durasi(time.monotonic() - st.mulai_kirim)
+        adb_tambah_waktu(st, tr("Berhenti setelah"), lama)
+        adb_tulis_log(st, baris_log)
     st.mulai_kirim = None
 
 
