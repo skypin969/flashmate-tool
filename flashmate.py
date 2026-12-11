@@ -1108,6 +1108,29 @@ class AdbState:
         # Setiap baris: (jenis, teks). Jenis: "L" biasa, "S" status (diganti di tempat), "J" judul, "G" gagal.
         self.log = []
         self.status_aktif = False
+        # Saat zip mulai dikirim (baris S pertama dari worker). None kalau tidak sedang mengirim.
+        self.mulai_kirim = None
+
+
+def format_durasi(detik):
+    """Lama waktu: MM:SS, atau H:MM:SS kalau sudah lewat satu jam."""
+    detik = int(detik)
+    jam, sisa = divmod(detik, 3600)
+    menit, dtk = divmod(sisa, 60)
+    if jam:
+        return f"{jam}:{menit:02d}:{dtk:02d}"
+    return f"{menit:02d}:{dtk:02d}"
+
+
+def adb_baris_rata_kanan(kiri, kanan):
+    """Teks kiri dibungkus, lalu teks kanan rata kanan di baris terakhir. Kalau tidak muat, kanan di baris sendiri."""
+    lebar = lebar_teks()
+    baris = textwrap.wrap(kiri, lebar, break_on_hyphens=False) or [""]
+    if len(baris[-1]) + 1 + len(kanan) <= lebar:
+        baris[-1] = baris[-1] + " " * (lebar - len(baris[-1]) - len(kanan)) + kanan
+    else:
+        baris.append(" " * (lebar - len(kanan)) + kanan)
+    return baris
 
 
 def tinggi_layar():
@@ -1191,6 +1214,12 @@ def adb_tambah_log(st, teks, jenis="L"):
     st.log.append((jenis, teks))
 
 
+def adb_tambah_waktu(st, label, nilai):
+    """Baris waktu (misalnya 'Selesai dalam  03:12') sebagai baris biasa di log."""
+    adb_bersih_status(st)
+    st.log.append(("W", (label, nilai)))
+
+
 def adb_status_log(st, teks):
     """Baris status diganti di tempat selama ia baris terakhir, seperti logStatus di Flashmate Android."""
     if st.status_aktif and st.log and st.log[-1][0] == "S":
@@ -1211,6 +1240,18 @@ def adb_baris_log(st):
     """Semua baris log, dibungkus lebar layar. Status abu-abu, judul dan GAGAL oranye, lainnya biasa."""
     keluar = []
     for jenis, teks in st.log:
+        if jenis == "W":
+            # Baris waktu: teks di kiri, angka rata kanan. teks berisi (label, nilai).
+            label, nilai = teks
+            for b in adb_baris_rata_kanan(label, nilai):
+                keluar.append(INDENT + b)
+            continue
+        if jenis == "S" and st.mulai_kirim is not None:
+            # Baris status saat zip dikirim: angka waktu berjalan di kanan, diperbarui tiap detik.
+            waktu = format_durasi(time.monotonic() - st.mulai_kirim)
+            for b in adb_baris_rata_kanan(teks, waktu):
+                keluar.append(INDENT + warna(b, ABU_TEKS))
+            continue
         for b in textwrap.wrap(teks, lebar_teks(), break_on_hyphens=False) or [""]:
             if jenis == "S":
                 keluar.append(INDENT + warna(b, ABU_TEKS))
@@ -1425,9 +1466,10 @@ def pilih_zip_adb():
     return kandidat[int(pilih) - 1][2]
 
 
-def jalankan_worker_adb(args, tangani):
+def jalankan_worker_adb(args, tangani, tick=None):
     """Menjalankan worker ADB lewat termux-usb. Baris dari worker dibaca lewat FIFO sementara, lalu diteruskan
-    ke tangani(kode, isi). Mengembalikan 'ok' atau 'gagal'. Tidak ada berkas log."""
+    ke tangani(kode, isi). Kalau tick diberikan, tick() dipanggil kira-kira tiap detik (untuk angka waktu).
+    Mengembalikan 'ok' atau 'gagal'. Tidak ada berkas log."""
     try:
         daftar = list_usb_devices()
     except FbError as e:
@@ -1459,8 +1501,12 @@ def jalankan_worker_adb(args, tangani):
         proc = subprocess.Popen(["termux-usb", "-r", "-E", "-e", perintah, daftar[0]],
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         mulai = time.monotonic()
+        tick_berikut = mulai + 1
         sisa = b""
         while True:
+            if tick is not None and time.monotonic() >= tick_berikut:
+                tick()
+                tick_berikut = time.monotonic() + 1
             # Status proses dicek sebelum membaca. Kalau sudah selesai, sisa data pasti sudah ada di pipa.
             selesai_proses = proc.poll() is not None
             try:
@@ -1506,19 +1552,27 @@ def jalankan_worker_adb(args, tangani):
     return hasil
 
 
-def _jalankan_adb(st, baris_log, args):
-    """Menjalankan worker dan menampilkan barisnya di kotak log saat itu juga."""
+def _jalankan_adb(st, baris_log, args, kirim=False):
+    """Menjalankan worker dan menampilkan barisnya di kotak log saat itu juga.
+    Kalau kirim, angka waktu dihitung mulai baris status pertama dari worker (bukan saat popup izin USB)."""
     def tangani(kode, isi):
         if kode == "C":
             st.codename = isi.strip()
         elif kode == "S":
+            if kirim and st.mulai_kirim is None:
+                st.mulai_kirim = time.monotonic()
             adb_status_log(st, isi)
         elif kode == "G":
             adb_bersih_status(st)
             adb_tambah_log(st, tr("GAGAL: {e}", e=isi), "G")
         adb_tulis_log(st, baris_log)
 
-    hasil = jalankan_worker_adb(args, tangani)
+    def tick():
+        # Hanya di terminal sungguhan. Di luar terminal, angka waktu tidak perlu ditulis berulang.
+        if st.mulai_kirim is not None and sys.stdout.isatty():
+            adb_tulis_log(st, baris_log)
+
+    hasil = jalankan_worker_adb(args, tangani, tick=tick if kirim else None)
     adb_bersih_status(st)
     adb_tulis_log(st, baris_log)
     return hasil
@@ -1538,8 +1592,15 @@ def aksi_kirim_adb(st, baris_log):
     adb_tambah_log(st, f"== {tr('KIRIM ZIP')} ==", "J")
     adb_tambah_log(st, "[1/1] " + tr("kirim") + " " + st.zip_name)
     adb_tulis_log(st, baris_log)
-    if _jalankan_adb(st, baris_log, ["adb-kirim", st.zip_path]) == "ok":
+    st.mulai_kirim = None
+    hasil = _jalankan_adb(st, baris_log, ["adb-kirim", st.zip_path], kirim=True)
+    if hasil == "ok":
         st.sent = True
+        if st.mulai_kirim is not None:
+            lama = format_durasi(time.monotonic() - st.mulai_kirim)
+            adb_tambah_waktu(st, tr("Selesai dalam"), lama)
+            adb_tulis_log(st, baris_log)
+    st.mulai_kirim = None
 
 
 def adb_pilih_zip(st, jalur):

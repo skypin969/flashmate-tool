@@ -391,6 +391,7 @@ EN = {
     "belum dipilih": "not picked yet",
     "belum dikirim": "not sent yet",
     "Zip Terkirim": "Zip Sent",
+    "Selesai dalam": "Finished in",
     "Langkah di : ": "Steps on : ",
     "perangkat": "device",
     "Proses mengirim file ke {label}": "Sending the file to {label}",
