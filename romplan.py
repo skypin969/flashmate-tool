@@ -174,11 +174,11 @@ def build_plan(src, script, dev, rom):
             dilewati = [s.part for s in steps if isinstance(s, Flash) and s.only_if_crc]
             crc_blok.append(("W", tr("CRC TIDAK DIKIRIM: {daftar}", daftar=", ".join(dilewati))))
             crc_blok.append(("P", tr("Sebab: jumlah bagian tidak cocok dengan daftar")))
-            crc_blok.append(("P", tr("CRC pada batas perangkat {batas}:", batas=human(dev.max_download))))
-            lebar_nama = max(len(nama) for nama, _, _ in bad)
+            # Baris tabel: 'K label<TAB>nilai'. Layar menampilkannya rata kanan seperti bagian info.
+            crc_blok.append(("K", tr("CRC pada batas perangkat") + "\t" + human(dev.max_download)))
+            crc_blok.append(("K", tr("Berkas") + "\t" + tr("(bagian) daftar · hp")))
             for nama, expected, mine in bad:
-                crc_blok.append(("P", "  " + tr("{file}  daftar {expected} bagian · hp {mine} bagian",
-                                               file=nama.ljust(lebar_nama), expected=expected, mine=mine)))
+                crc_blok.append(("K", nama + "\t" + f"{expected} · {mine}"))
             crc_blok.append(("P", tr("Flash tetap jalan. Bootloader tidak cek tiap bagian saat flash.")))
     return RomPlan(script, rom, final, errors, dev, notes, crc_dilewati=dilewati, crc_blok=crc_blok)
 
@@ -192,7 +192,7 @@ def describe_plan(p, src):
     if p.errors:
         lines += ["", tr("TIDAK BISA DIJALANKAN:")] + [f"- {e}" for e in p.errors]
     if p.notes or p.crc_blok:
-        lines += ["", tr("CATATAN:")] + p.notes + [t for _, t in p.crc_blok]
+        lines += ["", tr("CATATAN:")] + p.notes + [t.replace("\t", "  ") for _, t in p.crc_blok]
     lines += ["", tr("Langkah ({n}):", n=len(p.steps))]
     total = 0
     for i, s in enumerate(p.steps, 1):

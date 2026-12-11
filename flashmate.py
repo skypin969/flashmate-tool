@@ -374,6 +374,11 @@ def _layar_flash(state, pra, detik, baris_log, kode, alasan, progres=None):
         keluar.append(_garis_tipis())
         for gaya, p in pra:
             # Pesan Flashmate ditampilkan lengkap di layar. Pesan ini tidak ditulis ke file log.
+            if gaya == "K" and "\t" in p:
+                # Baris tabel: label di kiri, nilai rata kanan (sama dengan bagian info)
+                kiri, nilai = p.split("\t", 1)
+                keluar.append(baris_info_kanan(kiri, nilai))
+                continue
             for b in textwrap.wrap(p, lebar) or [""]:
                 keluar.append(INDENT + warna(b, gaya))
     keluar.append(_garis_tipis())
@@ -490,6 +495,8 @@ def _tampil_flash(state, proses, jalur, status, posisi_usb):
                 pra.append((ORANYE, b[2:]))
             elif b.startswith("F "):
                 alasan = b[2:]
+            elif b.startswith("K "):
+                pra.append(("K", b[2:]))
             elif b.startswith("R "):
                 try:
                     _, a, t = b.split()
