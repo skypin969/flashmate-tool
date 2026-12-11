@@ -21,6 +21,7 @@ import time
 
 import sparse
 from i18n import tr
+from romscript import human
 
 # Kode shim. Ditulis ke file oleh tulis_shim(). Tanpa baris pertama (shebang), yang ditambah saat ditulis.
 SHIM_SUMBER = r'''import json
@@ -106,10 +107,12 @@ def _tunggu_tutup(conn):
 class ShimServer:
     """Melayani perintah fastboot dari shim. Semua akses ke hp lewat fb dilakukan di satu thread ini."""
 
-    def __init__(self, fb, max_dl, boleh_gagal, sock_path):
+    def __init__(self, fb, max_dl, boleh_gagal, sock_path, dilewati=()):
         self.fb = fb
         self.max_dl = max_dl
         self.boleh_gagal = set(boleh_gagal)
+        # Partisi langkah "hanya jika CRC" yang tidak dikirim karena daftar CRC tidak cocok dengan batas perangkat
+        self.dilewati = set(dilewati)
         self.sock_path = sock_path
         self.proses = None
         self.fatal = False
@@ -230,6 +233,11 @@ class ShimServer:
             self._op(f"Erasing '{part}'", lambda: fb.erase(part), baris)
             return
         if cmd == "flash":
+            if args[0] in self.dilewati:
+                # Tidak dikirim, dan tidak dihitung gagal: script lanjut, sama seperti langkah yang tidak dicek.
+                baris.append(tr("Dilewati Flashmate: '{part}' (daftar CRC tidak cocok dengan batas perangkat {batas})",
+                                part=args[0], batas=human(self.max_dl)))
+                return
             self._flash(args[0], args[1], cwd, baris)
             return
         if cmd == "set_active":

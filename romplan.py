@@ -28,6 +28,8 @@ class RomPlan:
     errors: list
     device: DeviceInfo
     notes: list = field(default_factory=list)
+    # Partisi langkah "hanya jika CRC" yang tidak dikirim karena pemotongan file tidak cocok dengan daftar CRC
+    crc_dilewati: list = field(default_factory=list)
 
 
 def _to_int(s):
@@ -156,6 +158,7 @@ def build_plan(src, script, dev, rom):
     # Daftar CRC paket hanya dikirim jika pemotongan file di perangkat ini cocok dengan daftar itu
     notes = []
     final = steps
+    dilewati = []
     if dev.crc and not errors and any(isinstance(s, Flash) and s.only_if_crc for s in steps):
         bad = _crc_mismatches(src, steps, dev)
         if not bad:
@@ -165,6 +168,7 @@ def build_plan(src, script, dev, rom):
             )
         else:
             final = [s for s in steps if not (isinstance(s, Flash) and s.only_if_crc)]
+            dilewati = [s.part for s in steps if isinstance(s, Flash) and s.only_if_crc]
             notes.append(
                 tr("PERINGATAN: daftar pemeriksa CRC paket TIDAK dikirim ke perangkat, karena pemotongan file "
                    "dengan batas perangkat ini ({batas}) tidak cocok dengan daftar itu:", batas=human(dev.max_download))
@@ -174,7 +178,7 @@ def build_plan(src, script, dev, rom):
                 tr("Akibatnya bootloader tidak memeriksa setiap bagian saat flash. Flash tetap berjalan dengan "
                    "batas perangkat. Isi file sudah diperiksa aplikasi sebelum flash, tetapi tidak diperiksa lagi saat dikirim.")
             )
-    return RomPlan(script, rom, final, errors, dev, notes)
+    return RomPlan(script, rom, final, errors, dev, notes, crc_dilewati=dilewati)
 
 
 def describe_plan(p, src):

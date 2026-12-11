@@ -339,7 +339,6 @@ def _layar_flash(state, pra, detik, baris_log, kode, alasan):
         for b in textwrap.wrap(alasan, lebar) or [""]:
             keluar.append(INDENT + warna(b, ORANYE))
         for hint in (tr("Hp belum selesai di-flash."),
-                     tr("Pasang ulang kabel OTG dengan rapat, lalu pilih 2 (cek hp)."),
                      tr("Jika sudah terbaca, pilih 3 (Jalankan) untuk flash dari awal.")):
             for b in textwrap.wrap(hint, lebar):
                 keluar.append(INDENT + warna(b, ABU_TEKS))
@@ -1124,7 +1123,8 @@ def _jalankan_skrip_asli(fb, folder, plan, max_dl, cetak, st):
     try:
         fastboot_shim.tulis_shim(folder_run)
         boleh_gagal = [s.part for s in plan.steps if isinstance(s, Erase) and not s.checked]
-        srv = fastboot_shim.ShimServer(fb, max_dl, boleh_gagal, os.path.join(folder_run, "s.sock"))
+        srv = fastboot_shim.ShimServer(fb, max_dl, boleh_gagal, os.path.join(folder_run, "s.sock"),
+                                       dilewati=plan.crc_dilewati)
         srv.mulai()
         env = dict(os.environ)
         env["PATH"] = folder_run + os.pathsep + env.get("PATH", "")
