@@ -182,8 +182,8 @@ gambar() {
   printf '\033[H'
   printf " ${ORANYE}FLASHMATE${RESET}"
   ulang $((LEBAR - 10 - ${#judul_kanan})) " "
-  printf "${PUTIH}${judul_kanan}${RESET}\n"
-  printf " ${ORANYE}"; ulang $((LEBAR - 1)) "━"; printf "${RESET}\n"
+  printf "${PUTIH}${judul_kanan}${RESET}\033[K\n"
+  printf " ${ORANYE}"; ulang $((LEBAR - 1)) "━"; printf "${RESET}\033[K\n"
 
   i=1
   while [ "$i" -le "$JUMLAH" ]; do
@@ -220,12 +220,12 @@ gambar() {
       kanan_teks=""
     fi
     spasi=$((LEBAR - 6 - ${#teks} - ${#kanan_teks}))
-    printf " %b %b%s%b\n" "$tanda" "$isi" "$(ulang $spasi ' ')" "$kanan"
+    printf " %b %b%s%b\033[K\n" "$tanda" "$isi" "$(ulang $spasi ' ')" "$kanan"
     i=$((i + 1))
   done
 
-  printf " ${ABU}"; ulang $((LEBAR - 1)) "─"; printf "${RESET}\n"
-  printf " ${PUTIH}%s${RESET}\n" "$(t "Pemasangan" "Installation")"
+  printf " ${ABU}"; ulang $((LEBAR - 1)) "─"; printf "${RESET}\033[K\n"
+  printf " ${PUTIH}%s${RESET}\033[K\n" "$(t "Pemasangan" "Installation")"
   if [ "$mode" = selesai ]; then
     pct=100
   else
@@ -236,7 +236,7 @@ gambar() {
   spasi_pct=$((LEBAR - 1 - ${#lbl_pct} - ${#pct_teks}))
   printf " ${ORANYE_REDUP}%s${RESET}" "$lbl_pct"
   ulang $spasi_pct ' '
-  printf "${PUTIH}%s${RESET}\n" "$pct_teks"
+  printf "${PUTIH}%s${RESET}\033[K\n" "$pct_teks"
   barlebar=$((LEBAR - 1))
   isi_bar=$(( pct * barlebar / 100 ))
   printf ' '
@@ -249,7 +249,7 @@ gambar() {
     fi
     j=$((j + 1))
   done
-  printf "\n"
+  printf "\033[K\n"
 
   case "$mode" in
     jalan)
@@ -280,7 +280,7 @@ gambar() {
       fi
       printf " ${ORANYE_REDUP}$(t "Tekan Enter untuk membuka menu." "Press Enter to open menu.")${RESET}\033[K\n" ;;
   esac
-  printf " ${ORANYE}"; ulang $((LEBAR - 1)) "━"; printf "${RESET}\n"
+  printf " ${ORANYE}"; ulang $((LEBAR - 1)) "━"; printf "${RESET}\033[K\n"
   printf '\033[J'
 }
 
