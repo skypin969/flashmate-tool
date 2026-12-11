@@ -5,7 +5,7 @@
 # Teks layar mengikuti bahasa perangkat: Indonesia jika bahasa perangkat Indonesia, selain itu English.
 
 LOG="$HOME/flashmate-setup.log"
-JUMLAH=6
+JUMLAH=7
 # Berapa berkas paket yang diunduh bersamaan sebelum pkg memasangnya (lihat unduh_paralel).
 UNDUH_PARALEL=4
 # ukur_lebar: lebar tampilan tetap 52 kolom untuk semua layar. Kalau layar HP lebih sempit,
@@ -70,8 +70,9 @@ label() {
     2) t "Perbarui paket Termux" "Update package Termux" ;;
     3) t "Ambil repo flashmate-tool" "Get repo flashmate-tool" ;;
     4) t "Pasang python & libusb" "Install python & libusb" ;;
-    5) t "Pasang pyusb" "Install pyusb" ;;
-    6) t "Pasang font JetBrainsMono" "Install JetBrainsMono font" ;;
+    5) t "Pasang numpy" "Install numpy" ;;
+    6) t "Pasang pyusb" "Install pyusb" ;;
+    7) t "Pasang font JetBrainsMono" "Install JetBrainsMono font" ;;
   esac
 }
 
@@ -166,13 +167,13 @@ gambar() {
   mode=$2
   detik=${3:-0}
   LEBAR=$(ukur_lebar)
-  # Persen untuk langkah 2 (upgrade paket), 3 dan 4 (pasang paket), dan 6 (unduh font).
+  # Persen untuk langkah 2 (upgrade paket), 3, 4, dan 5 (pasang paket), dan 7 (unduh font).
   # Langkah 2 tetap "berjalan" selama "pkg update" mengambil daftar paket (PKG_TOTAL masih 0).
   persen=""
   if [ "$mode" = jalan ]; then
     case "$aktif" in
-      2|3|4) persen=$(persen_pkg) ;;
-      6) persen=$(persen_font) ;;
+      2|3|4|5) persen=$(persen_pkg) ;;
+      7) persen=$(persen_font) ;;
     esac
   fi
   frac=${persen:-0}
@@ -187,7 +188,7 @@ gambar() {
   i=1
   while [ "$i" -le "$JUMLAH" ]; do
     teks=$(label "$i")
-    if [ "$i" -eq 6 ] && [ "${FONT_DILEWATI:-0}" = 1 ]; then
+    if { [ "$i" -eq 5 ] && [ "${NUMPY_DILEWATI:-0}" = 1 ]; } || { [ "$i" -eq 7 ] && [ "${FONT_DILEWATI:-0}" = 1 ]; }; then
       tanda="${ORANYE}[!!]${RESET}"
       isi="${PUTIH}${teks}${RESET}"
       kanan_teks=$(t dilewati skipped)
@@ -253,7 +254,7 @@ gambar() {
   case "$mode" in
     jalan)
       printf " ${ORANYE_REDUP}$(t "Log lengkap: ~/flashmate-setup.log" "Full log: ~/flashmate-setup.log")${RESET}\033[K\n"
-      if [ "$aktif" -eq 6 ] && [ -s "$HOME/.flashmate-coba" ]; then
+      if [ "$aktif" -eq 7 ] && [ -s "$HOME/.flashmate-coba" ]; then
         n=$(cat "$HOME/.flashmate-coba")
         printf " ${ORANYE_REDUP}$(t "Koneksi putus, mencoba lagi $n dari $FONT_COBA." "Connection lost, retrying $n of $FONT_COBA.")${RESET}\033[K\n"
       fi
@@ -265,7 +266,13 @@ gambar() {
     gagal)
       printf " ${MERAH}$(t "Pemasangan gagal. Lihat log di bawah." "Installation failed. See log below.")${RESET}\033[K\n" ;;
     selesai)
-      if [ "${FONT_DILEWATI:-0}" = 1 ]; then
+      if [ "${NUMPY_DILEWATI:-0}" = 1 ] && [ "${FONT_DILEWATI:-0}" = 1 ]; then
+        printf " ${PUTIH}$(t "Pemasangan selesai, numpy dan font dilewati." "Installation finished, numpy and font skipped.")${RESET}\033[K\n"
+        printf " ${ORANYE_REDUP}$(t "Ulangi perintah awal untuk pasang keduanya." "Run the first command again for both.")${RESET}\033[K\n"
+      elif [ "${NUMPY_DILEWATI:-0}" = 1 ]; then
+        printf " ${PUTIH}$(t "Pemasangan selesai, numpy dilewati." "Installation finished, numpy skipped.")${RESET}\033[K\n"
+        printf " ${ORANYE_REDUP}$(t "Ulangi perintah awal untuk pasang numpy." "Run the first command again for numpy.")${RESET}\033[K\n"
+      elif [ "${FONT_DILEWATI:-0}" = 1 ]; then
         printf " ${PUTIH}$(t "Pemasangan selesai, font dilewati." "Installation finished, font skipped.")${RESET}\033[K\n"
         printf " ${ORANYE_REDUP}$(t "Ulangi perintah awal untuk pasang font." "Run the first command again for the font.")${RESET}\033[K\n"
       else
@@ -332,7 +339,20 @@ langkah_repo() {
 
 langkah_alat() {
   unduh_paralel
-  pkg install -y $OPSI python libusb termux-api curl python-numpy
+  pkg install -y $OPSI python libusb termux-api curl
+}
+
+# langkah_numpy: pustaka hitung cepat untuk verify.py. Kalau gagal, langkah ini dilewati (lihat jalankan_numpy).
+langkah_numpy() {
+  unduh_paralel
+  pkg install -y $OPSI python-numpy
+}
+
+# jalankan_numpy: kalau numpy gagal, pemasangan tetap lanjut. Program memakai cara lama (lebih lambat).
+jalankan_numpy() {
+  if ! jalankan 5 langkah_numpy; then
+    NUMPY_DILEWATI=1
+  fi
 }
 
 langkah_pyusb() {
@@ -371,7 +391,7 @@ langkah_font() {
 
 # jalankan_font: kalau semua percobaan gagal, font dilewati dan pemasangan tetap dianggap selesai.
 jalankan_font() {
-  if ! jalankan 6 langkah_font; then
+  if ! jalankan 7 langkah_font; then
     FONT_DILEWATI=1
   fi
 }
@@ -393,10 +413,14 @@ siapkan_pkg git
 jalankan 3 langkah_repo || gagal 3
 PKG_TOTAL=0
 gambar 4 jalan 0
-siapkan_pkg python libusb termux-api curl python-numpy
+siapkan_pkg python libusb termux-api curl
 jalankan 4 langkah_alat || gagal 4
-jalankan 5 langkah_pyusb || gagal 5
+PKG_TOTAL=0
+gambar 5 jalan 0
+siapkan_pkg python-numpy
+jalankan_numpy
+jalankan 6 langkah_pyusb || gagal 6
 jalankan_font
-gambar 7 selesai
+gambar 8 selesai
 read -r _
 exec python3 "$HOME/flashmate-tool/flashmate.py"
