@@ -1,6 +1,6 @@
 # Flashmate-Tool
 
-Versi Termux dari Flashmate. Yang sudah dibuat menu FLASH FASTBOOT ROM dan ADB SIDELOAD.
+Versi Termux dari Flashmate. Yang sudah dibuat menu FLASH FASTBOOT ROM, FLASH FILE IMG, dan ADB SIDELOAD.
 
 ## Perintah awal
 
@@ -26,7 +26,7 @@ Yang dibutuhkan:
 ## Menu
 
 - 1. FLASH FASTBOOT ROM: pilih folder ROM dari daftar folder di penyimpanan HP (folder yang berisi folder images dan flash_all.sh; file diperiksa otomatis), cek hp dalam mode fastboot, lalu JALANKAN. JALANKAN minta konfirmasi y/n
-- 2. FLASH FILE IMG: belum dibuat
+- 2. FLASH FILE IMG: CEK HP untuk memeriksa hp dalam mode fastboot, NAMA PARTISI untuk memilih partisi tujuan (boot, init_boot, vendor_boot, recovery, atau ketik sendiri), PILIH FILE .IMG untuk memilih file dari penyimpanan HP (hanya file di penyimpanan utama dan di dalam folder teratas; folder yang lebih dalam tidak ditampilkan), lalu JALANKAN. JALANKAN minta konfirmasi y/n. Partisi yang punya slot ditulis ke slot aktif, dan file yang lebih besar dari partisi dibatalkan. Log tampil di layar saja dan tidak disimpan ke file
 - 3. ADB SIDELOAD: CEK ADB SIDELOAD untuk memeriksa hp, PILIH FILE ZIP untuk memilih zip dari penyimpanan HP, lalu JALANKAN untuk mengirim zip. Log tampil di layar saja dan tidak disimpan ke file
 - 4. KIRIM FILE: belum dibuat
 
