@@ -179,14 +179,6 @@ EN = {
     "Daftar dikirim, bootloader ikut memeriksa.":
         "File splitting matches the package CRC checker list (device limit {batas}). "
         "List sent, bootloader also checks.",
-    "PERINGATAN: daftar pemeriksa CRC paket TIDAK dikirim ke perangkat, karena pemotongan file "
-    "dengan batas perangkat ini ({batas}) tidak cocok dengan daftar itu:":
-        "WARNING: package CRC checker list NOT sent to device, because file splitting "
-        "with this device limit ({batas}) does not match that list:",
-    "Akibatnya bootloader tidak memeriksa setiap bagian saat flash. Flash tetap berjalan dengan "
-    "batas perangkat. Isi file sudah diperiksa aplikasi sebelum flash, tetapi tidak diperiksa lagi saat dikirim.":
-        "As a result, bootloader does not check each part during flash. Flash still runs with "
-        "the device limit. File contents were checked by the app before flash, but are not checked again when sent.",
     "Paket: {rom}": "Package: {rom}",
     "Skrip: {script}": "Script: {script}",
     "Perangkat: {product} (serial {serial})": "Device: {product} (serial {serial})",
@@ -333,8 +325,12 @@ EN = {
     "Log disimpan ke: {jalur}": "Log saved to: {jalur}",
     "{label}: {e}": "{label}: {e}",
     "Hp belum selesai di-flash.": "The phone has not finished flashing.",
-    "(rincian lengkap di log)": "(full details in the log)",
-    "Catatan Flashmate:": "Flashmate note:",
+    "CRC TIDAK DIKIRIM: {daftar}": "CRC NOT SENT: {daftar}",
+    "Sebab: jumlah bagian tidak cocok dengan daftar": "Reason: number of parts does not match the list",
+    "CRC pada batas perangkat {batas}:": "CRC at device limit {batas}:",
+    "{file}: daftar {expected} bagian, hp {mine}": "{file}: list {expected} parts, phone {mine}",
+    "Flash tetap jalan. Bootloader tidak cek tiap bagian saat flash.":
+        "Flash continues. Bootloader does not check each part during flash.",
     "Batas": "Limit",
     "Antirollback": "Antirollback",
     "CRC": "CRC",

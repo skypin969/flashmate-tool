@@ -21,7 +21,6 @@ import time
 
 import sparse
 from i18n import tr
-from romscript import human
 
 # Kode shim. Ditulis ke file oleh tulis_shim(). Tanpa baris pertama (shebang), yang ditambah saat ditulis.
 SHIM_SUMBER = r'''import json
@@ -248,9 +247,8 @@ class ShimServer:
             return
         if cmd == "flash":
             if args[0] in self.dilewati:
-                # Tidak dikirim, dan tidak dihitung gagal: script lanjut, sama seperti langkah yang tidak dicek.
-                baris.append(tr("Dilewati Flashmate: '{part}' (daftar CRC tidak cocok dengan batas perangkat {batas})",
-                                part=args[0], batas=human(self.max_dl)))
+                # Tidak dikirim, dan tidak dihitung gagal: script lanjut. Tidak ada baris ke log,
+                # karena daftar partisi yang dilewati sudah tampil di blok CRC di layar.
                 return
             self._flash(args[0], args[1], cwd, baris)
             return

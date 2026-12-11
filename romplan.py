@@ -30,6 +30,8 @@ class RomPlan:
     notes: list = field(default_factory=list)
     # Partisi langkah "hanya jika CRC" yang tidak dikirim karena pemotongan file tidak cocok dengan daftar CRC
     crc_dilewati: list = field(default_factory=list)
+    # Blok CRC untuk layar: (kode status "W" atau "P", teks). Hanya tampil di layar, tidak ditulis ke log.
+    crc_blok: list = field(default_factory=list)
 
 
 def _to_int(s):
@@ -117,7 +119,7 @@ def _crc_mismatches(src, steps, dev):
         if count != expected and s.file not in reported:
             reported.add(s.file)
             mine = tr("tidak bisa dihitung") if count < 0 else tr("{n} bagian", n=count)
-            out.append(tr("{file}: daftar paket {expected} bagian, perangkat ini {mine}", file=s.file, expected=expected, mine=mine))
+            out.append((s.file.rsplit("/", 1)[-1], expected, mine))
     return out
 
 
@@ -159,6 +161,7 @@ def build_plan(src, script, dev, rom):
     notes = []
     final = steps
     dilewati = []
+    crc_blok = []
     if dev.crc and not errors and any(isinstance(s, Flash) and s.only_if_crc for s in steps):
         bad = _crc_mismatches(src, steps, dev)
         if not bad:
@@ -169,16 +172,14 @@ def build_plan(src, script, dev, rom):
         else:
             final = [s for s in steps if not (isinstance(s, Flash) and s.only_if_crc)]
             dilewati = [s.part for s in steps if isinstance(s, Flash) and s.only_if_crc]
-            notes.append(
-                tr("PERINGATAN: daftar pemeriksa CRC paket TIDAK dikirim ke perangkat, karena pemotongan file "
-                   "dengan batas perangkat ini ({batas}) tidak cocok dengan daftar itu:", batas=human(dev.max_download))
-            )
-            notes.extend(f"  {b}" for b in bad)
-            notes.append(
-                tr("Akibatnya bootloader tidak memeriksa setiap bagian saat flash. Flash tetap berjalan dengan "
-                   "batas perangkat. Isi file sudah diperiksa aplikasi sebelum flash, tetapi tidak diperiksa lagi saat dikirim.")
-            )
-    return RomPlan(script, rom, final, errors, dev, notes, crc_dilewati=dilewati)
+            crc_blok.append(("W", tr("CRC TIDAK DIKIRIM: {daftar}", daftar=", ".join(dilewati))))
+            crc_blok.append(("P", tr("Sebab: jumlah bagian tidak cocok dengan daftar")))
+            crc_blok.append(("P", tr("CRC pada batas perangkat {batas}:", batas=human(dev.max_download))))
+            for nama, expected, mine in bad:
+                crc_blok.append(("P", "  " + tr("{file}: daftar {expected} bagian, hp {mine}",
+                                               file=nama, expected=expected, mine=mine)))
+            crc_blok.append(("P", tr("Flash tetap jalan. Bootloader tidak cek tiap bagian saat flash.")))
+    return RomPlan(script, rom, final, errors, dev, notes, crc_dilewati=dilewati, crc_blok=crc_blok)
 
 
 def describe_plan(p, src):
@@ -189,8 +190,8 @@ def describe_plan(p, src):
     ]
     if p.errors:
         lines += ["", tr("TIDAK BISA DIJALANKAN:")] + [f"- {e}" for e in p.errors]
-    if p.notes:
-        lines += ["", tr("CATATAN:")] + p.notes
+    if p.notes or p.crc_blok:
+        lines += ["", tr("CATATAN:")] + p.notes + [t for _, t in p.crc_blok]
     lines += ["", tr("Langkah ({n}):", n=len(p.steps))]
     total = 0
     for i, s in enumerate(p.steps, 1):

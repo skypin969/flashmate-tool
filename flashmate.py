@@ -326,13 +326,10 @@ def _layar_flash(state, pra, detik, baris_log, kode, alasan):
         keluar.extend(_baris_info_ringkas(dict(_info_target(state))))
     if pra:
         keluar.append(_garis_tipis())
-        for p in pra:
-            # Di layar cukup baris pertama. Teks lengkapnya ada di akhir file log (lihat _catat_pra).
-            potongan = textwrap.wrap(p, lebar) or [""]
-            if len(potongan) > 1:
-                potongan = [potongan[0], tr("(rincian lengkap di log)")]
-            for b in potongan:
-                keluar.append(INDENT + warna(b, TEBAL))
+        for gaya, p in pra:
+            # Pesan Flashmate ditampilkan lengkap di layar. Pesan ini tidak ditulis ke file log.
+            for b in textwrap.wrap(p, lebar) or [""]:
+                keluar.append(INDENT + warna(b, gaya))
     keluar.append(_garis_tipis())
     keluar.append(_baris_status_ringkas(kode, detik, len(baris_log)))
     keluar.append(_garis_tipis())
@@ -378,17 +375,6 @@ def _gambar_ulang(baris):
     return len(baris)
 
 
-def _catat_pra(jalur, pra):
-    """Teks lengkap pesan Flashmate sebelum flash ditulis di akhir file log, supaya tidak tercampur dengan baris script."""
-    try:
-        with open(jalur, "a", encoding="utf-8") as f:
-            f.write("\n" + tr("Catatan Flashmate:") + "\n")
-            for p in pra:
-                f.write(p + "\n")
-    except OSError:
-        pass
-
-
 def _hapus_berkas(jalur):
     if jalur:
         try:
@@ -397,13 +383,12 @@ def _hapus_berkas(jalur):
             pass
 
 
-def _simpan_log_terakhir(jalur, pra):
-    """Log flash yang gagal disimpan sebagai satu file, ditimpa setiap gagal. Mengembalikan jalur file itu, atau None."""
+def _simpan_log_terakhir(jalur):
+    """Log flash yang gagal disimpan sebagai satu file, ditimpa setiap gagal. Isinya hanya keluaran script.
+    Mengembalikan jalur file itu, atau None."""
     if not jalur:
         return None
     try:
-        if pra:
-            _catat_pra(jalur, pra)
         if os.path.getsize(jalur) == 0:
             os.remove(jalur)
             return None
@@ -450,7 +435,9 @@ def _tampil_flash(state, proses, jalur, status, posisi_usb):
                 bersihkan_layar()
                 sembunyikan_kursor()
             elif b.startswith("P "):
-                pra.append(b[2:])
+                pra.append((TEBAL, b[2:]))
+            elif b.startswith("W "):
+                pra.append((ORANYE, b[2:]))
             elif b.startswith("F "):
                 alasan = b[2:]
             elif b.startswith("S "):
@@ -479,7 +466,7 @@ def _tampil_flash(state, proses, jalur, status, posisi_usb):
         catat_usb("-r", "keluaran lain: " + " | ".join(keluaran.splitlines()))
     if mulai is None:
         # Worker belum sempat mulai flash: pesan biasa, tanpa layar flash.
-        for p in pra:
+        for _, p in pra:
             cetak_bungkus(p)
         if alasan:
             cetak_bungkus(alasan)
@@ -490,7 +477,7 @@ def _tampil_flash(state, proses, jalur, status, posisi_usb):
                 # termux-usb menolak sebelum worker jalan (misalnya Batal di popup): pesan izin USB, sama seperti di cek hp.
                 cetak_bungkus(pesan_izin_usb())
         if not _hapus_log_kosong(jalur):
-            _simpan_log_terakhir(jalur, [])
+            _simpan_log_terakhir(jalur)
         return
     if kode_akhir is None:
         # Worker berhenti tanpa menulis S: anggap gagal.
@@ -502,7 +489,7 @@ def _tampil_flash(state, proses, jalur, status, posisi_usb):
     if kode_akhir == 0 and not alasan:
         _hapus_berkas(jalur)
     else:
-        tujuan = _simpan_log_terakhir(jalur, pra)
+        tujuan = _simpan_log_terakhir(jalur)
         if tujuan:
             print(tr("Log disimpan ke: {jalur}", jalur=tujuan))
 
@@ -1153,6 +1140,8 @@ def _flash_worker(fb, args, cetak, st):
         return 1
     for n in plan.notes:
         st("P " + n)
+    for kode_st, teks in plan.crc_blok:
+        st(kode_st + " " + teks)
     st("MULAI")
     kode = _jalankan_skrip_asli(fb, folder, plan, dev.max_download, cetak, st)
     st("S %d" % kode)
