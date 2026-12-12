@@ -957,12 +957,12 @@ def periksa_folder(state, jalur):
     layar.tutup(result)
 
 
-def simpan_target(dev, nama=""):
-    """Dipanggil worker setelah hp terbaca: codename, serial, dan nama pasar disimpan supaya menu bisa menampilkannya."""
+def simpan_target(dev, nama="", slot=None):
+    """Dipanggil worker setelah hp terbaca: codename, serial, nama pasar, dan slot aktif disimpan supaya menu bisa menampilkannya."""
     try:
         os.makedirs(os.path.dirname(TARGET_FILE), exist_ok=True)
         with open(TARGET_FILE, "w", encoding="utf-8") as f:
-            json.dump({"product": dev.product, "serial": dev.serial, "nama": nama,
+            json.dump({"product": dev.product, "serial": dev.serial, "nama": nama, "slot": slot,
                        "max_download": dev.max_download, "anti": dev.anti, "crc": dev.crc}, f, default=str)
     except OSError as e:
         print(tr("Catatan: hasil cek tidak bisa disimpan untuk menu ({e}).", e=e))
@@ -981,6 +981,7 @@ def baca_target():
         "product": product,
         "serial": str(d.get("serial", "")).strip(),
         "nama": str(d.get("nama", "") or "").strip(),
+        "slot": d.get("slot") if isinstance(d.get("slot"), str) else None,
         "max_download": d.get("max_download"),
         "anti": d.get("anti"),
         "crc": d.get("crc"),
@@ -1295,10 +1296,12 @@ def adb_baris_tampil(st, baris_awal):
     """Baris kotak log yang muat di layar, mulai dari baris_awal. Tingginya mengikuti isi.
     Kalau tidak muat, baris yang paling lama disembunyikan."""
     baris = adb_baris_log(st)
-    if baris:
-        baris = [garis_abu_str()] + baris
+    if not baris:
+        return []
+    # Garis pemisah di atas kotak selalu tampil. Yang dipotong hanya isi log yang paling lama.
     ruang = max(tinggi_layar() - baris_awal + 1, 1)
-    return baris[-ruang:]
+    isi = baris[-(ruang - 1):] if ruang > 1 else []
+    return [garis_abu_str()] + isi
 
 
 def adb_tulis_log(st, baris_awal):
@@ -1763,18 +1766,23 @@ def img_partisi_valid(teks):
 
 
 def img_baris_file(st):
-    """Baris File: nama file (dibungkus kalau panjang), lalu ukuran dan folder asalnya."""
+    """Info file: File, Ukuran, dan Folder. Setiap info satu baris, label di kiri dan nilai di kanan."""
     if not st.file_name:
         return [baris_info_kanan("File", tr("belum dipilih"))]
+    keluar = img_baris_panjang("File", st.file_name)
+    keluar.append(baris_info_kanan("Ukuran", ukuran_ringkas(st.file_size)))
+    keluar += img_baris_panjang("Folder", st.file_folder or "-")
+    return keluar
+
+
+def img_baris_panjang(label, nilai):
+    """Satu info. Kalau nilainya tidak muat di sebelah kanan label, label di baris sendiri dan nilainya dibungkus."""
     lebar = lebar_teks()
-    if len(tr("File")) + 1 + len(st.file_name) <= lebar:
-        keluar = [baris_info_kanan("File", st.file_name)]
-    else:
-        keluar = [INDENT + warna(tr("File"), ABU_TEKS)]
-        for b in textwrap.wrap(st.file_name, lebar - 2, break_on_hyphens=True) or [""]:
-            keluar.append(INDENT + "  " + warna(b, TEBAL))
-    for b in textwrap.wrap(f"{ukuran_ringkas(st.file_size)} · {st.file_folder}", lebar - 2) or [""]:
-        keluar.append(INDENT + "  " + warna(b, ABU_TEKS))
+    if len(tr(label)) + 1 + len(nilai) <= lebar:
+        return [baris_info_kanan(label, nilai)]
+    keluar = [INDENT + warna(tr(label), ABU_TEKS)]
+    for b in textwrap.wrap(nilai, lebar - 2, break_on_hyphens=True) or [""]:
+        keluar.append(INDENT + "  " + warna(b, TEBAL))
     return keluar
 
 
@@ -1802,6 +1810,16 @@ def img_menu_aktif(st):
     return [("1", tr(IMG_MENU_LANGKAH[langkah])), ("0", tr("KELUAR"))]
 
 
+def img_teks_slot(t):
+    """Teks Slot aktif di layar: a atau b, tidak ada (hp tanpa slot A/B), atau tidak terbaca."""
+    if not t:
+        return tr("belum dicek")
+    slot = t.get("slot")
+    if slot is None:
+        return tr("tidak terbaca")
+    return slot or tr("tidak ada")
+
+
 def img_baris_layar(st):
     """Bagian layar di atas prompt Pilih. Sebelum flash, atau sesudah flash berhasil (st.hasil)."""
     if st.hasil:
@@ -1819,6 +1837,7 @@ def img_baris_layar(st):
     keluar.append(baris_info_kanan("Perangkat", (t.get("nama") or tr("tidak terbaca")) if t else tr("belum dicek")))
     keluar.append(baris_info_kanan("Codename", t["product"] if t else tr("belum dicek")))
     keluar.append(baris_info_kanan("Serial", t["serial"] if t else tr("belum dicek")))
+    keluar.append(baris_info_kanan("Slot aktif", img_teks_slot(t)))
     keluar.append(garis_abu_str())
     # Nama partisi dan File hanya tampil setelah dipilih.
     if st.partisi:
@@ -2019,7 +2038,9 @@ def img_popup_konfirmasi(st):
     """Popup konfirmasi sebelum flash, sesuai mockup yang disetujui. Layar dikosongkan, lalu kartu ditulis
     di tengah layar: apa yang akan ditulis dan peringatannya. Jawaban y atau n diketik di bawah kartu."""
     lebar = lebar_teks()
-    isi = [garis_oranye_str(), ""]
+    # Judul FLASH FILE IMG tetap di atas (dua baris). Kartu di bawahnya, di tengah sisa layar.
+    judul = img_judul("FLASH FILE IMG")
+    isi = []
     for b in textwrap.wrap(tr("Flash {f} ke partisi {p} di hp {c}?", f=st.file_name, p=st.partisi,
                               c=st.target["product"]), lebar):
         isi.append(INDENT + warna(b, TEBAL))
@@ -2029,10 +2050,9 @@ def img_popup_konfirmasi(st):
             isi.append(INDENT + warna(b, ABU_TEKS))
         isi.append("")
     isi.append(garis_oranye_str())
-    # Kartu dibuat di tengah layar: baris kosong di atas dihitung dari tinggi layar.
-    atas = max((tinggi_layar() - len(isi) - 1) // 2, 0)
+    atas = max((tinggi_layar() - len(judul) - len(isi) - 1) // 2, 0)
     bersihkan_layar()
-    print("\n".join([""] * atas + isi))
+    print("\n".join(judul + [""] * atas + isi))
 
 
 def aksi_jalankan_img(st):
@@ -2058,6 +2078,9 @@ def aksi_jalankan_img(st):
     bersihkan_layar()
     print("\n".join(atas))
     baris_log = len(atas) + 2
+    # Log hanya berisi aksi ini. Log flash sebelumnya sudah selesai, jadi dihapus.
+    st.log = []
+    st.status_aktif = False
     adb_tambah_log(st, f"== {tr('JALANKAN')} ==", "J")
     adb_tulis_log(st, baris_log)
     st.alasan = ""
@@ -2070,7 +2093,8 @@ def aksi_jalankan_img(st):
     else:
         # Gagal: tidak ada waktu di layar. Status GAGAL dan alasannya tampil di atas prompt.
         st.gagal = st.alasan or tr(IMG_PESAN_TIDAK_SELESAI)
-    adb_tambah_log(st, tr("Detail lengkap: {f}", f=_lokasi_usb_log()))
+        # Detail lengkap hanya muncul saat gagal, karena di sana perlu dilihat di usb.log.
+        adb_tambah_log(st, tr("Detail lengkap: {f}", f=_lokasi_usb_log()))
     adb_tulis_log(st, baris_log)
 
 
@@ -2101,6 +2125,8 @@ def img_reset_berkas(st):
     st.file_folder = ""
     st.hasil = None
     st.gagal = None
+    st.log = []
+    st.status_aktif = False
 
 
 def menu_flash_img():
@@ -2398,6 +2424,20 @@ def img_pastikan_sama(dev, product, serial):
                          "Pilih 1 (CEK HP) lagi, lalu jalankan ulang."))
 
 
+def baca_slot(fb):
+    """Slot aktif hp: "a" atau "b", "" kalau hp tidak punya slot A/B, None kalau tidak bisa dibaca."""
+    try:
+        r = fb.cmd("getvar:current-slot")
+    except fbusb.FbRejected:
+        # Hp menolak getvar ini (jawaban FAIL), artinya hp tidak punya slot A/B.
+        return ""
+    except fbusb.FbError:
+        return None
+    if r.code != "OKAY":
+        return None
+    return r.text.strip()
+
+
 def _img_cek(fb, kirim):
     fb.batas_perintah = fbusb.BATAS_CEK_MS
     try:
@@ -2411,8 +2451,9 @@ def _img_cek(fb, kirim):
         kirim("E", "gagal")
         return 1
     nama = nama_pasar.nama_untuk(dev.product)
-    simpan_target(dev, nama)
-    kirim("T", json.dumps({"product": dev.product, "serial": dev.serial, "nama": nama}))
+    slot = baca_slot(fb)
+    simpan_target(dev, nama, slot)
+    kirim("T", json.dumps({"product": dev.product, "serial": dev.serial, "nama": nama, "slot": slot}))
     kirim("E", "ok")
     return 0
 
