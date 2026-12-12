@@ -1418,7 +1418,7 @@ def adb_baris_file(st):
 
 
 def adb_teks_langkah(nomor, teks):
-    """Satu langkah bernomor. Baris lanjutan menjorok sejajar dengan teks, tidak kembali ke kolom 0."""
+    """Satu langkah dengan penanda (misalnya →). Baris lanjutan menjorok sejajar dengan teks, tidak kembali ke kolom 0."""
     awal = f"{nomor}  "
     baris = textwrap.wrap(teks, lebar_teks() - len(awal), break_on_hyphens=False) or [""]
     keluar = [INDENT + warna(nomor, ORANYE) + "  " + baris[0]]
@@ -1532,8 +1532,8 @@ def adb_baris_layar(st):
     else:
         # Langkah selalu di atas. File dan Status ada di bawah langkah, setelah zip dipilih.
         keluar += adb_baris_judul_langkah(label)
-        for nomor, teks in enumerate(adb_langkah_pasang(st), 1):
-            keluar += adb_teks_langkah(str(nomor), teks)
+        for teks in adb_langkah_pasang(st):
+            keluar += adb_teks_langkah("→", teks)
         if st.zip_name:
             keluar.append(garis_abu_str())
             keluar += adb_baris_file(st)
