@@ -24,7 +24,7 @@ cd ~ && python3 flashmate-tool/flashmate.py
 
 ## Yang dibutuhkan
 
-- [Termux](https://github.com/termux/termux-app/releases) dan [Termux:API](https://github.com/termux/termux-api/releases), dipasang dari sumber yang sama.
+- [Termux](https://github.com/termux/termux-app) dan [Termux:API](https://github.com/termux/termux-api), dipasang dari sumber yang sama.
 - Izin penyimpanan untuk Termux, diminta saat perintah awal.
 - Untuk FLASH FASTBOOT ROM dan FLASH FILE IMG: hp target dalam mode fastboot, kabel OTG, dan hanya hp target yang tersambung lewat USB.
 - Untuk ADB SIDELOAD: hp target dalam recovery dengan menu Apply from ADB, kabel OTG, dan hanya hp target yang tersambung lewat USB.
