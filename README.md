@@ -1,6 +1,6 @@
 # Flashmate-Tool
 
-Versi Termux dari Flashmate. Menu yang sudah dibuat: FLASH FASTBOOT ROM, FLASH FILE IMG, ADB SIDELOAD, dan KIRIM FILE.
+Versi Termux dari Flashmate. Menu yang sudah dibuat: FLASH FASTBOOT ROM, FLASH FILE IMG, ADB SIDELOAD, KIRIM FILE, dan FLASH ROM PORT.
 
 ## Perintah awal
 
@@ -26,7 +26,7 @@ cd ~ && python3 flashmate-tool/flashmate.py
 
 - [Termux](https://github.com/termux/termux-app) dan [Termux:API](https://github.com/termux/termux-api), dipasang dari sumber yang sama.
 - Izin penyimpanan untuk Termux, diminta saat perintah awal.
-- Untuk FLASH FASTBOOT ROM dan FLASH FILE IMG: hp target dalam mode fastboot, kabel OTG, dan hanya hp target yang tersambung lewat USB.
+- Untuk FLASH FASTBOOT ROM, FLASH FILE IMG, dan FLASH ROM PORT: hp target dalam mode fastboot, kabel OTG, dan hanya hp target yang tersambung lewat USB.
 - Untuk ADB SIDELOAD: hp target dalam recovery dengan menu Apply from ADB, kabel OTG, dan hanya hp target yang tersambung lewat USB.
 - Untuk KIRIM FILE: hp penerima dengan USB debugging aktif (Opsi pengembang), kabel OTG (kabel data) dari hp penerima ke hp ini, dan file yang mau dikirim ada di folder Download hp ini.
 
@@ -36,6 +36,7 @@ cd ~ && python3 flashmate-tool/flashmate.py
 - II. FLASH FILE IMG: CEK FASTBOOT untuk memeriksa hp dalam mode fastboot, NAMA PARTISI untuk memilih partisi tujuan (boot, init_boot, vendor_boot, recovery, atau ketik sendiri), PILIH FILE .IMG untuk memilih file dari penyimpanan HP (hanya file di penyimpanan utama dan di dalam folder teratas; folder yang lebih dalam tidak ditampilkan), lalu JALANKAN. JALANKAN minta konfirmasi y/n. Partisi yang punya slot ditulis ke slot aktif, dan file yang lebih besar dari partisi dibatalkan. Log tampil di layar saja dan tidak disimpan ke file.
 - III. ADB SIDELOAD: CEK ADB SIDELOAD untuk memeriksa hp, PILIH FILE ZIP untuk memilih zip dari penyimpanan HP, lalu JALANKAN untuk mengirim zip. Log tampil di layar saja dan tidak disimpan ke file.
 - IV. KIRIM FILE: CEK PERANGKAT ADB untuk memeriksa hp penerima dan meminta izin USB. Setelah hp siap, file di folder Download tampil dengan nomornya. Ketik nomor file lalu Enter, dan file langsung dikirim tanpa tombol JALANKAN. Banyak file bisa dipilih sekaligus dengan memisahkan nomor dengan koma atau spasi, misalnya 1,3. Nama file juga bisa diketik. Ctrl+C membatalkan file yang sedang dikirim, dan file berikutnya dalam daftar tetap dikirim. File masuk ke /sdcard/Download di hp penerima. Log adb disimpan di ~/.config/flashmate-tool/log/kirim-file-log.txt.
+- V. FLASH ROM PORT: CEK FASTBOOT untuk memeriksa hp dalam mode fastboot, PILIH FOLDER ROM untuk memilih folder ROM dari penyimpanan HP (folder yang berisi folder images dan flash_all.sh), lalu JALANKAN. JALANKAN langsung mulai flash tanpa y/n. Langkah flash dibaca dari flash_all.sh yang dipilih. Tidak ada pemeriksaan antirollback, file, dan CRC, jadi pastikan paket port memang untuk hp ini. Script port menghapus data pengguna, jadi cadangkan data dulu. Detail langkah dicatat di ~/.config/flashmate-tool/usb.log.
 - 0. Keluar: keluar dari Flashmate.
 
 ## Kalau ada masalah
