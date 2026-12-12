@@ -2605,8 +2605,10 @@ def kirim_gambar(baris):
         sys.stdout.flush()
 
 
-def kirim_layar_kirim(nama, ukuran, detik, kecepatan):
+def kirim_layar_kirim(nama, ukuran, detik, kecepatan, info):
     baris = kirim_judul()
+    baris += kirim_info_perangkat(info)
+    baris.append(garis_abu_str())
     baris.append(baris_info_kanan("Status", tr("Mengirim")))
     baris.append(baris_info_potong("File", nama))
     baris.append(baris_info_kanan("Waktu", kirim_format_waktu(detik)))
@@ -2630,7 +2632,7 @@ def kirim_pesan_gagal(teks_log):
     return tr("Pengiriman gagal. Cek kabel OTG dan hp penerima, lalu coba lagi.")
 
 
-def kirim_satu_file(nama):
+def kirim_satu_file(nama, info):
     """Mengirim satu file dengan adb push, seperti kirim_file_adb.sh. Layar diperbarui selama adb berjalan.
     Ctrl+C membatalkan file yang sedang dikirim. Mengembalikan KirimHasil."""
     sumber = os.path.join(KIRIM_FOLDER_HP, nama)
@@ -2660,7 +2662,7 @@ def kirim_satu_file(nama):
                         kecepatan = kirim_format_kecepatan((byte - byte_lalu) / 1024 ** 2 / (now - t_lalu))
                         byte_lalu = byte
                     t_lalu = now
-                kirim_gambar(kirim_layar_kirim(nama, ukuran, int(now - mulai), kecepatan))
+                kirim_gambar(kirim_layar_kirim(nama, ukuran, int(now - mulai), kecepatan, info))
                 if selesai:
                     break
                 time.sleep(0.2)
@@ -2788,7 +2790,7 @@ def menu_kirim_file():
                 continue
             pilihan, pesan = kirim_ambil_pilihan(masukan, daftar or [])
             if pilihan:
-                hasil = [kirim_satu_file(nama) for nama in pilihan]
+                hasil = [kirim_satu_file(nama, info) for nama in pilihan]
                 if len(hasil) == 1 and not hasil[0].berhasil:
                     pesan = hasil[0].pesan
                 else:
