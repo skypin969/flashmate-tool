@@ -5,7 +5,7 @@
 # Teks layar mengikuti bahasa perangkat: Indonesia jika bahasa perangkat Indonesia, selain itu English.
 
 LOG="$HOME/flashmate-setup.log"
-JUMLAH=7
+JUMLAH=8
 # Berapa berkas paket yang diunduh bersamaan sebelum pkg memasangnya (lihat unduh_paralel).
 UNDUH_PARALEL=4
 # ukur_lebar: lebar tampilan tetap 52 kolom untuk semua layar. Kalau layar HP lebih sempit,
@@ -72,7 +72,8 @@ label() {
     4) t "Pasang python & libusb" "Install python & libusb" ;;
     5) t "Pasang numpy" "Install numpy" ;;
     6) t "Pasang pyusb" "Install pyusb" ;;
-    7) t "Pasang font JetBrainsMono" "Install JetBrainsMono font" ;;
+    7) t "Pasang adb & fastboot" "Install adb & fastboot" ;;
+    8) t "Pasang font JetBrainsMono" "Install JetBrainsMono font" ;;
   esac
 }
 
@@ -173,7 +174,7 @@ gambar() {
   if [ "$mode" = jalan ]; then
     case "$aktif" in
       2|3|4|5) persen=$(persen_pkg) ;;
-      7) persen=$(persen_font) ;;
+      8) persen=$(persen_font) ;;
     esac
   fi
   frac=${persen:-0}
@@ -188,7 +189,7 @@ gambar() {
   i=1
   while [ "$i" -le "$JUMLAH" ]; do
     teks=$(label "$i")
-    if { [ "$i" -eq 5 ] && [ "${NUMPY_DILEWATI:-0}" = 1 ]; } || { [ "$i" -eq 7 ] && [ "${FONT_DILEWATI:-0}" = 1 ]; }; then
+    if { [ "$i" -eq 5 ] && [ "${NUMPY_DILEWATI:-0}" = 1 ]; } || { [ "$i" -eq 8 ] && [ "${FONT_DILEWATI:-0}" = 1 ]; }; then
       tanda="${ORANYE}[!!]${RESET}"
       isi="${PUTIH}${teks}${RESET}"
       kanan_teks=$(t dilewati skipped)
@@ -254,7 +255,7 @@ gambar() {
   case "$mode" in
     jalan)
       printf " ${ORANYE_REDUP}$(t "Log lengkap: ~/flashmate-setup.log" "Full log: ~/flashmate-setup.log")${RESET}\033[K\n"
-      if [ "$aktif" -eq 7 ] && [ -s "$HOME/.flashmate-coba" ]; then
+      if [ "$aktif" -eq 8 ] && [ -s "$HOME/.flashmate-coba" ]; then
         n=$(cat "$HOME/.flashmate-coba")
         printf " ${ORANYE_REDUP}$(t "Koneksi putus, mencoba lagi $n dari $FONT_COBA." "Connection lost, retrying $n of $FONT_COBA.")${RESET}\033[K\n"
       fi
@@ -359,6 +360,20 @@ langkah_pyusb() {
   pip install pyusb
 }
 
+# langkah_adb: adb dan fastboot dari repo termux-adb (nohajc), sama seperti SKYTOOL. Dipakai menu KIRIM FILE.
+langkah_adb() {
+  if [ ! -f "$PREFIX/etc/apt/sources.list.d/termux-adb.list" ]; then
+    mkdir -p "$PREFIX/etc/apt/sources.list.d" || return 1
+    echo "deb https://nohajc.github.io termux extras" > "$PREFIX/etc/apt/sources.list.d/termux-adb.list"
+    mkdir -p "$PREFIX/etc/apt/trusted.gpg.d" || return 1
+    curl -fsSL -o "$PREFIX/etc/apt/trusted.gpg.d/nohajc.gpg" https://nohajc.github.io/nohajc.gpg || return 1
+    yes | apt update
+  fi
+  apt-get install -y $OPSI termux-adb || return 1
+  ln -sf "$PREFIX/bin/termux-fastboot" "$PREFIX/bin/fastboot"
+  ln -sf "$PREFIX/bin/termux-adb" "$PREFIX/bin/adb"
+}
+
 # langkah_font: ambil satu file font dari zip lewat fontunduh.py (sekitar 1,5 MB, bukan 134 MB).
 # Dicoba sampai FONT_COBA kali. Kalau semua gagal, fungsi ini gagal dan font dilewati.
 FONT_COBA=5
@@ -391,7 +406,7 @@ langkah_font() {
 
 # jalankan_font: kalau semua percobaan gagal, font dilewati dan pemasangan tetap dianggap selesai.
 jalankan_font() {
-  if ! jalankan 7 langkah_font; then
+  if ! jalankan 8 langkah_font; then
     FONT_DILEWATI=1
   fi
 }
@@ -423,7 +438,8 @@ gambar 5 jalan 0
 siapkan_pkg python-numpy
 jalankan_numpy
 jalankan 6 langkah_pyusb || gagal 6
+jalankan 7 langkah_adb || gagal 7
 jalankan_font
-gambar 8 selesai
+gambar 9 selesai
 read -r _
 exec python3 "$HOME/flashmate-tool/flashmate.py"
