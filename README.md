@@ -1,6 +1,8 @@
 # Flashmate-Tool
 
-Versi Termux dari Flashmate. Menu yang sudah dibuat: FLASH FASTBOOT ROM, FLASH FILE IMG, ADB SIDELOAD, KIRIM FILE, dan FLASH ROM PORT.
+Flashmate-Tool adalah alat untuk flash ROM, flash file .img, sideload ADB, dan kirim file. Alat ini jalan langsung di Termux di hp, tanpa perlu PC.
+
+Menu yang sudah tersedia: FLASH FASTBOOT ROM, FLASH FILE IMG, ADB SIDELOAD, KIRIM FILE, dan FLASH ROM PORT.
 
 ## Perintah awal
 
