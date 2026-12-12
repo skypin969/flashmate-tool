@@ -426,6 +426,10 @@ EN = {
         'waiting for {label} to process the file... If {label} shows a Yes or No choice, choose No.',
     # ---------- FLASH FILE IMG ----------
     'belum diisi': 'not set yet',
+    'tidak terbaca': 'not readable',
+    'Variabel fastboot (sementara, untuk mencari nama HP):': 'Fastboot variables (temporary, to find the phone name):',
+    'getvar all tidak terbaca: {e}': 'getvar all could not be read: {e}',
+    'Salinan lengkap: {f}': 'Full copy: {f}',
     'CEK HP': 'CHECK DEVICE',
     'NAMA PARTISI': 'PARTITION NAME',
     'PILIH FILE .IMG': 'CHOOSE .IMG FILE',

@@ -54,6 +54,11 @@ class AdbError(FbError):
     """Gagal di protokol ADB atau saat transfer sideload."""
 
 
+def _teks_aman(teks, batas):
+    """Teks dari deskriptor USB: hanya karakter yang bisa dicetak, dipotong ke batas."""
+    return "".join(ch for ch in (teks or "") if ch.isprintable()).strip()[:batas]
+
+
 def codename_dari(banner):
     """Codename dari teks pesan koneksi, misalnya 'device::ro.product.device=...;...'. Kosong jika tidak terbaca."""
     bagian = banner.split("::", 1)[1] if "::" in banner else banner
@@ -210,6 +215,18 @@ class AdbDevice:
         if self.antre:
             return self.antre.pop(0)
         return self._baca_pesan(timeout)
+
+    def identitas_usb(self):
+        """Nama produk dan serial dari deskriptor USB. Hanya membaca. Kosong kalau tidak terbaca."""
+        nama = serial = ""
+        try:
+            if self.dev is not None and self.dev.iProduct:
+                nama = usb.util.get_string(self.dev, self.dev.iProduct) or ""
+            if self.dev is not None and self.dev.iSerialNumber:
+                serial = usb.util.get_string(self.dev, self.dev.iSerialNumber) or ""
+        except (usb.core.USBError, ValueError, AttributeError, NotImplementedError) as e:
+            catat("adb", f"nama/serial USB tidak terbaca: {e}")
+        return _teks_aman(nama, 40), _teks_aman(serial, 32)
 
     # ----- jabat tangan dan sideload -----
 

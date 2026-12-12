@@ -1102,6 +1102,9 @@ class AdbState:
 
     def __init__(self):
         self.codename = ""
+        self.nama = ""          # nama produk dari USB
+        self.serial = ""        # serial dari USB
+        self.dicek = False      # sudah ada hasil dari worker (C atau I)
         self.zip_path = None
         self.zip_name = ""
         self.zip_size = 0
@@ -1401,10 +1404,27 @@ def adb_baris_judul_langkah(label):
     return [INDENT + b for b in textwrap.wrap(teks, lebar_teks(), break_on_hyphens=False) or [""]]
 
 
+def adb_info_nilai(st, nilai):
+    """Nilai info perangkat: belum dicek sebelum CEK, tidak terbaca kalau kosong setelah CEK."""
+    if not st.dicek:
+        return tr("belum dicek")
+    return nilai or tr("tidak terbaca")
+
+
+def adb_baris_info(st):
+    """Blok info perangkat: Perangkat (nama dari USB), Codename (dari hp), Serial (dari USB)."""
+    return [baris_info_kanan("Perangkat", adb_info_nilai(st, st.nama)),
+            baris_info_kanan("Codename", adb_info_nilai(st, st.codename)),
+            baris_info_kanan("Serial", adb_info_nilai(st, st.serial))]
+
+
 def adb_baris_layar(st):
-    """Bagian layar di atas prompt Pilih. Sebelum kirim (A) atau sesudah kirim (B), sesuai keadaan st.sent."""
+    """Bagian layar di atas prompt Pilih. File dan Status hanya tampil setelah zip dipilih (sebelum kirim),
+    atau selalu tampil sesudah kirim (B). st.sent menentukan keadaannya."""
     label = label_perangkat(st)
     keluar = adb_judul()
+    keluar += adb_baris_info(st)
+    keluar.append(garis_abu_str())
     if st.sent:
         keluar += adb_baris_file(st)
         keluar.append(baris_info_kanan("Status", tr("Selesai")))
@@ -1415,10 +1435,10 @@ def adb_baris_layar(st):
         for label_baris, isi, sorot in adb_baris_selesai(st):
             keluar += adb_teks_baris_selesai(label_baris, isi, sorot)
     else:
-        keluar.append(baris_info_kanan("Perangkat ADB", st.codename or tr("belum dicek")))
-        keluar += adb_baris_file(st)
-        keluar.append(baris_info_kanan("Status", tr("belum dikirim")))
-        keluar.append(garis_abu_str())
+        if st.zip_name:
+            keluar += adb_baris_file(st)
+            keluar.append(baris_info_kanan("Status", tr("belum dikirim")))
+            keluar.append(garis_abu_str())
         keluar += adb_baris_judul_langkah(label)
         for nomor, teks in enumerate(adb_langkah_pasang(st), 1):
             keluar += adb_teks_langkah(str(nomor), teks)
@@ -1568,6 +1588,15 @@ def _jalankan_adb(st, baris_log, args, kirim=False):
     def tangani(kode, isi):
         if kode == "C":
             st.codename = isi.strip()
+            st.dicek = True
+        elif kode == "I":
+            try:
+                d = json.loads(isi)
+            except ValueError:
+                d = {}
+            st.nama = str(d.get("nama", "")).strip() if isinstance(d, dict) else ""
+            st.serial = str(d.get("serial", "")).strip() if isinstance(d, dict) else ""
+            st.dicek = True
         elif kode == "S":
             if kirim and st.mulai_kirim is None:
                 st.mulai_kirim = time.monotonic()
@@ -1736,10 +1765,18 @@ def img_baris_layar(st):
                                  ("0", tr("Kembali"))])
         return keluar
     keluar = img_judul("FLASH FILE IMG")
-    keluar.append(baris_info_kanan("Perangkat", st.target["product"] if st.target else tr("belum dicek")))
-    keluar.append(baris_info_kanan("Nama partisi", st.partisi or tr("belum diisi")))
-    keluar += img_baris_file(st)
+    t = st.target
+    keluar.append(baris_info_kanan("Perangkat", (t.get("nama") or tr("tidak terbaca")) if t else tr("belum dicek")))
+    keluar.append(baris_info_kanan("Codename", t["product"] if t else tr("belum dicek")))
+    keluar.append(baris_info_kanan("Serial", t["serial"] if t else tr("belum dicek")))
     keluar.append(garis_abu_str())
+    # Nama partisi dan File hanya tampil setelah dipilih.
+    if st.partisi:
+        keluar.append(baris_info_kanan("Nama partisi", st.partisi))
+    if st.file_name:
+        keluar += img_baris_file(st)
+    if st.partisi or st.file_name:
+        keluar.append(garis_abu_str())
     keluar += img_menu_teks([("1", tr("CEK HP")), ("2", tr("NAMA PARTISI")), ("3", tr("PILIH FILE .IMG")),
                              ("4", tr("JALANKAN")), ("0", tr("Kembali"))])
     return keluar
@@ -2085,7 +2122,7 @@ def adb_teks_selesai(nama, label):
 def worker_adb(args):
     """Dijalankan di dalam termux-usb: cek hp atau kirim zip lewat ADB sideload.
     Argumen: mode, jalur FIFO, dan (untuk kirim) jalur zip. Baris untuk layar dikirim lewat FIFO, satu per baris:
-    M (mulai), C codename, S status, G gagal, E ok atau gagal. Tidak ada berkas log."""
+    M (mulai), C codename, I nama dan serial (JSON), S status, G gagal, E ok atau gagal. Tidak ada berkas log."""
     mode, jalur = args[0], args[1]
     try:
         tulis = open(jalur, "w", encoding="utf-8", buffering=1)
@@ -2112,6 +2149,8 @@ def worker_adb(args):
         try:
             codename = dev.connect()
             kirim("C", codename)
+            nama_usb, serial_usb = dev.identitas_usb()
+            kirim("I", json.dumps({"nama": nama_usb, "serial": serial_usb}))
             if mode == "adb-cek":
                 kirim("E", "ok")
                 return 0
@@ -2231,6 +2270,22 @@ def img_pastikan_sama(dev, product, serial):
                          "Pilih 1 (CEK HP) lagi, lalu jalankan ulang."))
 
 
+# Variabel fastboot yang berisi nama HP. None = belum ketemu. Diisi setelah hasil probe getvar:all terbaca.
+FB_VAR_NAMA_HP = None
+# SEMENTARA: getvar:all ditampilkan di log CEK HP dan disalin lengkap ke file ini. Hapus setelah nama HP ketemu.
+GETVAR_SEMUA_FILE = os.path.join(os.path.dirname(TARGET_FILE), "getvar_semua.txt")
+
+
+def _simpan_getvar_semua(baris):
+    try:
+        os.makedirs(os.path.dirname(GETVAR_SEMUA_FILE), exist_ok=True)
+        with open(GETVAR_SEMUA_FILE, "w", encoding="utf-8") as f:
+            f.write("\n".join(baris) + "\n")
+        return True
+    except OSError:
+        return False
+
+
 def _img_cek(fb, kirim):
     fb.batas_perintah = fbusb.BATAS_CEK_MS
     try:
@@ -2243,8 +2298,24 @@ def _img_cek(fb, kirim):
         kirim("G", tr("Codename atau serial tidak terbaca. Flash diblokir."))
         kirim("E", "gagal")
         return 1
+    # SEMENTARA: hanya membaca. Semua variabel fastboot ditampilkan untuk mencari nama HP.
+    kirim("L", tr("Variabel fastboot (sementara, untuk mencari nama HP):"))
+    try:
+        fb.cmd("getvar:all")
+        semua = list(getattr(fb, "info", []))
+    except fbusb.FbError as e:
+        semua = []
+        kirim("L", tr("getvar all tidak terbaca: {e}", e=e))
+    for baris in semua:
+        kirim("L", baris)
+    if semua:
+        kirim("L", tr("Salinan lengkap: {f}", f=GETVAR_SEMUA_FILE))
+        _simpan_getvar_semua(semua)
+    nama = ""
+    if FB_VAR_NAMA_HP:
+        nama = (fb.getvar(FB_VAR_NAMA_HP) or "").strip()
     simpan_target(dev)
-    kirim("T", json.dumps({"product": dev.product, "serial": dev.serial}))
+    kirim("T", json.dumps({"product": dev.product, "serial": dev.serial, "nama": nama}))
     kirim("E", "ok")
     return 0
 

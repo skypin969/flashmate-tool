@@ -131,6 +131,7 @@ class Fastboot:
         self.dev = dev
         self.num = intf.bInterfaceNumber
         self.batas_perintah = READ_TIMEOUT
+        self.info = []  # baris INFO dari perintah terakhir (dipakai getvar:all)
         self.ep_in = usb.util.find_descriptor(intf, custom_match=_bulk(usb.util.ENDPOINT_IN))
         self.ep_out = usb.util.find_descriptor(intf, custom_match=_bulk(usb.util.ENDPOINT_OUT))
         if self.ep_in is None or self.ep_out is None:
@@ -176,6 +177,7 @@ class Fastboot:
                 raise FbError(tr("Tidak ada respon dari perangkat (timeout atau USB putus).")) from e
             s = raw.decode("ascii", "replace")
             if s.startswith("INFO"):
+                self.info.append(s[4:].strip())
                 continue
             if s.startswith("OKAY"):
                 return FbResp("OKAY", s[4:])
@@ -192,6 +194,7 @@ class Fastboot:
     def cmd(self, text, timeout=None):
         if timeout is None:
             timeout = self.batas_perintah
+        self.info = []
         catat("fb", f"kirim {text}")
         self._write(text)
         r = self._read_resp(timeout)
