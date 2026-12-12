@@ -1831,11 +1831,11 @@ def img_baris_perangkat(t):
 
 
 def img_baris_status(teks):
-    """Baris Status di atas hasil: "Status" abu-abu di kiri, hasilnya (Berhasil atau Gagal) oranye di kanan."""
+    """Baris Status di atas hasil: "Status" abu-abu di kiri, hasilnya (Berhasil atau Gagal) putih tebal di kanan."""
     lebar = lebar_teks()
     kiri = tr("Status")
     kanan = potong_kanan(teks, lebar - len(kiri) - 1)
-    return [INDENT + warna(kiri, ABU_TEKS) + " " * (lebar - len(kiri) - len(kanan)) + warna(kanan, ORANYE)]
+    return [INDENT + warna(kiri, ABU_TEKS) + " " * (lebar - len(kiri) - len(kanan)) + warna(kanan, TEBAL)]
 
 
 def img_baris_layar(st):
@@ -2052,7 +2052,7 @@ def img_popup_konfirmasi(st):
     """Popup konfirmasi sebelum flash, sesuai mockup yang disetujui. Layar dikosongkan, lalu kartu ditulis
     di tengah layar: apa yang akan ditulis dan peringatannya. Jawaban y atau n diketik di bawah kartu."""
     lebar = lebar_teks()
-    # Judul FLASH FILE IMG tetap di atas (dua baris). Kartu di bawahnya, di tengah sisa layar.
+    # Judul FLASH FILE IMG tetap di atas (dua baris). Kartu langsung di bawahnya, tanpa baris kosong.
     judul = img_judul("FLASH FILE IMG")
     isi = img_baris_perangkat(st.target) + [garis_abu_str()]
     for b in textwrap.wrap(tr("Flash {f} ke partisi {p} di hp {c}?", f=st.file_name, p=st.partisi,
@@ -2064,9 +2064,8 @@ def img_popup_konfirmasi(st):
             isi.append(INDENT + warna(b, ABU_TEKS))
         isi.append("")
     isi.append(garis_oranye_str())
-    atas = max((tinggi_layar() - len(judul) - len(isi) - 1) // 2, 0)
     bersihkan_layar()
-    print("\n".join(judul + [""] * atas + isi))
+    print("\n".join(judul + isi))
 
 
 def aksi_jalankan_img(st):
