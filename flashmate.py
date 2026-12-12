@@ -1518,13 +1518,12 @@ def adb_baris_layar(st):
     keluar += adb_baris_info(st)
     keluar.append(garis_abu_str())
     if st.sent:
-        # Zip Terkirim di bawah info perangkat. File dan Status pindah ke bawah langkah, sama seperti saat kirim.
-        keluar.append(INDENT + warna(tr("Zip Terkirim"), ORANYE))
-        keluar.append(garis_abu_str())
+        # Langkah di atas. Zip Terkirim di bawah langkah, satu kotak dengan File dan Status (tanpa garis di antaranya).
         keluar += adb_baris_judul_langkah(label)
         for label_baris, isi, sorot in adb_baris_selesai(st):
             keluar += adb_teks_baris_selesai(label_baris, isi, sorot)
         keluar.append(garis_abu_str())
+        keluar.append(INDENT + warna(tr("Zip Terkirim"), ORANYE))
         keluar += adb_baris_file(st)
         keluar.append(baris_info_kanan("Status", tr("Selesai")))
     else:
