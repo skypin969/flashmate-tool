@@ -2744,7 +2744,8 @@ def _jalankan_perintah(args, cetak, st=None):
                 # Hanya untuk cek hp: pesan "pilih 1" berlaku di sini. Saat flash, pesan biasa yang dipakai.
                 cetak(pesan_hp_diam())
                 return 1
-            simpan_target(dev, nama_pasar.nama_untuk(dev.product))
+            slot = baca_slot(fb)
+            simpan_target(dev, nama_pasar.nama_untuk(dev.product), slot)
             return 0
         if args[:1] == ["rom-run"] and len(args) == 6:
             return _flash_worker(fb, args, cetak, st)
