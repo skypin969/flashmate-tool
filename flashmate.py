@@ -1778,6 +1778,30 @@ def img_baris_file(st):
     return keluar
 
 
+def img_langkah(st):
+    """Langkah FILE IMG sekarang. Menu hanya menampilkan langkah berikutnya, sesuai urutan di layar."""
+    if st.hasil:
+        return "hasil"
+    if not st.target:
+        return "cek"
+    if not st.partisi:
+        return "partisi"
+    if not st.file_path:
+        return "file"
+    return "jalankan"
+
+
+IMG_MENU_LANGKAH = {"cek": "CEK HP", "partisi": "NAMA PARTISI", "file": "PILIH FILE .IMG", "jalankan": "JALANKAN"}
+
+
+def img_menu_aktif(st):
+    """Pilihan menu untuk langkah sekarang. Setelah flash selesai hanya 1 dan 2. Di langkah lain 0 KELUAR ke menu utama."""
+    langkah = img_langkah(st)
+    if langkah == "hasil":
+        return [("1", tr("FLASH FILE LAIN")), ("2", tr("REBOOT PERANGKAT"))]
+    return [("1", tr(IMG_MENU_LANGKAH[langkah])), ("0", tr("KELUAR"))]
+
+
 def img_baris_layar(st):
     """Bagian layar di atas prompt Pilih. Sebelum flash, atau sesudah flash berhasil (st.hasil)."""
     if st.hasil:
@@ -1788,8 +1812,7 @@ def img_baris_layar(st):
         keluar.append(baris_info_kanan("Slot aktif", slot or tr("tidak ada")))
         keluar += img_baris_file(st)
         keluar.append(garis_abu_str())
-        keluar += img_menu_teks([("1", tr("FLASH FILE LAIN")), ("2", tr("REBOOT PERANGKAT")),
-                                 ("0", tr("Kembali"))])
+        keluar += img_menu_teks(img_menu_aktif(st))
         return keluar
     keluar = img_judul("FLASH FILE IMG")
     t = st.target
@@ -1807,8 +1830,7 @@ def img_baris_layar(st):
     if st.gagal:
         keluar += img_baris_gagal(st.gagal)
         keluar.append(garis_abu_str())
-    keluar += img_menu_teks([("1", tr("CEK HP")), ("2", tr("NAMA PARTISI")), ("3", tr("PILIH FILE .IMG")),
-                             ("4", tr("JALANKAN")), ("0", tr("Kembali"))])
+    keluar += img_menu_teks(img_menu_aktif(st))
     return keluar
 
 
@@ -2057,10 +2079,17 @@ def _lokasi_usb_log():
     return fbusb.USB_LOG.replace(os.path.expanduser("~"), "~", 1)
 
 
-def aksi_reboot_img(st, baris_log):
+def aksi_reboot_img(st):
+    """REBOOT PERANGKAT. Kalau perintah reboot terkirim, layar langsung kembali ke menu utama.
+    Kalau gagal, pesannya tetap tampil sampai Enter ditekan."""
+    atas = img_baris_layar(st)
+    bersihkan_layar()
+    print("\n".join(atas))
+    baris_log = len(atas) + 2
     adb_tambah_log(st, f"== {tr('REBOOT PERANGKAT')} ==", "J")
     adb_tulis_log(st, baris_log)
-    _jalankan_img(st, baris_log, ["img-reboot"])
+    if _jalankan_img(st, baris_log, ["img-reboot"]) != "ok":
+        jeda()
 
 
 def img_reset_berkas(st):
@@ -2075,7 +2104,7 @@ def img_reset_berkas(st):
 
 
 def menu_flash_img():
-    """Layar FLASH FILE IMG. 0 kembali ke menu utama."""
+    """Layar FLASH FILE IMG. Menu hanya menampilkan langkah berikutnya. 0 KELUAR kembali ke menu utama."""
     st = ImgState()
     # Begitu layar dibuka, hp langsung dicek (seperti FLASH FASTBOOT ROM). Hasilnya masuk log, tanpa menekan 1.
     atas = img_baris_layar(st)
@@ -2086,28 +2115,31 @@ def menu_flash_img():
         bersihkan_layar()
         atas = img_baris_layar(st)
         print("\n".join(atas))
+        pilihan = img_menu_aktif(st)
         pilih = adb_pilih(st, len(atas))
-        if pilih in ("", "0"):
+        if pilih == "" or (pilih == "0" and any(nomor == "0" for nomor, _ in pilihan)):
             return
         # Prompt ada di baris len(atas)+1, jadi kotak log mulai di baris len(atas)+2.
         baris_log = len(atas) + 2
-        if st.hasil:
+        langkah = img_langkah(st)
+        if langkah == "hasil":
             if pilih == "1":
                 img_reset_berkas(st)
             elif pilih == "2":
-                aksi_reboot_img(st, baris_log)
+                aksi_reboot_img(st)
+                return
             else:
                 adb_tambah_log(st, tr("Pilihan tidak ada."))
-        elif pilih == "1":
-            aksi_cek_img(st, baris_log)
-        elif pilih == "2":
-            pilih_partisi_img(st)
-        elif pilih == "3":
-            pilih_file_img(st)
-        elif pilih == "4":
-            aksi_jalankan_img(st)
-        else:
+        elif pilih != "1":
             adb_tambah_log(st, tr("Pilihan tidak ada."))
+        elif langkah == "cek":
+            aksi_cek_img(st, baris_log)
+        elif langkah == "partisi":
+            pilih_partisi_img(st)
+        elif langkah == "file":
+            pilih_file_img(st)
+        else:
+            aksi_jalankan_img(st)
 
 
 MENU_UTAMA = [

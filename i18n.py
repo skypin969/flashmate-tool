@@ -74,6 +74,7 @@ EN = {
         "Type FLASH for real flash (type anything else to cancel): ",
     "Flash dibatalkan.": "Flash cancelled.",
     "GAGAL": "FAILED",
+    "KELUAR": "EXIT",
     "Alasan": "Reason",
     "Pilih 4 (JALANKAN) untuk coba lagi.": "Choose 4 (RUN) to try again.",
     "Kalau partisi ini punya slot A dan B, file hanya ditulis ke slot yang sedang dipakai hp "
