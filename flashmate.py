@@ -21,6 +21,7 @@ import i18n
 from i18n import tr
 import adbsideload
 import fbusb
+import nama_pasar
 import romplan
 import sparse
 import verify
@@ -937,7 +938,7 @@ def periksa_folder(state, jalur):
 
 
 def simpan_target(dev, nama=""):
-    """Dipanggil worker setelah hp terbaca: codename, serial, dan nama produk USB disimpan supaya menu bisa menampilkannya."""
+    """Dipanggil worker setelah hp terbaca: codename, serial, dan nama pasar disimpan supaya menu bisa menampilkannya."""
     try:
         os.makedirs(os.path.dirname(TARGET_FILE), exist_ok=True)
         with open(TARGET_FILE, "w", encoding="utf-8") as f:
@@ -2170,8 +2171,9 @@ def worker_adb(args):
         try:
             codename = dev.connect()
             kirim("C", codename)
-            nama_usb, serial_usb = dev.identitas_usb()
-            kirim("I", json.dumps({"nama": nama_usb, "serial": serial_usb}))
+            _, serial_usb = dev.identitas_usb()
+            nama_hp = nama_pasar.nama_untuk(codename)
+            kirim("I", json.dumps({"nama": nama_hp, "serial": serial_usb}))
             if mode == "adb-cek":
                 kirim("E", "ok")
                 return 0
@@ -2303,7 +2305,7 @@ def _img_cek(fb, kirim):
         kirim("G", tr("Codename atau serial tidak terbaca. Flash diblokir."))
         kirim("E", "gagal")
         return 1
-    nama = fbusb.nama_usb(fb.dev)
+    nama = nama_pasar.nama_untuk(dev.product)
     simpan_target(dev, nama)
     kirim("T", json.dumps({"product": dev.product, "serial": dev.serial, "nama": nama}))
     kirim("E", "ok")
@@ -2485,7 +2487,7 @@ def _jalankan_perintah(args, cetak, st=None):
                 # Hanya untuk cek hp: pesan "pilih 2" berlaku di sini. Saat flash, pesan biasa yang dipakai.
                 cetak(pesan_hp_diam())
                 return 1
-            simpan_target(dev, fbusb.nama_usb(fb.dev))
+            simpan_target(dev, nama_pasar.nama_untuk(dev.product))
             return 0
         if args[:1] == ["rom-run"] and len(args) == 6:
             return _flash_worker(fb, args, cetak, st)
