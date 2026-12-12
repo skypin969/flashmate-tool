@@ -9,10 +9,12 @@ Jalankan perintah ini di Termux. Perintah ini memperbarui paket Termux, memasang
 Perintah ini harus dijalankan dalam kondisi ada internet. Pastikan Wi-Fi atau data sudah menyala. Kalau berhenti karena internet putus, nyalakan internet lalu jalankan lagi perintah yang sama.
 
 ```
-cd ~ && (command -v curl >/dev/null 2>&1 || (printf 'deb https://packages-cf.termux.dev/apt/termux-main stable main\n' > "$PREFIX/etc/apt/sources.list" && pkg update -y && pkg install -y -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef curl)) && curl -fsSL -o setup-flashmate.sh https://raw.githubusercontent.com/skypin969/flashmate-tool/main/setup.sh && sh setup-flashmate.sh
+cd ~ && (command -v curl >/dev/null 2>&1 || (printf 'deb https://packages-cf.termux.dev/apt/termux-main stable main\n' > "$PREFIX/etc/apt/sources.list" && pkg update -y && pkg install -y -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef curl)) &&
+curl -fsSL -o setup-flashmate.sh https://raw.githubusercontent.com/skypin969/flashmate-tool/main/setup.sh &&
+sh setup-flashmate.sh
 ```
 
-Untuk cek koneksi USB ke hp dalam mode fastboot, jalankan `cd ~ && python3 flashmate-tool/cek_usb.py`. Setelah dicoba di hp, kirim ke sini hasil yang tampil di Termux, atau tulis "selesai" jika tidak ada error.
+Untuk cek koneksi USB ke hp dalam mode fastboot, jalankan `cd ~ && python3 flashmate-tool/cek_usb.py`.
 
 ## Masuk ke menu
 
@@ -32,12 +34,12 @@ cd ~ && python3 flashmate-tool/flashmate.py
 
 ## Menu
 
-- I. FLASH FASTBOOT ROM: CEK FASTBOOT untuk memeriksa hp dalam mode fastboot, PILIH FOLDER ROM untuk memilih folder ROM dari penyimpanan HP (folder yang berisi folder images dan flash_all.sh; file diperiksa otomatis), lalu JALANKAN. JALANKAN minta konfirmasi y/n. Kalau flash gagal, log disimpan di ~/.config/flashmate-tool/log/flashmate-log-terakhir.txt.
-- II. FLASH FILE IMG: CEK FASTBOOT untuk memeriksa hp dalam mode fastboot, NAMA PARTISI untuk memilih partisi tujuan (boot, init_boot, vendor_boot, recovery, atau ketik sendiri), PILIH FILE .IMG untuk memilih file dari penyimpanan HP (hanya file di penyimpanan utama dan di dalam folder teratas; folder yang lebih dalam tidak ditampilkan), lalu JALANKAN. JALANKAN minta konfirmasi y/n. Partisi yang punya slot ditulis ke slot aktif, dan file yang lebih besar dari partisi dibatalkan. Log tampil di layar saja dan tidak disimpan ke file.
-- III. ADB SIDELOAD: CEK ADB SIDELOAD untuk memeriksa hp, PILIH FILE ZIP untuk memilih zip dari penyimpanan HP, lalu JALANKAN untuk mengirim zip. Log tampil di layar saja dan tidak disimpan ke file.
-- IV. KIRIM FILE: CEK PERANGKAT ADB untuk memeriksa hp penerima dan meminta izin USB. Setelah hp siap, file di folder Download tampil dengan nomornya. Ketik nomor file lalu Enter, dan file langsung dikirim tanpa tombol JALANKAN. Banyak file bisa dipilih sekaligus dengan memisahkan nomor dengan koma atau spasi, misalnya 1,3. Nama file juga bisa diketik. Ctrl+C membatalkan file yang sedang dikirim, dan file berikutnya dalam daftar tetap dikirim. File masuk ke /sdcard/Download di hp penerima. Log adb disimpan di ~/.config/flashmate-tool/log/kirim-file-log.txt.
-- V. FLASH ROM PORT: CEK FASTBOOT untuk memeriksa hp dalam mode fastboot, PILIH FOLDER ROM untuk memilih folder ROM dari penyimpanan HP (folder yang berisi folder images dan flash_all.sh), lalu JALANKAN. JALANKAN langsung mulai flash tanpa y/n. Langkah flash dibaca dari flash_all.sh yang dipilih. Tidak ada pemeriksaan antirollback, file, dan CRC, jadi pastikan paket port memang untuk hp ini. Script port menghapus data pengguna, jadi cadangkan data dulu. Detail langkah dicatat di ~/.config/flashmate-tool/usb.log.
-- 0. Keluar: keluar dari Flashmate.
+- **1.** FLASH FASTBOOT ROM: CEK FASTBOOT untuk memeriksa hp dalam mode fastboot, PILIH FOLDER ROM untuk memilih folder ROM dari penyimpanan HP (folder yang berisi folder images dan flash_all.sh; file diperiksa otomatis), lalu JALANKAN. JALANKAN minta konfirmasi y/n. Kalau flash gagal, log disimpan di ~/.config/flashmate-tool/log/flashmate-log-terakhir.txt. Kalau flash berhasil, log tidak disimpan.
+- **2.** FLASH FILE IMG: CEK FASTBOOT untuk memeriksa hp dalam mode fastboot, NAMA PARTISI untuk memilih partisi tujuan (boot, init_boot, vendor_boot, recovery, atau ketik sendiri), PILIH FILE .IMG untuk memilih file dari penyimpanan HP. Yang tampil hanya file yang ada langsung di penyimpanan utama, atau langsung di folder pertama, misalnya Download. File di folder yang lebih dalam, misalnya Download/ROM, tidak tampil. Lalu JALANKAN. JALANKAN minta konfirmasi y/n. Untuk slot tertentu, ketik akhiran _a atau _b setelah nama partisi, misalnya boot_a. Tanpa akhiran, file ditulis ke slot aktif. File yang lebih besar dari partisi dibatalkan. Log tampil di layar saja dan tidak disimpan ke file.
+- **3.** ADB SIDELOAD: CEK ADB SIDELOAD untuk memeriksa hp, PILIH FILE ZIP untuk memilih zip dari penyimpanan HP, lalu JALANKAN untuk mengirim zip. Log tampil di layar saja dan tidak disimpan ke file.
+- **4.** KIRIM FILE: CEK PERANGKAT ADB untuk memeriksa hp penerima dan meminta izin USB. Setelah hp siap, file di folder Download tampil dengan nomornya. Ketik nomor file lalu Enter, dan file langsung dikirim tanpa tombol JALANKAN. Banyak file bisa dipilih sekaligus dengan memisahkan nomor dengan koma atau spasi, misalnya 1,3. Nama file juga bisa diketik. Ctrl+C membatalkan file yang sedang dikirim, dan file berikutnya dalam daftar tetap dikirim. File masuk ke /sdcard/Download di hp penerima. Log adb disimpan di ~/.config/flashmate-tool/log/kirim-file-log.txt.
+- **5.** FLASH ROM PORT: CEK FASTBOOT untuk memeriksa hp dalam mode fastboot, PILIH FOLDER ROM untuk memilih folder ROM dari penyimpanan HP (folder yang berisi folder images dan flash_all.sh), lalu JALANKAN. JALANKAN langsung mulai flash tanpa y/n. Langkah flash dibaca dari flash_all.sh yang dipilih. Tidak ada pemeriksaan antirollback, file, dan CRC, jadi pastikan paket port memang untuk hp ini. Script port menghapus data pengguna, jadi cadangkan data dulu. Detail langkah dicatat di ~/.config/flashmate-tool/usb.log.
+- **0.** Keluar: keluar dari Flashmate.
 
 ## Kalau ada masalah
 
