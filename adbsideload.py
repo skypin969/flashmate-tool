@@ -47,11 +47,12 @@ SIDE_BLOCK_CEPAT = 256 * 1024
 # Blok 1 MB dicoba dulu (lebih sedikit permintaan lagi). Kalau hp menolak, dicoba 256 KB, lalu 64 KB.
 SIDE_BLOCK_1MB = 1024 * 1024
 SIDE_BLOK_COBA = (SIDE_BLOCK_1MB, SIDE_BLOCK_CEPAT, SIDE_BLOCK)
-# Potongan USB untuk data sideload: 64 KB per panggilan tulis (bukan 16 KB). Kalau USB menolak, turun ke CHUNK.
-ADB_USB_CHUNK = 64 * 1024
-# Jalur async: jumlah transfer bulk keluar yang berjalan sekaligus, dan nilai status "belum selesai".
+# Potongan USB untuk data sideload: 16 KB per panggilan tulis, sama dengan Android. Kalau USB menolak, turun ke CHUNK.
+ADB_USB_CHUNK = 16 * 1024
+# Jalur async: batas jumlah transfer bulk keluar yang berjalan sekaligus, sama dengan Android. Satu pesan 256 KB
+# jadi sekitar 17 potongan, sehingga yang berjalan sekaligus biasanya sekitar 17. Nilai status "belum selesai" juga di sini.
 LIBUSB_TRANSFER_BULK = 2
-ASYNC_DEPTH = 4
+ASYNC_DEPTH = 64
 ASYNC_BELUM = 99
 ASYNC_SELESAI_OK = 0
 
@@ -562,6 +563,10 @@ class AdbDevice:
                     self.waktu["baca"] += time.monotonic() - t_baca
                     if len(isi) != n:
                         raise AdbError(tr("Gagal membaca zip pada blok {index}.", index=index))
+                    # Blok berikutnya dibaca di latar belakang selagi blok ini dikirim, sama dengan Android.
+                    berikut_off = offset + n
+                    if berikut_off < size:
+                        berikut = {berikut_off: pengambil.submit(baca_blok, berikut_off, min(blok, size - berikut_off))}
                     self._kirim_blok(remote, isi, max_write=blok)
                     self.waktu["blok"] += 1
                     # Log HP pernah menunjukkan blok terakhir (akhir zip) diminta lebih dulu, jadi yang dihitung
@@ -572,10 +577,6 @@ class AdbDevice:
                         if on_semua_terkirim is not None:
                             on_semua_terkirim()
                     on_progress(offset + n)
-                    # Blok berikutnya dibaca sambil menunggu balasan hp berikutnya.
-                    berikut_off = offset + n
-                    if berikut_off < size:
-                        berikut = {berikut_off: pengambil.submit(baca_blok, berikut_off, min(blok, size - berikut_off))}
                 elif cmd == CMD_CLSE:
                     raise AdbError(tr("Perangkat menutup koneksi sebelum transfer selesai."))
                 elif cmd == CMD_AUTH:

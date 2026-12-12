@@ -1291,7 +1291,7 @@ def adb_baris_log(st):
             keluar.append(INDENT + teks[:lebar_teks()])
             continue
         for b in textwrap.wrap(teks, lebar_teks(), break_on_hyphens=False) or [""]:
-            if jenis == "S":
+            if jenis in ("S", "N"):
                 keluar.append(INDENT + warna(b, ABU_TEKS))
             elif jenis in ("J", "G"):
                 keluar.append(INDENT + warna(b, ORANYE))
@@ -1694,11 +1694,15 @@ def _jalankan_adb(st, baris_log, args, kirim=False):
             st.nama = str(d.get("nama", "")).strip() if isinstance(d, dict) else ""
             st.serial = str(d.get("serial", "")).strip() if isinstance(d, dict) else ""
             st.dicek = True
-        elif kode == "S":
+        elif kode in ("S", "N"):
             if kirim and st.mulai_kirim is None:
                 st.mulai_kirim = time.monotonic()
                 adb_tulis_kirim(st)
-            adb_status_log(st, isi)
+            if kode == "N":
+                # Baris biasa yang tidak diganti (warnanya sama dengan status).
+                adb_tambah_log(st, isi, "N")
+            else:
+                adb_status_log(st, isi)
         elif kode == "G":
             adb_bersih_status(st)
             adb_tambah_log(st, tr("GAGAL: {e}", e=isi), "G")
@@ -2422,21 +2426,16 @@ def worker_adb(args):
             nama = os.path.basename(zip_path)
             label = codename or tr("perangkat")
             size = os.path.getsize(zip_path)
-            kirim("S", tr("Proses mengirim file ke {label}", label=label))
-            ditunggu = [False]
-
-            def semua_terkirim():
-                # Tahap menunggu hanya sekali, saat semua blok unik sudah terkirim (bukan saat blok terakhir diminta).
-                if not ditunggu[0]:
-                    ditunggu[0] = True
-                    kirim("S", adb_teks_tunggu(nama, label))
+            # Baris Proses tetap ada. Teks menunggu sudah tampil sejak awal dan tidak berubah sampai selesai.
+            kirim("N", tr("Proses mengirim file ke {label}", label=label))
+            kirim("S", adb_teks_tunggu(nama, label))
 
             with open(zip_path, "rb") as f:
                 def baca_blok(off, n):
                     f.seek(off)
                     return f.read(n)
 
-                dev.sideload(size, baca_blok, lambda terkirim: None, semua_terkirim)
+                dev.sideload(size, baca_blok, lambda terkirim: None)
             kirim("S", adb_teks_selesai(nama, label))
             kirim("E", "ok")
             return 0
