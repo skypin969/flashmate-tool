@@ -74,7 +74,6 @@ EN = {
         "Type FLASH for real flash (type anything else to cancel): ",
     "Flash dibatalkan.": "Flash cancelled.",
     "GAGAL": "FAILED",
-    "KELUAR": "EXIT",
     "Ukuran": "Size",
     "Alasan": "Reason",
     "Pilih 1 (JALANKAN) untuk coba lagi.": "Choose 1 (RUN) to try again.",
@@ -103,7 +102,7 @@ EN = {
     "Batas kiriman hp": "Phone send limit",
     "Antirollback perangkat": "Device antirollback",
     "Status CRC": "CRC status",
-    "Sambungkan hp, lalu pilih 2 (cek hp).": "Connect the phone, then choose 2 (check phone).",
+    "Sambungkan hp, lalu pilih 2 (CEK FASTBOOT).": "Connect the phone, then choose 2 (CHECK FASTBOOT).",
     "GAGAL: hp dalam mode fastboot tidak ditemukan.": "FAILED: phone not found in fastboot mode.",
     "memeriksa": "checking",
     "Memeriksa file": "Checking files",
@@ -133,7 +132,7 @@ EN = {
     "siap": "ready",
     "Pilih folder ROM": "Select ROM folder",
     "file diperiksa otomatis": "file checked automatically",
-    "Cek hp dalam mode fastboot": "Check phone in fastboot mode",
+    "CEK FASTBOOT": "CHECK FASTBOOT",
     "Jalankan": "Run",
     "Kembali": "Back",
     "KIRIM FILE": "SEND FILE",
@@ -321,10 +320,10 @@ EN = {
         "Folder not found. The previous folder choice was removed. Choose the ROM folder again.",
     "Akses penyimpanan HP belum ada. Jalankan ulang perintah awal, lalu izinkan akses penyimpanan.":
         "Phone storage access is not set up yet. Run the first command again, then allow storage access.",
-    "HP belum dicek. Sambungkan HP dalam mode fastboot, lalu pilih 2 (cek hp).":
-        "Phone not checked yet. Connect the phone in fastboot mode, then choose 2 (check phone).",
-    "Perangkat berbeda dari hasil cek. Flash diblokir. Pilih 2 untuk cek hp lagi, lalu jalankan ulang.":
-        "Device differs from the check result. Flash blocked. Choose 2 to check the phone again, then run again.",
+    "HP belum dicek. Sambungkan HP dalam mode fastboot, lalu pilih 2 (CEK FASTBOOT).":
+        "Phone not checked yet. Connect the phone in fastboot mode, then choose 2 (CHECK FASTBOOT).",
+    "Perangkat berbeda dari hasil cek. Flash diblokir. Pilih 2 untuk CEK FASTBOOT lagi, lalu jalankan ulang.":
+        "Device differs from the check result. Flash blocked. Choose 2 to CHECK FASTBOOT again, then run again.",
     "JALANKAN dimatikan sampai folder ROM dipilih lagi (menu 1).":
         "RUN is disabled until the ROM folder is chosen again (menu 1).",
     "Lanjutkan flash? (y/n) [n]: ": "Continue flash? (y/n) [n]: ",
@@ -333,12 +332,12 @@ EN = {
     "Tekan Enter untuk kembali ke menu utama...": "Press Enter to go back to the main menu...",
     "Ada lebih dari satu perangkat USB terhubung. Cabut yang lain, sisakan hp, lalu pilih 2 lagi.":
         "More than one USB device is connected. Unplug the others, keep only the phone, then choose 2 again.",
-    "Sisakan hp saja, lalu pilih 2 (cek hp).": "Keep only the phone, then choose 2 (check phone).",
+    "Sisakan hp saja, lalu pilih 2 (CEK FASTBOOT).": "Keep only the phone, then choose 2 (CHECK FASTBOOT).",
     "GAGAL: izin USB belum diberikan.": "FAILED: USB permission not given.",
-    "Pilih 2 (cek hp), lalu tekan Oke pada popup.":
-        "Choose 2 (check phone), then press OK on the popup.",
-    "Cabut dan pasang ulang kabel OTG, pastikan hp dalam mode fastboot, lalu pilih 2 (cek hp).":
-        "Unplug and plug back in the OTG cable, make sure the phone is in fastboot mode, then choose 2 (check phone).",
+    "Pilih 2 (CEK FASTBOOT), lalu tekan Oke pada popup.":
+        "Choose 2 (CHECK FASTBOOT), then press OK on the popup.",
+    "Cabut dan pasang ulang kabel OTG, pastikan hp dalam mode fastboot, lalu pilih 2 (CEK FASTBOOT).":
+        "Unplug and plug back in the OTG cable, make sure the phone is in fastboot mode, then choose 2 (CHECK FASTBOOT).",
     "Menunggu izin USB...": "Waiting for USB permission...",
     "Tekan Oke atau Izinkan pada popup. Batas waktu {d} detik.":
         "Press OK or Allow on the popup. Time limit {d} seconds.",
@@ -361,8 +360,8 @@ EN = {
     "Antirollback": "Antirollback",
     "CRC": "CRC",
     "baris": "lines",
-    "Pasang ulang kabel OTG dengan rapat, lalu pilih 2 (cek hp).":
-        "Plug the OTG cable back in firmly, then choose 2 (check phone).",
+    "Pasang ulang kabel OTG dengan rapat, lalu pilih 2 (CEK FASTBOOT).":
+        "Plug the OTG cable back in firmly, then choose 2 (CHECK FASTBOOT).",
     "Jika sudah terbaca, pilih 3 (Jalankan) untuk flash dari awal.":
         "If it is read, choose 3 (Run) to flash from the beginning.",
     # ADB SIDELOAD (adbsideload.py dan bagian ADB di flashmate.py)
@@ -450,7 +449,7 @@ EN = {
     'Flash {b} ke {p} {n}%': 'Flash {b} to {p} {n}%',
     'Detail lengkap: {f}': 'Full details: {f}',
     'HP siap. Isi nama partisi, lalu pilih file .img.': 'Device ready. Enter the partition name, then choose the .img file.',
-    'CEK HP': 'CHECK DEVICE',
+    'CEK FASTBOOT': 'CHECK FASTBOOT',
     'NAMA PARTISI': 'PARTITION NAME',
     'PILIH FILE .IMG': 'CHOOSE .IMG FILE',
     'tidak ada': 'none',
@@ -464,7 +463,7 @@ EN = {
     'Nama partisi: ': 'Partition name: ',
     'Flash {f} ke partisi {p} di hp {c}?': 'Flash {f} to partition {p} on device {c}?',
     'Isi partisi ini akan diganti dengan file ini.': 'This partition will be replaced with this file.',
-    'HP belum dicek. Pilih 1 (CEK HP) dulu.': 'Device not checked yet. Choose 1 (CHECK DEVICE) first.',
+    'HP belum dicek. Pilih 1 (CEK FASTBOOT) dulu.': 'Device not checked yet. Choose 1 (CHECK FASTBOOT) first.',
     'Nama partisi belum diisi. Pilih 2 (NAMA PARTISI) dulu.': 'Partition name not set. Choose 2 (PARTITION NAME) first.',
     'File .img belum dipilih. Pilih 3 (PILIH FILE .IMG) dulu.': 'No .img file chosen. Choose 3 (CHOOSE .IMG FILE) first.',
     'File .img tidak ada lagi. Pilih 3 (PILIH FILE .IMG) lagi.': 'The .img file no longer exists. Choose 3 (CHOOSE .IMG FILE) again.',
@@ -473,8 +472,8 @@ EN = {
     'Slot aktif tidak terbaca dari perangkat. Flash dibatalkan.': 'Active slot could not be read from the device. Flash cancelled.',
     'Partisi {p} tidak punya slot, nama dipakai apa adanya': 'Partition {p} has no slot, name used as is',
     'Codename atau serial tidak terbaca. Flash diblokir.': 'Codename or serial could not be read. Flashing is blocked.',
-    'Perangkat berbeda dari hasil CEK HP. Flash diblokir. Pilih 1 (CEK HP) lagi, lalu jalankan ulang.': 'The device differs from the CHECK DEVICE result. Flashing is blocked. Choose 1 (CHECK DEVICE) again, then run again.',
-    'Hp tidak menjawab. Pastikan hp dalam mode fastboot, lalu pilih 1 (CEK HP) lagi.': 'The device does not respond. Make sure it is in fastboot mode, then choose 1 (CHECK DEVICE) again.',
+    'Perangkat berbeda dari hasil CEK FASTBOOT. Flash diblokir. Pilih 1 (CEK FASTBOOT) lagi, lalu jalankan ulang.': 'The device differs from the CHECK FASTBOOT result. Flashing is blocked. Choose 1 (CHECK FASTBOOT) again, then run again.',
+    'Hp tidak menjawab. Pastikan hp dalam mode fastboot, lalu pilih 1 (CEK FASTBOOT) lagi.': 'The device does not respond. Make sure it is in fastboot mode, then choose 1 (CHECK FASTBOOT) again.',
     'Memeriksa perangkat...': 'Checking device...',
     'Tujuan: {p} (slot aktif: {s})': 'Target: {p} (active slot: {s})',
     'Selesai: {p} sudah ditulis.': 'Done: {p} has been written.',
