@@ -398,8 +398,8 @@ EN = {
     "Perangkat ADB siap. Pilih zip, lalu tekan JALANKAN.": "ADB device is ready. Pick a zip, then press RUN.",
     "Peringatan: file ini tidak terbaca sebagai zip.": "Warning: this file does not look like a zip.",
     "Pilih file zip dulu.": "Pick a zip file first.",
-    "Tidak ada file zip di penyimpanan HP. Simpan zip dulu, lalu pilih 2 lagi.":
-        "No zip file in phone storage. Save a zip first, then choose 2 again.",
+    "Tidak ada file zip di penyimpanan HP. Simpan zip dulu, lalu pilih 1 lagi.":
+        "No zip file in phone storage. Save a zip first, then choose 1 again.",
     "File zip": "Zip files",
     "Perangkat ADB": "ADB device",
     "belum dipilih": "not picked yet",

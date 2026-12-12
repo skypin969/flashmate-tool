@@ -1570,7 +1570,7 @@ def pilih_zip_adb():
     print(garis_oranye_str())
     if not kandidat:
         print(garis_abu_str())
-        cetak_bungkus(tr("Tidak ada file zip di penyimpanan HP. Simpan zip dulu, lalu pilih 2 lagi."))
+        cetak_bungkus(tr("Tidak ada file zip di penyimpanan HP. Simpan zip dulu, lalu pilih 1 lagi."))
         jeda()
         return None
     pilih = ask_dengan_garis(INDENT + tr("Pilih: "))
