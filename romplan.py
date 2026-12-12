@@ -123,8 +123,10 @@ def _crc_mismatches(src, steps, dev):
     return out
 
 
-def build_plan(src, script, dev, rom):
-    """Membuat rencana. Jika errors tidak kosong, rencana tidak boleh dijalankan."""
+def build_plan(src, script, dev, rom, port=False):
+    """Membuat rencana. Jika errors tidak kosong, rencana tidak boleh dijalankan.
+    port=True (FLASH ROM PORT): tanpa pemeriksaan antirollback, file, dan CRC. Pengecekan codename tetap,
+    karena itu bagian dari script flash itu sendiri."""
     text = src.read_text(script)
     if text is None:
         return RomPlan(script, rom, [], [tr("Script {script} tidak ditemukan", script=script)], dev)
@@ -144,16 +146,17 @@ def build_plan(src, script, dev, rom):
         if not cocok:
             errors.append(tr("Codename tidak cocok: paket untuk '{pattern}', perangkat '{product}'", pattern=pattern, product=dev.product))
 
-    cur_anti = _to_int(src.read_text("images/anti_version.txt"))
-    if dev.anti > cur_anti:
-        errors.append(tr("Antirollback perangkat ({anti}) lebih tinggi dari paket ({cur}), flash diblokir", anti=dev.anti, cur=cur_anti))
+    if not port:
+        cur_anti = _to_int(src.read_text("images/anti_version.txt"))
+        if dev.anti > cur_anti:
+            errors.append(tr("Antirollback perangkat ({anti}) lebih tinggi dari paket ({cur}), flash diblokir", anti=dev.anti, cur=cur_anti))
 
     steps = []
     for s in parsed.steps:
         if isinstance(s, Flash):
             if s.only_if_crc and not dev.crc:
                 continue
-            if not src.exists(s.file):
+            if not port and not src.exists(s.file):
                 errors.append(tr("File {file} untuk {part} tidak ada di paket", file=s.file, part=s.part))
         steps.append(s)
 
@@ -162,7 +165,7 @@ def build_plan(src, script, dev, rom):
     final = steps
     dilewati = []
     crc_blok = []
-    if dev.crc and not errors and any(isinstance(s, Flash) and s.only_if_crc for s in steps):
+    if not port and dev.crc and not errors and any(isinstance(s, Flash) and s.only_if_crc for s in steps):
         bad = _crc_mismatches(src, steps, dev)
         if not bad:
             notes.append(
