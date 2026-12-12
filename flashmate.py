@@ -1196,8 +1196,13 @@ def pilih_folder_rom_port(state):
         cetak_bungkus(tr("Akses penyimpanan HP belum ada. Jalankan ulang perintah awal, lalu izinkan akses penyimpanan."))
         jeda_rom()
         return
+    # Tampilan sama dengan FLASH FASTBOOT ROM: info jumlah folder, garis abu-abu di antara folder.
+    tampilkan_info("Dicari di", tr("penyimpanan HP"))
+    tampilkan_info("Folder ROM", tr("{n} ditemukan", n=len(kandidat)))
+    garis_abu()
     for i, jalur in enumerate(kandidat, 1):
         tampilkan_item(str(i), os.path.basename(jalur)[: lebar_teks() - 3])
+        garis_abu()
     tampilkan_item("0", tr("Kembali"))
     garis_oranye()
     if not kandidat:
