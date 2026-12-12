@@ -316,8 +316,9 @@ def _info_target(state):
 
 
 def _baris_info_ringkas(info):
-    """Enam baris info di layar flash: label di kiri, nilai rata kanan sampai ujung layar."""
+    """Tujuh baris info di layar flash FASTBOOT ROM: label di kiri, nilai rata kanan sampai ujung layar."""
     isi = [
+        ("Perangkat", info["Perangkat"]),
         ("Codename", info["Codename"]),
         ("Serial", info["Serial"]),
         ("Slot aktif", info["Slot aktif"]),
