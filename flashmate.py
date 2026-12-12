@@ -748,7 +748,6 @@ def tampilkan_menu_rom(state):
         tampilkan_info("Antirollback perangkat", str(anti) if anti is not None else "-")
         tampilkan_info("Status CRC", tr("aktif") if state.target["crc"] else tr("tidak aktif"))
     else:
-        tampilkan_info("Codename", tr("belum dicek"))
         if state.pesan_cek:
             for baris in textwrap.wrap(state.pesan_cek, lebar_teks()) or [""]:
                 print(INDENT + warna(baris, TEBAL))
@@ -764,7 +763,8 @@ def tampilkan_menu_rom(state):
         print(baris_info_potong("Folder", os.path.basename(state.folder.rstrip("/")) or state.folder))
         for baris in baris_status("Status", status_rom(state)):
             print(baris)
-    garis_abu()
+    if state.target or state.pesan_cek or state.folder:
+        garis_abu()
     # Satu pilihan 1 yang berubah sesuai tahap: CEK FASTBOOT, lalu PILIH FOLDER ROM, lalu JALANKAN.
     if not state.target:
         tampilkan_item("1", tr("CEK FASTBOOT"))
@@ -772,7 +772,8 @@ def tampilkan_menu_rom(state):
         tampilkan_item("1", tr("JALANKAN"))
     else:
         tampilkan_item("1", tr("PILIH FOLDER ROM"))
-    garis_abu()
+    if state.target:
+        garis_abu()
     tampilkan_item("0", tr("Kembali"))
     garis_oranye()
 
@@ -2009,10 +2010,11 @@ def img_judul(kanan):
             garis_oranye_str()]
 
 
-def img_menu_teks(pilihan):
+def img_menu_teks(pilihan, garis=True):
+    """Pilihan menu. Garis abu-abu di antaranya hanya kalau garis=True (sebelum hp terdeteksi tidak ada)."""
     keluar = []
     for i, (nomor, teks) in enumerate(pilihan):
-        if i:
+        if i and garis:
             keluar.append(garis_abu_str())
         keluar.append(item_str(nomor, teks))
     keluar.append(garis_oranye_str())
@@ -2114,8 +2116,10 @@ def img_baris_layar(st):
     if st.gagal:
         keluar += img_baris_gagal(st.gagal)
         keluar.append(garis_abu_str())
-    keluar += img_baris_perangkat(st.target)
-    keluar.append(garis_abu_str())
+    # Sebelum hp terdeteksi, blok Perangkat tidak tampil, sama seperti FLASH ROM PORT.
+    if st.target:
+        keluar += img_baris_perangkat(st.target)
+        keluar.append(garis_abu_str())
     # Nama partisi dan File hanya tampil setelah dipilih.
     if st.partisi:
         keluar.append(baris_info_kanan("Nama partisi", st.partisi))
@@ -2123,7 +2127,7 @@ def img_baris_layar(st):
         keluar += img_baris_file(st)
     if st.partisi or st.file_name:
         keluar.append(garis_abu_str())
-    keluar += img_menu_teks(img_menu_aktif(st))
+    keluar += img_menu_teks(img_menu_aktif(st), garis=bool(st.target))
     return keluar
 
 
@@ -2404,11 +2408,7 @@ def img_reset_berkas(st):
 def menu_flash_img():
     """Layar FLASH FILE IMG. Menu hanya menampilkan langkah berikutnya. 0 KELUAR kembali ke menu utama."""
     st = ImgState()
-    # Begitu layar dibuka, hp langsung dicek (seperti FLASH FASTBOOT ROM). Hasilnya masuk log, tanpa menekan 1.
-    atas = img_baris_layar(st)
-    bersihkan_layar()
-    print("\n".join(atas))
-    aksi_cek_img(st, len(atas) + 2)
+    # Layar dibuka tanpa cek otomatis. Cek hanya jalan kalau 1 CEK FASTBOOT dipilih.
     while True:
         bersihkan_layar()
         atas = img_baris_layar(st)
