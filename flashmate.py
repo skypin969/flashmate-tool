@@ -282,7 +282,9 @@ def _info_target(state):
     kode = state.target["product"]
     mx = state.target["max_download"]
     anti = state.target["anti"]
+    nama = state.target.get("nama") or tr("tidak terbaca")
     return [
+        ("Perangkat", nama),
         ("Codename", kode),
         ("Serial", state.target["serial"] or "-"),
         ("Batas kiriman hp", human(mx) if isinstance(mx, int) else "-"),
@@ -682,6 +684,7 @@ def tampilkan_menu_rom(state):
     tampilkan_header_rom()
     if state.target:
         kode = state.target["product"]
+        tampilkan_info("Perangkat", state.target.get("nama") or tr("tidak terbaca"))
         tampilkan_info("Codename", kode)
         tampilkan_info("Serial", state.target["serial"] or "-")
         mx = state.target["max_download"]
@@ -933,12 +936,12 @@ def periksa_folder(state, jalur):
     layar.tutup(result)
 
 
-def simpan_target(dev):
-    """Dipanggil worker setelah hp terbaca: codename dan serial disimpan supaya menu bisa menampilkannya."""
+def simpan_target(dev, nama=""):
+    """Dipanggil worker setelah hp terbaca: codename, serial, dan nama produk USB disimpan supaya menu bisa menampilkannya."""
     try:
         os.makedirs(os.path.dirname(TARGET_FILE), exist_ok=True)
         with open(TARGET_FILE, "w", encoding="utf-8") as f:
-            json.dump({"product": dev.product, "serial": dev.serial,
+            json.dump({"product": dev.product, "serial": dev.serial, "nama": nama,
                        "max_download": dev.max_download, "anti": dev.anti, "crc": dev.crc}, f, default=str)
     except OSError as e:
         print(tr("Catatan: hasil cek tidak bisa disimpan untuk menu ({e}).", e=e))
@@ -956,6 +959,7 @@ def baca_target():
     return {
         "product": product,
         "serial": str(d.get("serial", "")).strip(),
+        "nama": str(d.get("nama", "") or "").strip(),
         "max_download": d.get("max_download"),
         "anti": d.get("anti"),
         "crc": d.get("crc"),
@@ -1934,11 +1938,10 @@ def _jalankan_img(st, baris_log, args):
 
 
 def aksi_cek_img(st, baris_log):
-    adb_tambah_log(st, f"== {tr('CEK HP')} ==", "J")
-    adb_tulis_log(st, baris_log)
+    """Cek hp. Dipakai saat layar dibuka dan saat 1 (CEK HP) dipilih. Hanya hasil yang tampil di log."""
     st.target = None
     if _jalankan_img(st, baris_log, ["img-cek"]) == "ok":
-        adb_tambah_log(st, tr("HP siap. Isi nama partisi, pilih file .img, lalu tekan JALANKAN."))
+        adb_tambah_log(st, tr("HP siap. Isi nama partisi, lalu pilih file .img."))
 
 
 def aksi_jalankan_img(st, baris_log):
@@ -1964,8 +1967,21 @@ def aksi_jalankan_img(st, baris_log):
         adb_tambah_log(st, tr("Flash dibatalkan."))
         adb_tulis_log(st, baris_log)
         return
-    _jalankan_img(st, baris_log,
-                  ["img-flash", st.partisi, st.file_path, st.target["product"], st.target["serial"]])
+    mulai = time.monotonic()
+    hasil = _jalankan_img(st, baris_log,
+                          ["img-flash", st.partisi, st.file_path, st.target["product"], st.target["serial"]])
+    lama = format_durasi(time.monotonic() - mulai)
+    if hasil == "ok":
+        adb_tambah_waktu(st, tr("Selesai dalam"), lama)
+    else:
+        adb_tambah_waktu(st, tr("Berhenti setelah"), lama)
+    adb_tambah_log(st, tr("Detail lengkap: {f}", f=_lokasi_usb_log()))
+    adb_tulis_log(st, baris_log)
+
+
+def _lokasi_usb_log():
+    """Lokasi usb.log dengan ~ untuk folder home, supaya pendek di layar."""
+    return fbusb.USB_LOG.replace(os.path.expanduser("~"), "~", 1)
 
 
 def aksi_reboot_img(st, baris_log):
@@ -1987,6 +2003,11 @@ def img_reset_berkas(st):
 def menu_flash_img():
     """Layar FLASH FILE IMG. 0 kembali ke menu utama."""
     st = ImgState()
+    # Begitu layar dibuka, hp langsung dicek (seperti FLASH FASTBOOT ROM). Hasilnya masuk log, tanpa menekan 1.
+    atas = img_baris_layar(st)
+    bersihkan_layar()
+    print("\n".join(atas))
+    aksi_cek_img(st, len(atas) + 2)
     while True:
         bersihkan_layar()
         atas = img_baris_layar(st)
@@ -2270,22 +2291,6 @@ def img_pastikan_sama(dev, product, serial):
                          "Pilih 1 (CEK HP) lagi, lalu jalankan ulang."))
 
 
-# Variabel fastboot yang berisi nama HP. None = belum ketemu. Diisi setelah hasil probe getvar:all terbaca.
-FB_VAR_NAMA_HP = None
-# SEMENTARA: getvar:all ditampilkan di log CEK HP dan disalin lengkap ke file ini. Hapus setelah nama HP ketemu.
-GETVAR_SEMUA_FILE = os.path.join(os.path.dirname(TARGET_FILE), "getvar_semua.txt")
-
-
-def _simpan_getvar_semua(baris):
-    try:
-        os.makedirs(os.path.dirname(GETVAR_SEMUA_FILE), exist_ok=True)
-        with open(GETVAR_SEMUA_FILE, "w", encoding="utf-8") as f:
-            f.write("\n".join(baris) + "\n")
-        return True
-    except OSError:
-        return False
-
-
 def _img_cek(fb, kirim):
     fb.batas_perintah = fbusb.BATAS_CEK_MS
     try:
@@ -2298,23 +2303,8 @@ def _img_cek(fb, kirim):
         kirim("G", tr("Codename atau serial tidak terbaca. Flash diblokir."))
         kirim("E", "gagal")
         return 1
-    # SEMENTARA: hanya membaca. Semua variabel fastboot ditampilkan untuk mencari nama HP.
-    kirim("L", tr("Variabel fastboot (sementara, untuk mencari nama HP):"))
-    try:
-        fb.cmd("getvar:all")
-        semua = list(getattr(fb, "info", []))
-    except fbusb.FbError as e:
-        semua = []
-        kirim("L", tr("getvar all tidak terbaca: {e}", e=e))
-    for baris in semua:
-        kirim("L", baris)
-    if semua:
-        kirim("L", tr("Salinan lengkap: {f}", f=GETVAR_SEMUA_FILE))
-        _simpan_getvar_semua(semua)
-    nama = ""
-    if FB_VAR_NAMA_HP:
-        nama = (fb.getvar(FB_VAR_NAMA_HP) or "").strip()
-    simpan_target(dev)
+    nama = fbusb.nama_usb(fb.dev)
+    simpan_target(dev, nama)
     kirim("T", json.dumps({"product": dev.product, "serial": dev.serial, "nama": nama}))
     kirim("E", "ok")
     return 0
@@ -2325,7 +2315,8 @@ def _img_flash(fb, args, kirim):
     base, path, product, serial = args[2], args[3], args[4], args[5]
 
     def log(teks):
-        kirim("L", teks)
+        # Detail langkah hanya masuk usb.log. Layar hanya menampilkan hasil penting.
+        fbusb.catat("img", teks)
 
     kirim("S", tr("Memeriksa perangkat..."))
     dev = romplan.read_device(fb)
@@ -2336,15 +2327,21 @@ def _img_flash(fb, args, kirim):
     keluar = m.total_blks * m.blk
     ukuran_part = img_hex(fb.getvar("partition-size:" + part))
     if ukuran_part is None:
-        log(tr("Ukuran partisi {p} tidak terbaca, pengecekan ukuran dilewati", p=part))
+        kirim("L", tr("Ukuran partisi {p} tidak terbaca, pengecekan ukuran dilewati", p=part))
     elif keluar > ukuran_part:
         raise FbError(tr("File ({f}) lebih besar dari partisi {p} ({s})",
                          f=human(keluar), p=part, s=human(ukuran_part)))
     else:
         log(tr("Ukuran file {f} muat di partisi {p} ({s})", f=human(keluar), p=part, s=human(ukuran_part)))
     log(tr("Tujuan: {p} (slot aktif: {s})", p=part, s=cur or tr("tidak ada")))
-    kirim("S", tr("Mengirim file ke {p}...", p=part))
-    romplan.flash_image(fb, path, part, dev.max_download, log)
+    total_file = max(os.path.getsize(path), 1)
+
+    def kemajuan(terkirim):
+        persen = min(100, terkirim * 100 // total_file)
+        kirim("S", tr("Flash {b} ke {p} {n}%", b=base, p=part, n=persen))
+
+    kirim("S", tr("Flash {b} ke {p} {n}%", b=base, p=part, n=0))
+    romplan.flash_image(fb, path, part, dev.max_download, log, kemajuan)
     log(tr("Selesai: {p} sudah ditulis.", p=part))
     kirim("R", f"{part} {cur}")
     kirim("E", "ok")
@@ -2488,7 +2485,7 @@ def _jalankan_perintah(args, cetak, st=None):
                 # Hanya untuk cek hp: pesan "pilih 2" berlaku di sini. Saat flash, pesan biasa yang dipakai.
                 cetak(pesan_hp_diam())
                 return 1
-            simpan_target(dev)
+            simpan_target(dev, fbusb.nama_usb(fb.dev))
             return 0
         if args[:1] == ["rom-run"] and len(args) == 6:
             return _flash_worker(fb, args, cetak, st)

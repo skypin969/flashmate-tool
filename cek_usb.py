@@ -84,6 +84,7 @@ def cek_worker():
         anti = (fb.getvar("anti") or "").strip()
         crc = (fb.getvar("crc") or "").strip()
         maks = fbusb.parse_max_download(fb.getvar("max-download-size"))
+        nama = fbusb.nama_usb(fb.dev)
     except fbusb.FbError as e:
         gagal(str(e))
         return 1
@@ -95,6 +96,7 @@ def cek_worker():
     print("    " + tr("Batas kiriman: {batas} byte", batas=maks if maks else "-"))
     print("    " + tr("Antirollback: {anti}", anti=anti or "-"))
     print("    " + tr("Status CRC: {status}", status=tr("aktif") if crc == "1" else tr("tidak aktif")))
+    print("    " + tr("Nama produk USB: {nama}", nama=nama or tr("tidak terbaca")))
     return 0
 
 

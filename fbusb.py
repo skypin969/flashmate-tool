@@ -124,6 +124,19 @@ def open_fastboot():
     raise FbError(tr("Ada perangkat USB, tetapi bukan mode fastboot. Pastikan hp sudah masuk mode fastboot."))
 
 
+def nama_usb(dev):
+    """Nama produk dari deskriptor USB (iProduct). Kosong kalau hp tidak mengirim nama atau tidak bisa dibaca.
+    Hanya membaca; tidak mengirim perintah yang mengubah hp."""
+    try:
+        if not dev.iProduct:
+            return ""
+        teks = usb.util.get_string(dev, dev.iProduct) or ""
+    except Exception as e:  # noqa: BLE001 - nama hanya tampilan; kegagalan membacanya tidak boleh menghentikan cek
+        catat("fb", f"nama produk USB tidak terbaca: {e}")
+        return ""
+    return "".join(ch for ch in teks if ch.isprintable()).strip()[:40]
+
+
 class Fastboot:
     """Satu sesi koneksi fastboot. Pakai close() setelah selesai."""
 
