@@ -407,6 +407,8 @@ EN = {
     "Perangkat ADB": "ADB device",
     "belum dipilih": "not picked yet",
     "belum dikirim": "not sent yet",
+    "pengiriman": "sending",
+    "Waktu": "Time",
     "Zip Terkirim": "Zip Sent",
     "Selesai dalam": "Finished in",
     "Berhenti setelah": "Stopped after",
@@ -430,8 +432,8 @@ EN = {
     'Ketuk notifikasi "Mengisi daya perangkat ini", lalu pilih: "pengisian daya terbalik"':
         'Tap the "Charging this device" notification, then choose: "reverse charging"',
     "Di {label} (recovery), pilih Apply update → Apply from ADB": "On {label} (recovery), choose Apply update → Apply from ADB",
-    "Di sini, tekan {cek} (setujui popup izin USB jika muncul), lalu {jalankan}":
-        "Here, press {cek} (approve the USB popup if it appears), then {jalankan}",
+    "Di sini, tekan {cek} (setujui popup izin USB jika muncul), lalu {pilih}, lalu {jalankan}":
+        "Here, press {cek} (approve the USB popup if it appears), then {pilih}, then {jalankan}",
     'Saat di {label} muncul "Install anyway?", pilih Yes': 'When {label} shows "Install anyway?", choose Yes',
     'MindTheGApps sudah terkirim. Pastikan di layar {label} ada tulisan "Install completed with status 0", lalu ikuti langkah di {label} di atas.':
         'MindTheGApps has been sent. Make sure the {label} screen shows "Install completed with status 0", then follow the steps on {label} above.',

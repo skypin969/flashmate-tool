@@ -12,6 +12,7 @@ import ctypes
 import os
 import re
 import struct
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 from i18n import tr
@@ -299,6 +300,16 @@ def _buka(dev, intf):
     return AdbDevice(ep_in, ep_out, dev, num)
 
 
+def _waktu_kosong():
+    """Waktu per tahap kirim sideload (detik) dan jumlah blok. Dicatat ke usb.log saat sideload selesai atau gagal."""
+    return {"permintaan": 0.0, "tulis": 0.0, "okay": 0.0, "baca": 0.0, "blok": 0}
+
+
+def _teks_waktu(w):
+    return (f"waktu kirim: blok {w['blok']}, tunggu permintaan {w['permintaan']:.1f} s, "
+            f"tulis USB {w['tulis']:.1f} s, tunggu OKAY {w['okay']:.1f} s, baca file {w['baca']:.1f} s")
+
+
 def _ambil_blok(berikut, baca_blok, offset, n):
     """Mengambil blok untuk offset tertentu. Kalau blok itu sudah dibaca di latar belakang, hasilnya dipakai.
     Kalau tidak, semua pembacaan latar belakang ditunggu dulu (supaya file tidak dibaca dua kali bersamaan),
@@ -331,6 +342,8 @@ class AdbDevice:
         self.potong_data = CHUNK
         # Penulis async untuk data WRTE. None = jalur biasa.
         self.penulis = None
+        # Waktu per tahap untuk usb.log. Diatur ulang setiap sideload dimulai.
+        self.waktu = _waktu_kosong()
 
     def close(self):
         if self.dev is None:
@@ -464,8 +477,13 @@ class AdbDevice:
         off = 0
         while off < len(data):
             n = min(potongan, len(data) - off)
+            t_tulis = time.monotonic()
             self._tulis(CMD_WRTE, LOCAL_ID, remote, data[off:off + n])
+            t_okay = time.monotonic()
             self._tunggu_okay()
+            t_habis = time.monotonic()
+            self.waktu["tulis"] += t_okay - t_tulis
+            self.waktu["okay"] += t_habis - t_okay
             off += n
 
     def _buat_penulis(self):
@@ -497,6 +515,7 @@ class AdbDevice:
 
     def _sideload_sekali(self, size, baca_blok, on_progress, penulis):
         self.penulis = penulis
+        self.waktu = _waktu_kosong()
         blok = SIDE_BLOCK_CEPAT
         pengambil = ThreadPoolExecutor(max_workers=1)
         berikut = {}   # offset -> Future: blok berikutnya yang sudah dibaca di latar belakang
@@ -512,7 +531,9 @@ class AdbDevice:
             catat("adb", f"sideload dibuka, ukuran {size}, blok {blok}, async {penulis is not None}")
             self.potong_data = ADB_USB_CHUNK
             while True:
+                t_minta = time.monotonic()
                 cmd, _arg0, _arg1, data = self._pesan(SIDE_WAIT_TIMEOUT)
+                self.waktu["permintaan"] += time.monotonic() - t_minta
                 if cmd == CMD_WRTE:
                     # Setiap pesan dari hp harus dibalas OKAY
                     self._tulis(CMD_OKAY, LOCAL_ID, remote)
@@ -530,10 +551,16 @@ class AdbDevice:
                     if index < 0 or offset >= size:
                         raise AdbError(tr("Perangkat meminta blok di luar ukuran file."))
                     n = min(blok, size - offset)
+                    t_baca = time.monotonic()
                     isi = _ambil_blok(berikut, baca_blok, offset, n)
+                    self.waktu["baca"] += time.monotonic() - t_baca
                     if len(isi) != n:
                         raise AdbError(tr("Gagal membaca zip pada blok {index}.", index=index))
                     self._kirim_blok(remote, isi, max_write=blok)
+                    self.waktu["blok"] += 1
+                    if offset + n >= size:
+                        # Setelah ini hp memeriksa zip. Selisih waktu ke DONEDONE adalah tahap pemeriksaan hp.
+                        catat("adb", "blok terakhir terkirim, menunggu hp memeriksa zip")
                     on_progress(offset + n)
                     # Blok berikutnya dibaca sambil menunggu balasan hp berikutnya.
                     berikut_off = offset + n
@@ -546,3 +573,4 @@ class AdbDevice:
         finally:
             self.penulis = None
             pengambil.shutdown(wait=True)
+            catat("adb", _teks_waktu(self.waktu))

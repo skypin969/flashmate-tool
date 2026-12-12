@@ -1140,6 +1140,12 @@ class AdbState:
         self.status_aktif = False
         # Saat zip mulai dikirim (baris S pertama dari worker). None kalau tidak sedang mengirim.
         self.mulai_kirim = None
+        # Nomor baris (mulai dari 0) untuk Status dan Waktu di layar. None kalau belum ditampilkan.
+        self.baris_status = None
+        # CEK ADB SIDELOAD sudah berhasil. Menentukan apakah menu PILIH FILE ZIP sudah tampil.
+        self.siap = False
+        # Sejak JALANKAN sampai proses kirim selesai. Status menampilkan "pengiriman" selama itu.
+        self.kirim_aktif = False
 
 
 def format_durasi(detik):
@@ -1267,7 +1273,8 @@ def adb_bersih_status(st):
 
 
 def adb_baris_log(st):
-    """Semua baris log, dibungkus lebar layar. Status abu-abu, judul dan GAGAL oranye, lainnya biasa."""
+    """Semua baris log, dibungkus lebar layar. Status abu-abu, judul dan GAGAL oranye, lainnya biasa.
+    Baris P (nama file saat kirim) tidak dibungkus: yang tidak muat di kanan dibuang."""
     keluar = []
     for jenis, teks in st.log:
         if jenis == "W":
@@ -1276,11 +1283,8 @@ def adb_baris_log(st):
             for b in adb_baris_rata_kanan(label, nilai):
                 keluar.append(INDENT + b)
             continue
-        if jenis == "S" and st.mulai_kirim is not None:
-            # Baris status saat zip dikirim: angka waktu berjalan di kanan, diperbarui tiap detik.
-            waktu = format_durasi(time.monotonic() - st.mulai_kirim)
-            for b in adb_baris_rata_kanan(teks, waktu):
-                keluar.append(INDENT + warna(b, ABU_TEKS))
+        if jenis == "P":
+            keluar.append(INDENT + teks[:lebar_teks()])
             continue
         for b in textwrap.wrap(teks, lebar_teks(), break_on_hyphens=False) or [""]:
             if jenis == "S":
@@ -1304,17 +1308,60 @@ def adb_baris_tampil(st, baris_awal):
     return [garis_oranye_str()] + isi
 
 
+def adb_sisa_hapus(teks):
+    """Sisa teks lama di kanan sebuah baris. Dihapus dengan perintah ESC [K, kecuali baris sudah penuh (tidak ada sisa)."""
+    tampak = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", teks)
+    return "" if len(tampak) >= lebar_menu() else "\x1b[K"
+
+
 def adb_tulis_log(st, baris_awal):
-    """Kotak log ditulis ulang di tempat yang sama tanpa membersihkan layar, jadi tidak berkedip.
-    Hanya area di bawah prompt yang dihapus lalu ditulis lagi."""
+    """Kotak log ditulis ulang di tempat yang sama. Setiap baris langsung ditimpa (tidak dihapus dulu),
+    dan semuanya dikirim sekaligus, jadi layar tidak sempat tampak kosong."""
     baris = adb_baris_tampil(st, baris_awal)
     if not sys.stdout.isatty():
         if baris:
             print("\n".join(baris))
         return
-    if baris_awal <= tinggi_layar():
-        sys.stdout.write(f"\x1b[{baris_awal};1H")
-    sys.stdout.write("\x1b[J" + "\n".join(baris))
+    tinggi = tinggi_layar()
+    keluar = ""
+    for i, teks in enumerate(baris):
+        nomor = baris_awal + i
+        if nomor > tinggi:
+            break
+        keluar += f"\x1b[{nomor};1H" + teks + adb_sisa_hapus(teks)
+    sisa = baris_awal + len(baris)
+    if sisa <= tinggi:
+        # Baris lama di bawah kotak (kalau kotak jadi lebih pendek) dihapus setelah kotak baru ditulis.
+        keluar += f"\x1b[{sisa};1H\x1b[J"
+    sys.stdout.write(keluar)
+    sys.stdout.flush()
+
+
+def adb_teks_waktu(st):
+    """Angka waktu kirim yang berjalan. '-' kalau zip belum dikirim."""
+    if st.mulai_kirim is None:
+        return "-"
+    return format_durasi(time.monotonic() - st.mulai_kirim)
+
+
+def adb_baris_kirim(st):
+    """Dua baris saat zip dipilih: Status dan Waktu. Keduanya selalu ada, supaya tinggi layar tidak berubah saat kirim."""
+    status = tr("pengiriman") if st.kirim_aktif else tr("belum dikirim")
+    return [baris_info_kanan("Status", status), baris_info_kanan("Waktu", adb_teks_waktu(st))]
+
+
+def adb_tulis_kirim(st):
+    """Baris Status dan Waktu ditulis ulang di tempatnya setiap detik. Kotak log tidak ikut ditulis ulang."""
+    if not sys.stdout.isatty():
+        return
+    # Nomor baris Status dihitung ulang dari keadaan sekarang, jadi tidak bergantung pada layar terakhir yang digambar.
+    adb_baris_layar(st)
+    if st.baris_status is None or st.baris_status + 2 > tinggi_layar():
+        return
+    keluar = ""
+    for i, teks in enumerate(adb_baris_kirim(st)):
+        keluar += f"\x1b[{st.baris_status + i + 1};1H" + teks + adb_sisa_hapus(teks)
+    sys.stdout.write(keluar)
     sys.stdout.flush()
 
 
@@ -1343,16 +1390,10 @@ def adb_judul():
 
 
 def adb_baris_file(st):
-    """Baris File. Nama yang tidak muat di sebelah kanan label ditulis di baris sendiri, dibungkus, tidak dipotong."""
+    """Baris File: label di kiri, nama zip di kanan, selalu satu baris. Nama yang tidak muat dibuang dari kanan."""
     if not st.zip_name:
-        return [baris_info_kanan("File", tr("belum dipilih"))]
-    lebar = lebar_teks()
-    if len(tr("File")) + 1 + len(st.zip_name) <= lebar:
-        return [baris_info_kanan("File", st.zip_name)]
-    keluar = [INDENT + warna(tr("File"), ABU_TEKS)]
-    for b in textwrap.wrap(st.zip_name, lebar - 2, break_on_hyphens=True) or [""]:
-        keluar.append(INDENT + "  " + warna(b, TEBAL))
-    return keluar
+        return []
+    return [baris_info_potong("File", st.zip_name)]
 
 
 def adb_teks_langkah(nomor, teks):
@@ -1369,16 +1410,16 @@ def adb_langkah_pasang(st):
     """Langkah sebelum kirim. Zip MindTheGApps punya langkah sendiri (lihat guideLines di Flashmate Android)."""
     label = label_perangkat(st)
     cek = tr("CEK ADB SIDELOAD")
+    pilih = tr("PILIH FILE ZIP")
     jalankan = tr("JALANKAN")
     if adalah_mindthegapps(st.zip_name):
         return [
             tr('Ketuk notifikasi "Mengisi daya perangkat ini", lalu pilih: "pengisian daya terbalik"'),
             tr("Di {label} (recovery), pilih Apply update → Apply from ADB", label=label),
-            tr("Di sini, tekan {cek} (setujui popup izin USB jika muncul), lalu {jalankan}",
-               cek=cek, jalankan=jalankan),
+            tr("Di sini, tekan {cek} (setujui popup izin USB jika muncul), lalu {pilih}, lalu {jalankan}",
+               cek=cek, pilih=pilih, jalankan=jalankan),
             tr('Saat di {label} muncul "Install anyway?", pilih Yes', label=label),
         ]
-    pilih = tr("PILIH FILE ZIP")
     return [
         tr("Di recovery pilih: Factory reset, lalu konfirmasi (hanya untuk pemasangan rom pertama)"),
         tr('Selanjutnya pasang kabel, ketuk notifikasi "Mengisi daya perangkat ini", lalu pilih: "pengisian daya terbalik".'),
@@ -1412,11 +1453,15 @@ def adb_teks_baris_selesai(label, isi, sorot):
 
 
 def adb_menu_teks(st):
+    """Menu bertahap: hanya langkah berikutnya yang tampil, selalu dengan nomor 1. 0 selalu Kembali."""
     if st.sent:
         pilihan = [("1", tr("PILIH ZIP BERIKUTNYA")), ("0", tr("Kembali"))]
+    elif not st.siap:
+        pilihan = [("1", tr("CEK ADB SIDELOAD")), ("0", tr("Kembali"))]
+    elif not st.zip_name:
+        pilihan = [("1", tr("PILIH FILE ZIP")), ("0", tr("Kembali"))]
     else:
-        pilihan = [("1", tr("CEK ADB SIDELOAD")), ("2", tr("PILIH FILE ZIP")),
-                   ("3", tr("JALANKAN")), ("0", tr("Kembali"))]
+        pilihan = [("1", tr("JALANKAN")), ("0", tr("Kembali"))]
     keluar = []
     for i, (nomor, teks) in enumerate(pilihan):
         if i:
@@ -1450,26 +1495,30 @@ def adb_baris_layar(st):
     """Bagian layar di atas prompt Pilih. File dan Status hanya tampil setelah zip dipilih (sebelum kirim),
     atau selalu tampil sesudah kirim (B). st.sent menentukan keadaannya."""
     label = label_perangkat(st)
+    st.baris_status = None
     keluar = adb_judul()
     keluar += adb_baris_info(st)
     keluar.append(garis_abu_str())
     if st.sent:
-        keluar += adb_baris_file(st)
-        keluar.append(baris_info_kanan("Status", tr("Selesai")))
-        keluar.append(garis_oranye_str())
+        # Zip Terkirim di bawah info perangkat. File dan Status pindah ke bawah langkah, sama seperti saat kirim.
         keluar.append(INDENT + warna(tr("Zip Terkirim"), ORANYE))
         keluar.append(garis_abu_str())
         keluar += adb_baris_judul_langkah(label)
         for label_baris, isi, sorot in adb_baris_selesai(st):
             keluar += adb_teks_baris_selesai(label_baris, isi, sorot)
+        keluar.append(garis_abu_str())
+        keluar += adb_baris_file(st)
+        keluar.append(baris_info_kanan("Status", tr("Selesai")))
     else:
-        if st.zip_name:
-            keluar += adb_baris_file(st)
-            keluar.append(baris_info_kanan("Status", tr("belum dikirim")))
-            keluar.append(garis_abu_str())
+        # Langkah selalu di atas. File dan Status ada di bawah langkah, setelah zip dipilih.
         keluar += adb_baris_judul_langkah(label)
         for nomor, teks in enumerate(adb_langkah_pasang(st), 1):
             keluar += adb_teks_langkah(str(nomor), teks)
+        if st.zip_name:
+            keluar.append(garis_abu_str())
+            keluar += adb_baris_file(st)
+            st.baris_status = len(keluar)
+            keluar += adb_baris_kirim(st)
     keluar.append(garis_abu_str())
     keluar += adb_menu_teks(st)
     return keluar
@@ -1628,6 +1677,7 @@ def _jalankan_adb(st, baris_log, args, kirim=False):
         elif kode == "S":
             if kirim and st.mulai_kirim is None:
                 st.mulai_kirim = time.monotonic()
+                adb_tulis_kirim(st)
             adb_status_log(st, isi)
         elif kode == "G":
             adb_bersih_status(st)
@@ -1635,9 +1685,9 @@ def _jalankan_adb(st, baris_log, args, kirim=False):
         adb_tulis_log(st, baris_log)
 
     def tick():
-        # Hanya di terminal sungguhan. Di luar terminal, angka waktu tidak perlu ditulis berulang.
-        if st.mulai_kirim is not None and sys.stdout.isatty():
-            adb_tulis_log(st, baris_log)
+        # Tiap detik hanya baris Status dan Waktu yang diperbarui. Kotak log tidak ditulis ulang.
+        if st.mulai_kirim is not None:
+            adb_tulis_kirim(st)
 
     hasil = jalankan_worker_adb(args, tangani, tick=tick if kirim else None)
     adb_bersih_status(st)
@@ -1649,6 +1699,7 @@ def aksi_cek_adb(st, baris_log):
     adb_tambah_log(st, f"== {tr('CEK ADB SIDELOAD')} ==", "J")
     adb_tulis_log(st, baris_log)
     if _jalankan_adb(st, baris_log, ["adb-cek"]) == "ok":
+        st.siap = True
         adb_tambah_log(st, tr("Perangkat ADB siap. Pilih zip, lalu tekan JALANKAN."))
 
 
@@ -1656,10 +1707,15 @@ def aksi_kirim_adb(st, baris_log):
     if not st.zip_path or st.zip_size <= 0:
         adb_tambah_log(st, tr("Pilih file zip dulu."))
         return
+    # Saat JALANKAN, log dikosongkan. Yang tampil hanya dari KIRIM ZIP ke bawah.
+    st.log = []
+    st.status_aktif = False
     adb_tambah_log(st, f"== {tr('KIRIM ZIP')} ==", "J")
-    adb_tambah_log(st, "[1/1] " + tr("kirim") + " " + st.zip_name)
-    adb_tulis_log(st, baris_log)
+    adb_tambah_log(st, "[1/1] " + tr("kirim") + " " + st.zip_name, "P")
     st.mulai_kirim = None
+    st.kirim_aktif = True
+    adb_tulis_log(st, baris_log)
+    adb_tulis_kirim(st)
     hasil = _jalankan_adb(st, baris_log, ["adb-kirim", st.zip_path], kirim=True)
     if hasil == "ok":
         st.sent = True
@@ -1673,6 +1729,7 @@ def aksi_kirim_adb(st, baris_log):
         adb_tambah_waktu(st, tr("Berhenti setelah"), lama)
         adb_tulis_log(st, baris_log)
     st.mulai_kirim = None
+    st.kirim_aktif = False
 
 
 def adb_pilih_zip(st, jalur):
@@ -1699,6 +1756,7 @@ def menu_adb_sideload():
             return
         # Prompt ada di baris len(atas)+1, jadi setelah Enter kursor ada di baris len(atas)+2.
         baris_log = len(atas) + 2
+        # Menu bertahap: nomor 1 selalu langkah yang tampil sekarang (lihat adb_menu_teks).
         if st.sent:
             if pilih == "1":
                 zip_baru = pilih_zip_adb()
@@ -1706,13 +1764,19 @@ def menu_adb_sideload():
                     adb_pilih_zip(st, zip_baru)
             else:
                 adb_tambah_log(st, tr("Pilihan tidak ada."))
+        elif not st.siap:
+            if pilih == "1":
+                aksi_cek_adb(st, baris_log)
+            else:
+                adb_tambah_log(st, tr("Pilihan tidak ada."))
+        elif not st.zip_name:
+            if pilih == "1":
+                zip_baru = pilih_zip_adb()
+                if zip_baru:
+                    adb_pilih_zip(st, zip_baru)
+            else:
+                adb_tambah_log(st, tr("Pilihan tidak ada."))
         elif pilih == "1":
-            aksi_cek_adb(st, baris_log)
-        elif pilih == "2":
-            zip_baru = pilih_zip_adb()
-            if zip_baru:
-                adb_pilih_zip(st, zip_baru)
-        elif pilih == "3":
             aksi_kirim_adb(st, baris_log)
         else:
             adb_tambah_log(st, tr("Pilihan tidak ada."))
