@@ -1301,7 +1301,7 @@ def adb_baris_tampil(st, baris_awal):
     # Garis pemisah di atas kotak selalu tampil. Yang dipotong hanya isi log yang paling lama.
     ruang = max(tinggi_layar() - baris_awal + 1, 1)
     isi = baris[-(ruang - 1):] if ruang > 1 else []
-    return [garis_abu_str()] + isi
+    return [garis_oranye_str()] + isi
 
 
 def adb_tulis_log(st, baris_awal):
@@ -1820,12 +1820,30 @@ def img_teks_slot(t):
     return slot or tr("tidak ada")
 
 
+def img_baris_perangkat(t):
+    """Info perangkat: Perangkat, Codename, Serial, dan Slot aktif. Dipakai di layar dan di popup konfirmasi."""
+    return [
+        baris_info_kanan("Perangkat", (t.get("nama") or tr("tidak terbaca")) if t else tr("belum dicek")),
+        baris_info_kanan("Codename", t["product"] if t else tr("belum dicek")),
+        baris_info_kanan("Serial", t["serial"] if t else tr("belum dicek")),
+        baris_info_kanan("Slot aktif", img_teks_slot(t)),
+    ]
+
+
+def img_baris_status(teks):
+    """Baris Status di atas hasil: "Status" abu-abu di kiri, hasilnya (Berhasil atau Gagal) oranye di kanan."""
+    lebar = lebar_teks()
+    kiri = tr("Status")
+    kanan = potong_kanan(teks, lebar - len(kiri) - 1)
+    return [INDENT + warna(kiri, ABU_TEKS) + " " * (lebar - len(kiri) - len(kanan)) + warna(kanan, ORANYE)]
+
+
 def img_baris_layar(st):
     """Bagian layar di atas prompt Pilih. Sebelum flash, atau sesudah flash berhasil (st.hasil)."""
     if st.hasil:
         part, slot = st.hasil
         keluar = img_judul("FLASH FILE IMG")
-        keluar.append(INDENT + warna(tr("Flash Berhasil"), ORANYE))
+        keluar += img_baris_status(tr("Berhasil"))
         keluar.append(baris_info_kanan("Partisi", part))
         keluar.append(baris_info_kanan("Slot aktif", slot or tr("tidak ada")))
         keluar += img_baris_file(st)
@@ -1833,11 +1851,11 @@ def img_baris_layar(st):
         keluar += img_menu_teks(img_menu_aktif(st))
         return keluar
     keluar = img_judul("FLASH FILE IMG")
-    t = st.target
-    keluar.append(baris_info_kanan("Perangkat", (t.get("nama") or tr("tidak terbaca")) if t else tr("belum dicek")))
-    keluar.append(baris_info_kanan("Codename", t["product"] if t else tr("belum dicek")))
-    keluar.append(baris_info_kanan("Serial", t["serial"] if t else tr("belum dicek")))
-    keluar.append(baris_info_kanan("Slot aktif", img_teks_slot(t)))
+    # Gagal: Status dan alasannya di paling atas, sama tempatnya dengan Berhasil.
+    if st.gagal:
+        keluar += img_baris_gagal(st.gagal)
+        keluar.append(garis_abu_str())
+    keluar += img_baris_perangkat(st.target)
     keluar.append(garis_abu_str())
     # Nama partisi dan File hanya tampil setelah dipilih.
     if st.partisi:
@@ -1846,23 +1864,19 @@ def img_baris_layar(st):
         keluar += img_baris_file(st)
     if st.partisi or st.file_name:
         keluar.append(garis_abu_str())
-    if st.gagal:
-        keluar += img_baris_gagal(st.gagal)
-        keluar.append(garis_abu_str())
     keluar += img_menu_teks(img_menu_aktif(st))
     return keluar
 
 
 def img_baris_gagal(alasan):
-    """Status flash yang gagal: tulisan GAGAL di kanan, alasannya di bawah, lalu petunjuk coba lagi.
-    Form di atas tetap tampil, jadi flash bisa dicoba lagi tanpa memilih ulang."""
+    """Status flash yang gagal: Status Gagal di atas, alasannya di bawah, lalu petunjuk coba lagi.
+    Form di bawahnya tetap tampil, jadi flash bisa dicoba lagi tanpa memilih ulang."""
     lebar = lebar_teks()
-    kiri, kanan = tr("Status"), tr("GAGAL")
-    keluar = [INDENT + warna(kiri, ABU_TEKS) + " " * (lebar - len(kiri) - len(kanan)) + warna(kanan, ORANYE)]
+    keluar = img_baris_status(tr("Gagal"))
     keluar.append(INDENT + warna(tr("Alasan"), ABU_TEKS))
     for b in textwrap.wrap(alasan, lebar - 2) or [""]:
         keluar.append(INDENT + "  " + b)
-    for b in textwrap.wrap(tr("Pilih 4 (JALANKAN) untuk coba lagi."), lebar) or [""]:
+    for b in textwrap.wrap(tr("Pilih 1 (JALANKAN) untuk coba lagi."), lebar) or [""]:
         keluar.append(INDENT + warna(b, ABU_TEKS))
     return keluar
 
@@ -2040,7 +2054,7 @@ def img_popup_konfirmasi(st):
     lebar = lebar_teks()
     # Judul FLASH FILE IMG tetap di atas (dua baris). Kartu di bawahnya, di tengah sisa layar.
     judul = img_judul("FLASH FILE IMG")
-    isi = []
+    isi = img_baris_perangkat(st.target) + [garis_abu_str()]
     for b in textwrap.wrap(tr("Flash {f} ke partisi {p} di hp {c}?", f=st.file_name, p=st.partisi,
                               c=st.target["product"]), lebar):
         isi.append(INDENT + warna(b, TEBAL))

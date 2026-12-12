@@ -77,7 +77,9 @@ EN = {
     "KELUAR": "EXIT",
     "Ukuran": "Size",
     "Alasan": "Reason",
-    "Pilih 4 (JALANKAN) untuk coba lagi.": "Choose 4 (RUN) to try again.",
+    "Pilih 1 (JALANKAN) untuk coba lagi.": "Choose 1 (RUN) to try again.",
+    "Berhasil": "Successful",
+    "Gagal": "Failed",
     "Kalau partisi ini punya slot A dan B, file hanya ditulis ke slot yang sedang dipakai hp "
     "(contoh: boot_a kalau slot A yang dipakai). Kalau tidak punya slot, file ditulis langsung ke partisi ini.":
         "If this partition has slot A and B, the file is written only to the slot the phone is using "
@@ -449,7 +451,6 @@ EN = {
     'CEK HP': 'CHECK DEVICE',
     'NAMA PARTISI': 'PARTITION NAME',
     'PILIH FILE .IMG': 'CHOOSE .IMG FILE',
-    'Flash Berhasil': 'Flash Successful',
     'tidak ada': 'none',
     'FLASH FILE LAIN': 'FLASH ANOTHER FILE',
     'REBOOT PERANGKAT': 'REBOOT DEVICE',
