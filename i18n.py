@@ -491,7 +491,8 @@ EN = {
     "Belum terhubung": "Not connected",
     "Sebelum pilih 1, di hp penerima:": "Before choosing 1, on the receiving phone:",
     "Aktifkan USB debugging (Opsi pengembang).": "Turn on USB debugging (Developer options).",
-    "Sambungkan kabel OTG dari hp penerima ke hp ini.": "Connect the OTG cable from the receiving phone to this phone.",
+    "Sambungkan kabel OTG dari hp penerima ke hp ini, pastikan hp penerima harus dalam mengisi daya.":
+        "Connect the OTG cable from the receiving phone to this phone, make sure the receiving phone is charging.",
     'Setelah pilih 1, di hp penerima jika muncul popup "Izinkan debugging USB", pilih Oke.':
         'After choosing 1, on the receiving phone, if the "Allow USB debugging" popup appears, choose Oke.',
     "CEK PERANGKAT ADB": "CHECK ADB DEVICE",

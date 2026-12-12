@@ -2450,7 +2450,7 @@ KIRIM_BATAS_CEK = 10  # detik untuk "adb devices"
 KIRIM_BATAS_IZIN = 30  # detik untuk popup izin USB, sama dengan CEK_USB_TIMEOUT
 KIRIM_LANGKAH_CEK = [
     "Aktifkan USB debugging (Opsi pengembang).",
-    "Sambungkan kabel OTG dari hp penerima ke hp ini.",
+    "Sambungkan kabel OTG dari hp penerima ke hp ini, pastikan hp penerima harus dalam mengisi daya.",
     'Setelah pilih 1, di hp penerima jika muncul popup "Izinkan debugging USB", pilih Oke.',
 ]
 
@@ -2526,6 +2526,37 @@ def kirim_cek_hp():
         if len(kolom) == 2 and kolom[1] == "unauthorized":
             return "izin"
     return None
+
+
+def kirim_baca_info():
+    """Info hp penerima yang sudah siap. Hanya membaca: serial dari adb devices, codename dan model dari getprop."""
+    info = {"serial": "", "codename": "", "model": ""}
+    try:
+        keluaran = subprocess.run(["adb", "devices"], capture_output=True, text=True,
+                                  timeout=KIRIM_BATAS_CEK).stdout
+    except (subprocess.TimeoutExpired, OSError):
+        keluaran = ""
+    for baris in keluaran.splitlines():
+        kolom = baris.split()
+        if len(kolom) == 2 and kolom[1] == "device":
+            info["serial"] = kolom[0]
+            break
+    for kunci, prop in (("codename", "ro.product.device"), ("model", "ro.product.model")):
+        try:
+            info[kunci] = subprocess.run(["adb", "shell", "getprop", prop], capture_output=True, text=True,
+                                         timeout=KIRIM_BATAS_CEK).stdout.strip()
+        except (subprocess.TimeoutExpired, OSError):
+            info[kunci] = ""
+    return info
+
+
+def kirim_info_perangkat(info):
+    """Blok Perangkat, Codename, dan Serial. Perangkat: nama pasar dari codename, kalau tidak ada di tabel pakai model."""
+    codename = info.get("codename", "")
+    nama = nama_pasar.NAMA_PASAR.get(codename.lower()) or info.get("model", "") or tr("tidak terbaca")
+    return [baris_info_kanan("Perangkat", nama),
+            baris_info_kanan("Codename", codename or tr("tidak terbaca")),
+            baris_info_kanan("Serial", info.get("serial", "") or tr("tidak terbaca"))]
 
 
 def kirim_daftar_file():
@@ -2651,8 +2682,6 @@ def kirim_satu_file(nama):
 
 def kirim_layar_awal(pesan):
     baris = kirim_judul()
-    baris.append(baris_info_kanan("Status", tr("Belum terhubung")))
-    baris.append(garis_abu_str())
     baris += kirim_teks(tr("Sebelum pilih 1, di hp penerima:"))
     for langkah in KIRIM_LANGKAH_CEK:
         baris += adb_teks_langkah("→", tr(langkah))
@@ -2666,8 +2695,10 @@ def kirim_layar_awal(pesan):
     return baris
 
 
-def kirim_layar_pilih(daftar, pesan):
+def kirim_layar_pilih(daftar, pesan, info):
     baris = kirim_judul()
+    baris += kirim_info_perangkat(info)
+    baris.append(garis_abu_str())
     baris.append(baris_info_kanan("Status", tr("Siap")))
     baris.append(baris_info_kanan("Folder", "Download"))
     baris.append(garis_abu_str())
@@ -2727,6 +2758,7 @@ def menu_kirim_file():
     layar = "awal"
     pesan = ""
     hasil = []
+    info = {}
     while True:
         bersihkan_layar()
         if layar == "awal":
@@ -2738,6 +2770,7 @@ def menu_kirim_file():
             if pilih == "1":
                 status = kirim_cek_hp()
                 if status == "siap":
+                    info = kirim_baca_info()
                     layar = "pilih"
                 elif status == "izin":
                     pesan = tr("Izinkan USB debugging di hp penerima, lalu cek lagi.")
@@ -2747,7 +2780,7 @@ def menu_kirim_file():
                 pesan = tr("Pilihan tidak ada.")
         elif layar == "pilih":
             daftar = kirim_daftar_file()
-            print("\n".join(kirim_layar_pilih(daftar, pesan)))
+            print("\n".join(kirim_layar_pilih(daftar, pesan, info)))
             pesan = ""
             masukan = ask_dengan_garis(INDENT + tr("Pilih: "))
             if masukan in ("", "0"):
