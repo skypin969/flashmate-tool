@@ -1675,8 +1675,10 @@ def adb_baris_layar(st):
     label = label_perangkat(st)
     st.baris_status = None
     keluar = adb_judul()
-    keluar += adb_baris_info(st)
-    keluar.append(garis_abu_str())
+    # Blok info hanya tampil setelah hp terdeteksi. Sebelum itu tidak ada, termasuk garis di bawahnya.
+    if st.siap or st.sent:
+        keluar += adb_baris_info(st)
+        keluar.append(garis_abu_str())
     if st.sent:
         # Langkah di atas. Zip Terkirim di bawah langkah, satu kotak dengan File dan Status (tanpa garis di antaranya).
         keluar += adb_baris_judul_langkah(label)
