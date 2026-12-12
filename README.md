@@ -4,30 +4,22 @@ Versi Termux dari Flashmate. Menu yang sudah dibuat: FLASH FASTBOOT ROM, FLASH F
 
 ## Perintah awal
 
-Jalankan perintah ini di Termux, satu per satu. Perintah ini memperbarui paket Termux, memasang alat yang dibutuhkan Flashmate (git, python, libusb, termux-api, curl, pyusb, numpy, serta adb dan fastboot dari termux-adb), mengambil repo, dan memasang font JetBrains Mono Nerd Font. Saat popup izin penyimpanan muncul, pilih izinkan. Jalankan lagi kapan saja untuk memperbarui repo dan memasang alat yang belum ada. Kalau numpy gagal, pemasangan tetap lanjut dan Flashmate memakai cara yang lebih lambat.
+Jalankan perintah ini di Termux. Perintah ini memperbarui paket Termux, memasang alat yang dibutuhkan Flashmate (git, python, libusb, termux-api, curl, pyusb, numpy, serta adb dan fastboot dari termux-adb), mengambil repo, dan memasang font JetBrains Mono Nerd Font. Saat popup izin penyimpanan muncul, pilih izinkan. Jalankan lagi kapan saja untuk memperbarui repo dan memasang alat yang belum ada. Kalau numpy gagal, pemasangan tetap lanjut dan Flashmate memakai cara yang lebih lambat.
+
+Perintah ini harus dijalankan dalam kondisi ada internet. Pastikan Wi-Fi atau data sudah menyala. Kalau berhenti karena internet putus, nyalakan internet lalu jalankan lagi perintah yang sama.
 
 ```
-cd ~
+cd ~ && (command -v curl >/dev/null 2>&1 || (printf 'deb https://packages-cf.termux.dev/apt/termux-main stable main\n' > "$PREFIX/etc/apt/sources.list" && pkg update -y && pkg install -y -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef curl)) && curl -fsSL -o setup-flashmate.sh https://raw.githubusercontent.com/skypin969/flashmate-tool/main/setup.sh && sh setup-flashmate.sh
 ```
 
-```
-curl -fsSL -o setup-flashmate.sh https://raw.githubusercontent.com/skypin969/flashmate-tool/main/setup.sh
-```
-
-```
-sh setup-flashmate.sh
-```
+Untuk cek koneksi USB ke hp dalam mode fastboot, jalankan `cd ~ && python3 flashmate-tool/cek_usb.py`. Setelah dicoba di hp, kirim ke sini hasil yang tampil di Termux, atau tulis "selesai" jika tidak ada error.
 
 ## Masuk ke menu
 
-Setelah pemasangan selesai, layar menampilkan "Tekan Enter untuk membuka menu." Tekan Enter untuk langsung masuk ke menu. Untuk membuka menu lagi nanti, jalankan satu per satu:
+Setelah pemasangan selesai, layar menampilkan "Tekan Enter untuk membuka menu." Tekan Enter untuk langsung masuk ke menu. Untuk membuka menu lagi nanti, jalankan perintah ini:
 
 ```
-cd ~
-```
-
-```
-python3 flashmate-tool/flashmate.py
+cd ~ && python3 flashmate-tool/flashmate.py
 ```
 
 ## Yang dibutuhkan
@@ -68,15 +60,3 @@ python3 flashmate-tool/flashmate.py
 - nama_pasar.py: tabel codename Xiaomi ke nama pasar.
 - fontunduh.py: mengunduh font saat pemasangan.
 - cek_usb.py: cek koneksi USB ke hp dalam mode fastboot, satu langkah tiap kali. Hanya membaca data dari hp.
-
-Jalankan satu per satu:
-
-```
-cd ~
-```
-
-```
-python3 flashmate-tool/cek_usb.py
-```
-
-Setelah dicoba di hp, kirim ke sini hasil yang tampil di Termux, atau tulis "selesai" jika tidak ada error.
