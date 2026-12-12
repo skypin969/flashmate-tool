@@ -102,7 +102,7 @@ EN = {
     "Batas kiriman hp": "Phone send limit",
     "Antirollback perangkat": "Device antirollback",
     "Status CRC": "CRC status",
-    "Sambungkan hp, lalu pilih 2 (CEK FASTBOOT).": "Connect the phone, then choose 2 (CHECK FASTBOOT).",
+    "Sambungkan hp, lalu pilih 1 (CEK FASTBOOT).": "Connect the phone, then choose 1 (CHECK FASTBOOT).",
     "GAGAL: hp dalam mode fastboot tidak ditemukan.": "FAILED: phone not found in fastboot mode.",
     "memeriksa": "checking",
     "Memeriksa file": "Checking files",
@@ -130,10 +130,8 @@ EN = {
     "Tidak bisa dipastikan": "Cannot be verified",
     "DIBLOKIR: file korup/hilang": "BLOCKED: file corrupt/missing",
     "siap": "ready",
-    "Pilih folder ROM": "Select ROM folder",
-    "file diperiksa otomatis": "file checked automatically",
+    "PILIH FOLDER ROM": "CHOOSE ROM FOLDER",
     "CEK FASTBOOT": "CHECK FASTBOOT",
-    "Jalankan": "Run",
     "Kembali": "Back",
     "KIRIM FILE": "SEND FILE",
     "Keluar": "Exit",
@@ -320,30 +318,30 @@ EN = {
         "Folder not found. The previous folder choice was removed. Choose the ROM folder again.",
     "Akses penyimpanan HP belum ada. Jalankan ulang perintah awal, lalu izinkan akses penyimpanan.":
         "Phone storage access is not set up yet. Run the first command again, then allow storage access.",
-    "HP belum dicek. Sambungkan HP dalam mode fastboot, lalu pilih 2 (CEK FASTBOOT).":
-        "Phone not checked yet. Connect the phone in fastboot mode, then choose 2 (CHECK FASTBOOT).",
-    "Perangkat berbeda dari hasil cek. Flash diblokir. Pilih 2 untuk CEK FASTBOOT lagi, lalu jalankan ulang.":
-        "Device differs from the check result. Flash blocked. Choose 2 to CHECK FASTBOOT again, then run again.",
+    "HP belum dicek. Sambungkan HP dalam mode fastboot, lalu pilih 1 (CEK FASTBOOT).":
+        "Phone not checked yet. Connect the phone in fastboot mode, then choose 1 (CHECK FASTBOOT).",
+    "Perangkat berbeda dari hasil cek. Flash diblokir. Pilih 1 untuk CEK FASTBOOT lagi, lalu jalankan ulang.":
+        "Device differs from the check result. Flash blocked. Choose 1 to CHECK FASTBOOT again, then run again.",
     "JALANKAN dimatikan sampai folder ROM dipilih lagi (menu 1).":
         "RUN is disabled until the ROM folder is chosen again (menu 1).",
     "Lanjutkan flash? (y/n) [n]: ": "Continue flash? (y/n) [n]: ",
     "DIBLOKIR: rencana error": "BLOCKED: plan error",
     "Tekan Enter untuk kembali ke menu...": "Press Enter to go back to menu...",
     "Tekan Enter untuk kembali ke menu utama...": "Press Enter to go back to the main menu...",
-    "Ada lebih dari satu perangkat USB terhubung. Cabut yang lain, sisakan hp, lalu pilih 2 lagi.":
-        "More than one USB device is connected. Unplug the others, keep only the phone, then choose 2 again.",
-    "Sisakan hp saja, lalu pilih 2 (CEK FASTBOOT).": "Keep only the phone, then choose 2 (CHECK FASTBOOT).",
+    "Ada lebih dari satu perangkat USB terhubung. Cabut yang lain, sisakan hp, lalu pilih 1 lagi.":
+        "More than one USB device is connected. Unplug the others, keep only the phone, then choose 1 again.",
+    "Sisakan hp saja, lalu pilih 1 (CEK FASTBOOT).": "Keep only the phone, then choose 1 (CHECK FASTBOOT).",
     "GAGAL: izin USB belum diberikan.": "FAILED: USB permission not given.",
-    "Pilih 2 (CEK FASTBOOT), lalu tekan Oke pada popup.":
-        "Choose 2 (CHECK FASTBOOT), then press OK on the popup.",
-    "Cabut dan pasang ulang kabel OTG, pastikan hp dalam mode fastboot, lalu pilih 2 (CEK FASTBOOT).":
-        "Unplug and plug back in the OTG cable, make sure the phone is in fastboot mode, then choose 2 (CHECK FASTBOOT).",
+    "Pilih 1 (CEK FASTBOOT), lalu tekan Oke pada popup.":
+        "Choose 1 (CHECK FASTBOOT), then press OK on the popup.",
+    "Cabut dan pasang ulang kabel OTG, pastikan hp dalam mode fastboot, lalu pilih 1 (CEK FASTBOOT).":
+        "Unplug and plug back in the OTG cable, make sure the phone is in fastboot mode, then choose 1 (CHECK FASTBOOT).",
     "Menunggu izin USB...": "Waiting for USB permission...",
     "Tekan Oke atau Izinkan pada popup. Batas waktu {d} detik.":
         "Press OK or Allow on the popup. Time limit {d} seconds.",
     "GAGAL: hp tidak menjawab perintah fastboot.": "FAILED: phone did not answer the fastboot command.",
-    "Hp masih dalam mode fastboot, tetapi tidak membalas. Pilih 2 untuk coba lagi. Rincian langkah ada di usb.log.":
-        "The phone is still in fastboot mode but does not reply. Choose 2 to try again. Step details are in usb.log.",
+    "Hp masih dalam mode fastboot, tetapi tidak membalas. Pilih 1 untuk coba lagi. Rincian langkah ada di usb.log.":
+        "The phone is still in fastboot mode but does not reply. Choose 1 to try again. Step details are in usb.log.",
     "Hp tidak menjawab perintah fastboot.": "The phone did not answer the fastboot command.",
     "Catatan: log tidak bisa dibuat sebagai file ({e}).": "Note: the log could not be created as a file ({e}).",
     "terlalu banyak file dengan nama yang sama": "too many files with the same name",
@@ -360,10 +358,10 @@ EN = {
     "Antirollback": "Antirollback",
     "CRC": "CRC",
     "baris": "lines",
-    "Pasang ulang kabel OTG dengan rapat, lalu pilih 2 (CEK FASTBOOT).":
-        "Plug the OTG cable back in firmly, then choose 2 (CHECK FASTBOOT).",
-    "Jika sudah terbaca, pilih 3 (Jalankan) untuk flash dari awal.":
-        "If it is read, choose 3 (Run) to flash from the beginning.",
+    "Pasang ulang kabel OTG dengan rapat, lalu pilih 1 (CEK FASTBOOT).":
+        "Plug the OTG cable back in firmly, then choose 1 (CHECK FASTBOOT).",
+    "Untuk flash dari awal, buka menu ini lagi: pilih 1 (CEK FASTBOOT), lalu 1 (PILIH FOLDER ROM), lalu 1 (JALANKAN).":
+        "To flash from the beginning, open this menu again: choose 1 (CHECK FASTBOOT), then 1 (CHOOSE ROM FOLDER), then 1 (RUN).",
     # ADB SIDELOAD (adbsideload.py dan bagian ADB di flashmate.py)
     "Ada perangkat USB, tetapi belum dalam mode ADB sideload. Di hp pilih Apply update → Apply from ADB, lalu pilih 1 lagi.":
         "There is a USB device, but it is not in ADB sideload mode yet. On the phone choose Apply update → Apply from ADB, then choose 1 again.",

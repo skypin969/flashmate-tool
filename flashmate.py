@@ -173,13 +173,13 @@ def list_usb_devices():
     return daftar
 
 
-PESAN_BANYAK_USB = "Ada lebih dari satu perangkat USB terhubung. Cabut yang lain, sisakan hp, lalu pilih 2 lagi."
+PESAN_BANYAK_USB = "Ada lebih dari satu perangkat USB terhubung. Cabut yang lain, sisakan hp, lalu pilih 1 lagi."
 # Cek hp menunggu izin USB dari popup paling lama sekian detik. Lewat itu, menu kembali tanpa Termux ditutup.
 CEK_USB_TIMEOUT = 30
 PESAN_IZIN_USB = "GAGAL: izin USB belum diberikan."
-HINT_IZIN_USB = "Pilih 2 (CEK FASTBOOT), lalu tekan Oke pada popup."
+HINT_IZIN_USB = "Pilih 1 (CEK FASTBOOT), lalu tekan Oke pada popup."
 # Dipakai kalau termux-usb tidak melihat perangkat sama sekali. Di sini cabut-pasang kabel memang perlu.
-HINT_HP_TIDAK_TERBACA = "Cabut dan pasang ulang kabel OTG, pastikan hp dalam mode fastboot, lalu pilih 2 (CEK FASTBOOT)."
+HINT_HP_TIDAK_TERBACA = "Cabut dan pasang ulang kabel OTG, pastikan hp dalam mode fastboot, lalu pilih 1 (CEK FASTBOOT)."
 
 
 def pesan_izin_usb():
@@ -188,7 +188,7 @@ def pesan_izin_usb():
 
 
 PESAN_HP_DIAM = "GAGAL: hp tidak menjawab perintah fastboot."
-HINT_HP_DIAM = "Hp masih dalam mode fastboot, tetapi tidak membalas. Pilih 2 untuk coba lagi. Rincian langkah ada di usb.log."
+HINT_HP_DIAM = "Hp masih dalam mode fastboot, tetapi tidak membalas. Pilih 1 untuk coba lagi. Rincian langkah ada di usb.log."
 
 
 def pesan_hp_diam():
@@ -417,7 +417,7 @@ def _layar_flash(state, pra, detik, baris_log, kode, alasan, progres=None):
         for b in textwrap.wrap(alasan, lebar) or [""]:
             keluar.append(INDENT + warna(b, ORANYE))
         for hint in (tr("Hp belum selesai di-flash."),
-                     tr("Jika sudah terbaca, pilih 3 (Jalankan) untuk flash dari awal.")):
+                     tr("Untuk flash dari awal, buka menu ini lagi: pilih 1 (CEK FASTBOOT), lalu 1 (PILIH FOLDER ROM), lalu 1 (JALANKAN).")):
             for b in textwrap.wrap(hint, lebar):
                 keluar.append(INDENT + warna(b, ABU_TEKS))
     keluar.append(_garis_tebal())
@@ -721,9 +721,9 @@ def tampilkan_menu_rom(state):
             if state.hint_cek:
                 hint = state.hint_cek
             elif state.pesan_cek == tr(PESAN_BANYAK_USB):
-                hint = tr("Sisakan hp saja, lalu pilih 2 (CEK FASTBOOT).")
+                hint = tr("Sisakan hp saja, lalu pilih 1 (CEK FASTBOOT).")
             else:
-                hint = tr("Sambungkan hp, lalu pilih 2 (CEK FASTBOOT).")
+                hint = tr("Sambungkan hp, lalu pilih 1 (CEK FASTBOOT).")
             for baris in textwrap.wrap(hint, lebar_teks()):
                 print(INDENT + warna(baris, ABU_TEKS))
     if state.folder:
@@ -731,12 +731,13 @@ def tampilkan_menu_rom(state):
         for baris in baris_status("Status", status_rom(state)):
             print(baris)
     garis_abu()
-    tampilkan_item("1", tr("Pilih folder ROM"), tr("file diperiksa otomatis"))
-    garis_abu()
-    tampilkan_item("2", tr("CEK FASTBOOT"))
-    if bisa_jalankan(state):
-        garis_abu()
-        tampilkan_item("3", tr("Jalankan"))
+    # Satu pilihan 1 yang berubah sesuai tahap: CEK FASTBOOT, lalu PILIH FOLDER ROM, lalu JALANKAN.
+    if not state.target:
+        tampilkan_item("1", tr("CEK FASTBOOT"))
+    elif bisa_jalankan(state):
+        tampilkan_item("1", tr("JALANKAN"))
+    else:
+        tampilkan_item("1", tr("PILIH FOLDER ROM"))
     garis_abu()
     tampilkan_item("0", tr("Kembali"))
     garis_oranye()
@@ -1056,7 +1057,7 @@ def sama_perangkat(dev, product, serial):
 def jalankan_rom(state):
     """JALANKAN: flash sungguhan. Syarat: hp sudah dicek, rencana tidak error, folder dipilih, lalu y/n."""
     if not state.target:
-        cetak_bungkus(tr("HP belum dicek. Sambungkan HP dalam mode fastboot, lalu pilih 2 (CEK FASTBOOT)."))
+        cetak_bungkus(tr("HP belum dicek. Sambungkan HP dalam mode fastboot, lalu pilih 1 (CEK FASTBOOT)."))
         return
     if state.plan_blocked:
         cetak_bungkus(tr("JALANKAN dimatikan sampai folder ROM dipilih lagi (menu 1)."))
@@ -1086,20 +1087,18 @@ def jalankan_rom(state):
 
 def menu_fastboot_rom():
     state = RomState()
-    # Begitu menu ini dibuka, hp langsung dicek dalam mode fastboot. Hasilnya tampil di menu, tanpa Tekan Enter.
-    bersihkan_layar()
-    cek_fastboot(state)
+    # Menu dibuka tanpa cek otomatis. Pilihan 1 selalu langkah berikutnya: CEK FASTBOOT, lalu PILIH FOLDER ROM, lalu JALANKAN.
     while True:
         tampilkan_menu_rom(state)
         pilih = ask_dengan_garis(INDENT + tr("Pilih: "))
         if pilih == "0":
             return
-        if pilih == "1":
+        if pilih == "1" and not state.target:
+            cek_fastboot(state)
+        elif pilih == "1" and not bisa_jalankan(state):
             pilih_folder(state)
             jeda_rom()
-        elif pilih == "2":
-            cek_fastboot(state)
-        elif pilih == "3" and bisa_jalankan(state):
+        elif pilih == "1":
             garis_abu()
             if jalankan_rom(state):
                 # Flash sudah dijalankan: setelah Enter kembali ke menu utama.
@@ -2691,7 +2690,7 @@ def _flash_worker(fb, args, cetak, st):
         return 1
     if not sama_perangkat(dev, product, serial):
         st("F " + tr("Perangkat berbeda dari hasil cek. Flash diblokir. "
-                     "Pilih 2 untuk CEK FASTBOOT lagi, lalu jalankan ulang."))
+                     "Pilih 1 untuk CEK FASTBOOT lagi, lalu jalankan ulang."))
         return 1
     plan = romplan.build_plan(src, scripts[0], dev, folder)
     if plan.errors:
@@ -2741,7 +2740,7 @@ def _jalankan_perintah(args, cetak, st=None):
             try:
                 dev = romplan.read_device(fb)
             except fbusb.FbDiam:
-                # Hanya untuk cek hp: pesan "pilih 2" berlaku di sini. Saat flash, pesan biasa yang dipakai.
+                # Hanya untuk cek hp: pesan "pilih 1" berlaku di sini. Saat flash, pesan biasa yang dipakai.
                 cetak(pesan_hp_diam())
                 return 1
             simpan_target(dev, nama_pasar.nama_untuk(dev.product))
