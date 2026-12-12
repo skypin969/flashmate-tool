@@ -45,6 +45,10 @@ cd ~ && python3 flashmate-tool/flashmate.py
 - Hp target tidak terbaca (FLASH FASTBOOT ROM, FLASH FILE IMG, atau ADB SIDELOAD): cabut dan pasang ulang kabel OTG, lalu coba lagi.
 - Langkah izin dan koneksi USB dicatat di ~/.config/flashmate-tool/usb.log. Kalau melapor masalah, sertakan isinya.
 
+## Lapor masalah
+
+Kalau ada masalah yang tidak tertulis di atas, hubungi lewat Telegram: [t.me/Skypin969](https://t.me/Skypin969). Sertakan isi ~/.config/flashmate-tool/usb.log.
+
 ## Isi repo
 
 - README.md: panduan ini.
