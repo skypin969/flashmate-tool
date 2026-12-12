@@ -804,12 +804,13 @@ def potong_kanan(teks, batas):
     return teks[:max(batas - 1, 0)] + "…"
 
 
-def baris_info_kanan(label, nilai):
-    """Satu baris: label abu-abu di kiri, nilai tebal di kanan. Nilai dipotong dari kanan."""
+def baris_info_kanan(label, nilai, kode_nilai=TEBAL):
+    """Satu baris: label abu-abu di kiri, nilai tebal di kanan. Nilai dipotong dari kanan.
+    kode_nilai bisa diganti (misalnya oranye untuk Gagal)."""
     lebar = lebar_teks()
     kiri = tr(label)
     nilai = potong_kanan(nilai, lebar - len(kiri) - 1)
-    return INDENT + warna(kiri, ABU_TEKS) + " " * (lebar - len(kiri) - len(nilai)) + warna(nilai, TEBAL)
+    return INDENT + warna(kiri, ABU_TEKS) + " " * (lebar - len(kiri) - len(nilai)) + warna(nilai, kode_nilai)
 
 
 def baris_info_potong(label, nilai):
@@ -1146,6 +1147,10 @@ class AdbState:
         self.siap = False
         # Sejak JALANKAN sampai proses kirim selesai. Status menampilkan "pengiriman" selama itu.
         self.kirim_aktif = False
+        # Kirim terakhir gagal. Status menampilkan "Gagal" sampai zip lain dipilih atau JALANKAN lagi.
+        self.gagal = False
+        # Isi layar kirim per baris, seperti yang terakhir ditulis. Hanya baris yang berubah yang ditulis ulang.
+        self.frame_kirim = None
 
 
 def format_durasi(detik):
@@ -1345,22 +1350,36 @@ def adb_teks_waktu(st):
 
 
 def adb_baris_kirim(st):
-    """Dua baris saat zip dipilih: Status dan Waktu. Keduanya selalu ada, supaya tinggi layar tidak berubah saat kirim."""
-    status = tr("pengiriman") if st.kirim_aktif else tr("belum dikirim")
-    return [baris_info_kanan("Status", status), baris_info_kanan("Waktu", adb_teks_waktu(st))]
+    """Baris Status dan Waktu saat zip dipilih. Saat kirim, keduanya selalu ada supaya tinggi layar tidak berubah.
+    Setelah gagal, hanya Status 'Gagal' (oranye), sama seperti mockup yang disetujui."""
+    if st.kirim_aktif:
+        return [baris_info_kanan("Status", tr("pengiriman")), baris_info_kanan("Waktu", adb_teks_waktu(st))]
+    if st.gagal:
+        return [baris_info_kanan("Status", tr("Gagal"), ORANYE)]
+    return [baris_info_kanan("Status", tr("belum dikirim")), baris_info_kanan("Waktu", adb_teks_waktu(st))]
 
 
 def adb_tulis_kirim(st):
-    """Baris Status dan Waktu ditulis ulang di tempatnya setiap detik. Kotak log tidak ikut ditulis ulang."""
+    """Layar kirim (atas dan kotak log) ditulis dari baris 1, setiap baris dengan nomor barisnya sendiri.
+    Tidak ada baris baru yang dicetak, jadi layar tidak tergulir. Baris yang sama dengan tulisan sebelumnya
+    tidak ditulis ulang, supaya tidak berkedip. Hanya Waktu yang biasanya berubah tiap detik."""
     if not sys.stdout.isatty():
         return
-    # Nomor baris Status dihitung ulang dari keadaan sekarang, jadi tidak bergantung pada layar terakhir yang digambar.
-    adb_baris_layar(st)
-    if st.baris_status is None or st.baris_status + 2 > tinggi_layar():
-        return
+    atas = adb_baris_layar(st)
+    baris = atas + adb_baris_tampil(st, len(atas) + 1)
+    tinggi = tinggi_layar()
+    lama = st.frame_kirim or []
     keluar = ""
-    for i, teks in enumerate(adb_baris_kirim(st)):
-        keluar += f"\x1b[{st.baris_status + i + 1};1H" + teks + adb_sisa_hapus(teks)
+    for i, teks in enumerate(baris):
+        if i + 1 > tinggi:
+            break
+        if i < len(lama) and lama[i] == teks:
+            continue
+        keluar += f"\x1b[{i + 1};1H" + teks + adb_sisa_hapus(teks)
+    if len(baris) + 1 <= tinggi:
+        # Baris di bawah layar dihapus, kalau isi layar sekarang lebih pendek dari sebelumnya.
+        keluar += f"\x1b[{len(baris) + 1};1H\x1b[J"
+    st.frame_kirim = baris
     sys.stdout.write(keluar)
     sys.stdout.flush()
 
@@ -1519,8 +1538,11 @@ def adb_baris_layar(st):
             keluar += adb_baris_file(st)
             st.baris_status = len(keluar)
             keluar += adb_baris_kirim(st)
-    keluar.append(garis_abu_str())
-    keluar += adb_menu_teks(st)
+    # Saat kirim berjalan, menu (1 JALANKAN, 0 Kembali, Pilih:) dan garis abu-abu di atasnya disembunyikan.
+    # Kotak log membawa garis oranye sendiri di atasnya, jadi langsung tersambung dengan Waktu.
+    if not st.kirim_aktif:
+        keluar.append(garis_abu_str())
+        keluar += adb_menu_teks(st)
     return keluar
 
 
@@ -1540,10 +1562,9 @@ def pilih_zip_adb():
     for i, (mtime, ukuran, jalur) in enumerate(kandidat, 1):
         nomor = str(i)
         awal = f"{nomor}  "
-        baris = textwrap.wrap(os.path.basename(jalur), lebar_teks() - len(awal)) or [""]
-        print(INDENT + warna(nomor, ORANYE) + "  " + warna(baris[0], TEBAL))
-        for b in baris[1:]:
-            print(INDENT + " " * len(awal) + warna(b, TEBAL))
+        # Nama file selalu satu baris. Yang tidak muat di lebar layar dibuang dari kanan (tanpa tanda "…").
+        nama = os.path.basename(jalur)[: max(lebar_teks() - len(awal), 0)]
+        print(INDENT + warna(nomor, ORANYE) + "  " + warna(nama, TEBAL))
         print(INDENT + " " * len(awal) + warna(f"{ukuran_ringkas(ukuran)} · {tanggal_ringkas(mtime)}", ABU_TEKS))
         print(garis_abu_str())
     print(item_str("0", tr("Kembali")))
@@ -1714,8 +1735,18 @@ def aksi_kirim_adb(st, baris_log):
     adb_tambah_log(st, "[1/1] " + tr("kirim") + " " + st.zip_name, "P")
     st.mulai_kirim = None
     st.kirim_aktif = True
-    adb_tulis_log(st, baris_log)
-    adb_tulis_kirim(st)
+    st.gagal = False
+    # Menu disembunyikan selama kirim, jadi layar digambar ulang tanpa menu. Kotak log mulai tepat di bawah garis.
+    st.frame_kirim = None
+    bersihkan_layar()
+    atas = adb_baris_layar(st)
+    if not sys.stdout.isatty():
+        print("\n".join(atas))
+    baris_log = len(atas) + 1
+    if sys.stdout.isatty():
+        adb_tulis_kirim(st)
+    else:
+        adb_tulis_log(st, baris_log)
     hasil = _jalankan_adb(st, baris_log, ["adb-kirim", st.zip_path], kirim=True)
     if hasil == "ok":
         st.sent = True
@@ -1723,11 +1754,13 @@ def aksi_kirim_adb(st, baris_log):
             lama = format_durasi(time.monotonic() - st.mulai_kirim)
             adb_tambah_waktu(st, tr("Selesai dalam"), lama)
             adb_tulis_log(st, baris_log)
-    elif st.mulai_kirim is not None:
-        # Gagal setelah pengiriman mulai: baris GAGAL sudah ada, lalu berapa lama sampai berhenti.
-        lama = format_durasi(time.monotonic() - st.mulai_kirim)
-        adb_tambah_waktu(st, tr("Berhenti setelah"), lama)
-        adb_tulis_log(st, baris_log)
+    else:
+        st.gagal = True
+        if st.mulai_kirim is not None:
+            # Gagal setelah pengiriman mulai: baris GAGAL sudah ada, lalu berapa lama sampai berhenti.
+            lama = format_durasi(time.monotonic() - st.mulai_kirim)
+            adb_tambah_waktu(st, tr("Berhenti setelah"), lama)
+            adb_tulis_log(st, baris_log)
     st.mulai_kirim = None
     st.kirim_aktif = False
 
@@ -1740,6 +1773,7 @@ def adb_pilih_zip(st, jalur):
     except OSError:
         st.zip_size = 0
     st.sent = False
+    st.gagal = False
     if not adalah_zip(jalur):
         adb_tambah_log(st, tr("Peringatan: file ini tidak terbaca sebagai zip."))
 
@@ -2392,9 +2426,9 @@ def worker_adb(args):
             kirim("S", tr("Proses mengirim file ke {label}", label=label))
             ditunggu = [False]
 
-            def progres(terkirim):
-                # Tahap menunggu hanya sekali, saat blok terakhir sudah terkirim.
-                if terkirim >= size and not ditunggu[0]:
+            def semua_terkirim():
+                # Tahap menunggu hanya sekali, saat semua blok unik sudah terkirim (bukan saat blok terakhir diminta).
+                if not ditunggu[0]:
                     ditunggu[0] = True
                     kirim("S", adb_teks_tunggu(nama, label))
 
@@ -2403,7 +2437,7 @@ def worker_adb(args):
                     f.seek(off)
                     return f.read(n)
 
-                dev.sideload(size, baca_blok, progres)
+                dev.sideload(size, baca_blok, lambda terkirim: None, semua_terkirim)
             kirim("S", adb_teks_selesai(nama, label))
             kirim("E", "ok")
             return 0

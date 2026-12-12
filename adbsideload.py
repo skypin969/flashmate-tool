@@ -42,9 +42,11 @@ HOST_BANNER = b"host::\x00"
 
 # Ukuran blok sideload, sama dengan adb resmi (64 KB). Dipakai kalau hp menolak blok besar.
 SIDE_BLOCK = 64 * 1024
-# Jalur cepat Termux: blok dan potongan kirim 256 KB (bukan 1 MB seperti Android). Lebih sedikit bolak-balik
-# per MB. Kalau hp menolak, sideload diulang dengan SIDE_BLOCK.
+# Jalur cepat Termux: blok 256 KB. Lebih sedikit permintaan bolak-balik per MB daripada 64 KB.
 SIDE_BLOCK_CEPAT = 256 * 1024
+# Blok 1 MB dicoba dulu (lebih sedikit permintaan lagi). Kalau hp menolak, dicoba 256 KB, lalu 64 KB.
+SIDE_BLOCK_1MB = 1024 * 1024
+SIDE_BLOK_COBA = (SIDE_BLOCK_1MB, SIDE_BLOCK_CEPAT, SIDE_BLOCK)
 # Potongan USB untuk data sideload: 64 KB per panggilan tulis (bukan 16 KB). Kalau USB menolak, turun ke CHUNK.
 ADB_USB_CHUNK = 64 * 1024
 # Jalur async: jumlah transfer bulk keluar yang berjalan sekaligus, dan nilai status "belum selesai".
@@ -494,9 +496,10 @@ class AdbDevice:
             catat("adb", f"jalur async tidak dipakai: {e}")
             return None
 
-    def sideload(self, size, baca_blok, on_progress):
+    def sideload(self, size, baca_blok, on_progress, on_semua_terkirim=None):
         """Mengirim file berukuran size byte ke recovery.
         baca_blok(offset, n) mengembalikan n byte mulai dari offset. on_progress(terkirim) dipanggil tiap blok selesai.
+        on_semua_terkirim() dipanggil sekali saat semua blok unik sudah terkirim (sebelum hp memeriksa zip).
         Kalau jalur async gagal menulis ke USB, sideload diulang sekali dari awal dengan jalur biasa (yang sudah
         dipakai sebelum async ada). Melempar AdbError jika gagal. Kalau connect belum dipanggil, fungsi ini memanggilnya."""
         if size <= 0:
@@ -505,30 +508,33 @@ class AdbDevice:
             self.connect()
         penulis = self._buat_penulis()
         if penulis is None:
-            return self._sideload_sekali(size, baca_blok, on_progress, None)
+            return self._sideload_sekali(size, baca_blok, on_progress, None, on_semua_terkirim)
         try:
-            return self._sideload_sekali(size, baca_blok, on_progress, penulis)
+            return self._sideload_sekali(size, baca_blok, on_progress, penulis, on_semua_terkirim)
         except ErrorUsbTulis as e:
             catat("adb", f"jalur async gagal, diulang dengan jalur biasa: {e}")
             self.connect()
-            return self._sideload_sekali(size, baca_blok, on_progress, None)
+            return self._sideload_sekali(size, baca_blok, on_progress, None, on_semua_terkirim)
 
-    def _sideload_sekali(self, size, baca_blok, on_progress, penulis):
+    def _sideload_sekali(self, size, baca_blok, on_progress, penulis, on_semua_terkirim=None):
         self.penulis = penulis
         self.waktu = _waktu_kosong()
-        blok = SIDE_BLOCK_CEPAT
         pengambil = ThreadPoolExecutor(max_workers=1)
         berikut = {}   # offset -> Future: blok berikutnya yang sudah dibaca di latar belakang
         try:
-            try:
-                remote = self._buka_layanan(size, blok)
-            except AdbTolak:
-                # Blok 256 KB ditolak: ulangi dengan 64 KB, seperti adb resmi. Koneksi dibuka ulang dulu.
-                catat("adb", f"blok {blok} ditolak, coba {SIDE_BLOCK}")
-                blok = SIDE_BLOCK
-                self.connect()
-                remote = self._buka_layanan(size, blok)
-            catat("adb", f"sideload dibuka, ukuran {size}, blok {blok}, async {penulis is not None}")
+            # Ukuran blok dicoba dari yang terbesar. Kalau hp menolak, koneksi dibuka ulang dengan ukuran berikutnya.
+            for i, blok in enumerate(SIDE_BLOK_COBA):
+                try:
+                    remote = self._buka_layanan(size, blok)
+                    break
+                except AdbTolak:
+                    if i == len(SIDE_BLOK_COBA) - 1:
+                        raise
+                    catat("adb", f"blok {blok} ditolak, coba {SIDE_BLOK_COBA[i + 1]}")
+                    self.connect()
+            jumlah_blok = -(-size // blok)   # pembulatan ke atas: jumlah blok yang harus terkirim
+            sudah_terkirim = set()           # nomor blok yang sudah terkirim, tanpa hitung ulang
+            catat("adb", f"sideload dibuka, ukuran {size}, blok {blok}, jumlah blok {jumlah_blok}, async {penulis is not None}")
             self.potong_data = ADB_USB_CHUNK
             while True:
                 t_minta = time.monotonic()
@@ -558,9 +564,13 @@ class AdbDevice:
                         raise AdbError(tr("Gagal membaca zip pada blok {index}.", index=index))
                     self._kirim_blok(remote, isi, max_write=blok)
                     self.waktu["blok"] += 1
-                    if offset + n >= size:
-                        # Setelah ini hp memeriksa zip. Selisih waktu ke DONEDONE adalah tahap pemeriksaan hp.
-                        catat("adb", "blok terakhir terkirim, menunggu hp memeriksa zip")
+                    # Log HP pernah menunjukkan blok terakhir (akhir zip) diminta lebih dulu, jadi yang dihitung
+                    # adalah jumlah blok unik yang sudah terkirim, bukan blok terakhir yang pertama kali diminta.
+                    sudah_terkirim.add(index)
+                    if len(sudah_terkirim) == jumlah_blok:
+                        catat("adb", "semua blok terkirim, menunggu hp memeriksa zip")
+                        if on_semua_terkirim is not None:
+                            on_semua_terkirim()
                     on_progress(offset + n)
                     # Blok berikutnya dibaca sambil menunggu balasan hp berikutnya.
                     berikut_off = offset + n
