@@ -308,6 +308,7 @@ def _info_target(state):
         ("Perangkat", nama),
         ("Codename", kode),
         ("Serial", state.target["serial"] or "-"),
+        ("Slot aktif", img_teks_slot(state.target)),
         ("Batas kiriman hp", human(mx) if isinstance(mx, int) else "-"),
         ("Antirollback perangkat", str(anti) if anti is not None else "-"),
         ("Status CRC", tr("aktif") if state.target["crc"] else tr("tidak aktif")),
@@ -315,10 +316,11 @@ def _info_target(state):
 
 
 def _baris_info_ringkas(info):
-    """Lima baris info di layar flash: label di kiri, nilai rata kanan sampai ujung layar."""
+    """Enam baris info di layar flash: label di kiri, nilai rata kanan sampai ujung layar."""
     isi = [
         ("Codename", info["Codename"]),
         ("Serial", info["Serial"]),
+        ("Slot aktif", info["Slot aktif"]),
         ("Batas kiriman", info["Batas kiriman hp"]),
         ("Antirollback", info["Antirollback perangkat"]),
         ("CRC", info["Status CRC"]),
@@ -708,6 +710,7 @@ def tampilkan_menu_rom(state):
         tampilkan_info("Perangkat", state.target.get("nama") or tr("tidak terbaca"))
         tampilkan_info("Codename", kode)
         tampilkan_info("Serial", state.target["serial"] or "-")
+        tampilkan_info("Slot aktif", img_teks_slot(state.target))
         mx = state.target["max_download"]
         tampilkan_info("Batas kiriman hp", human(mx) if isinstance(mx, int) else "-")
         anti = state.target["anti"]
