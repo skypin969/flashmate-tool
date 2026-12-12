@@ -1,6 +1,6 @@
 """Protokol ADB sideload di atas USB lewat pyusb (port dari AdbSideload.kt, cara biasa).
 
-Cara biasa: blok 64 KB, satu pesan WRTE per potongan sesuai batas hp penerima, dan menunggu OKAY
+Jalur cepat: blok 256 KB (kalau hp menolak, ulang dengan 64 KB). Satu pesan WRTE per potongan sesuai batas hp penerima, dan menunggu OKAY
 setelah tiap potongan. Tidak ada autentikasi RSA, karena sideload tidak memintanya.
 
 Perangkat didapat dari termux-usb seperti fbusb.py, jadi modul ini hanya jalan lewat flashmate.py
@@ -8,9 +8,11 @@ Perangkat didapat dari termux-usb seperti fbusb.py, jadi modul ini hanya jalan l
 supaya bisa diuji dengan perangkat palsu.
 """
 
+import ctypes
 import os
 import re
 import struct
+from concurrent.futures import ThreadPoolExecutor
 
 from i18n import tr
 from fbusb import CHUNK, FbError, catat
@@ -37,8 +39,18 @@ DEFAULT_PEER_MAX = 4096
 LOCAL_ID = 1
 HOST_BANNER = b"host::\x00"
 
-# Ukuran blok sideload, sama dengan adb resmi (64 KB).
+# Ukuran blok sideload, sama dengan adb resmi (64 KB). Dipakai kalau hp menolak blok besar.
 SIDE_BLOCK = 64 * 1024
+# Jalur cepat Termux: blok dan potongan kirim 256 KB (bukan 1 MB seperti Android). Lebih sedikit bolak-balik
+# per MB. Kalau hp menolak, sideload diulang dengan SIDE_BLOCK.
+SIDE_BLOCK_CEPAT = 256 * 1024
+# Potongan USB untuk data sideload: 64 KB per panggilan tulis (bukan 16 KB). Kalau USB menolak, turun ke CHUNK.
+ADB_USB_CHUNK = 64 * 1024
+# Jalur async: jumlah transfer bulk keluar yang berjalan sekaligus, dan nilai status "belum selesai".
+LIBUSB_TRANSFER_BULK = 2
+ASYNC_DEPTH = 4
+ASYNC_BELUM = 99
+ASYNC_SELESAI_OK = 0
 
 # Batas tunggu dalam milidetik, sama dengan Fastboot.kt. Setelah blok terakhir, hp memverifikasi zip dulu
 # dan bisa diam beberapa menit, jadi batas tunggu pesan selama sideload 30 menit.
@@ -52,6 +64,147 @@ _ANGKA_RE = re.compile(r"[+-]?[0-9]+")
 
 class AdbError(FbError):
     """Gagal di protokol ADB atau saat transfer sideload."""
+
+
+class AdbTolak(AdbError):
+    """Hp (recovery) menolak membuka sideload dengan ukuran blok yang diminta."""
+
+
+class ErrorUsbTulis(AdbError):
+    """Gagal menulis ke USB lewat jalur async. Sideload diulang sekali dari awal dengan jalur biasa."""
+
+
+class OpsLibusb:
+    """Pembungkus tipis pustaka libusb (dari pyusb) untuk transfer bulk keluar yang asinkron.
+    Dibuat hanya kalau pyusb memakai libusb dan fungsi yang dibutuhkan ada. Kalau tidak, error dilempar
+    dan sideload memakai jalur biasa."""
+
+    def __init__(self, dev):
+        import usb.backend.libusb1 as lb
+        lib = lb._lib
+        if lib is None or not isinstance(dev._ctx.backend, lb._LibUSB):
+            raise AdbError("pustaka libusb tidak siap")
+        for nama in ("libusb_alloc_transfer", "libusb_free_transfer", "libusb_submit_transfer",
+                     "libusb_handle_events", "libusb_cancel_transfer"):
+            if not hasattr(lib, nama):
+                raise AdbError(f"fungsi {nama} tidak ada")
+        self.lib = lib
+        self.handle = dev._ctx.managed_open().handle.value
+        if not self.handle:
+            raise AdbError("handle perangkat kosong")
+
+    def alloc(self):
+        t = self.lib.libusb_alloc_transfer(0)
+        if not t:
+            raise AdbError("alokasi transfer gagal")
+        return t
+
+    def isi(self, t, ep, data, timeout_ms):
+        """Mengisi transfer. Buffer data disalin dan dikembalikan; pemanggil harus menyimpannya sampai transfer selesai."""
+        buf = (ctypes.c_ubyte * len(data)).from_buffer_copy(data)
+        s = t.contents
+        s.dev_handle = self.handle
+        s.flags = 0
+        s.endpoint = ep
+        s.type = LIBUSB_TRANSFER_BULK
+        s.timeout = timeout_ms
+        s.status = ASYNC_BELUM
+        s.actual_length = 0
+        s.length = len(data)
+        # callback tidak diisi: libusb_alloc_transfer sudah mengosongkan struktur (NULL), dan status tetap dibaca manual.
+        s.num_iso_packets = 0
+        s.buffer = ctypes.addressof(buf)
+        return buf
+
+    def kirim(self, t):
+        return self.lib.libusb_submit_transfer(t)
+
+    def acara(self):
+        return self.lib.libusb_handle_events(None)
+
+    def status(self, t):
+        s = t.contents
+        return int(s.status), int(s.actual_length)
+
+    def batal(self, t):
+        self.lib.libusb_cancel_transfer(t)
+
+    def bebaskan(self, t):
+        self.lib.libusb_free_transfer(t)
+
+
+class PenulisAsync:
+    """Mengirim data ke endpoint bulk keluar dalam beberapa potongan sekaligus (sampai ASYNC_DEPTH).
+    Potongan selesai dibaca urut dari depan. Kalau ada yang gagal, sisa transfer dibatalkan dan
+    ErrorUsbTulis dilempar. total menghitung byte yang benar-benar sampai, untuk catatan."""
+
+    def __init__(self, ops, ep, potong=ADB_USB_CHUNK, kedalaman=ASYNC_DEPTH, batas_ms=DATA_TIMEOUT):
+        self.ops = ops
+        self.ep = ep
+        self.potong = potong
+        self.kedalaman = kedalaman
+        self.batas_ms = batas_ms
+        self.total = 0
+        # Transfer yang masih berjalan setelah batal dan tidak selesai ditunggu. Buffer-nya tetap disimpan
+        # supaya libusb tidak menulis ke memori yang sudah dilepas Python. Hanya terjadi saat gagal.
+        self.yatim = []
+
+    def kirim(self, data):
+        antrean = []   # (transfer, buffer, panjang), urut kirim
+        i = 0
+        try:
+            while i < len(data) or antrean:
+                while i < len(data) and len(antrean) < self.kedalaman:
+                    n = min(self.potong, len(data) - i)
+                    t = self.ops.alloc()
+                    buf = self.ops.isi(t, self.ep, data[i:i + n], self.batas_ms)
+                    if self.ops.kirim(t) != 0:
+                        self.ops.bebaskan(t)
+                        raise ErrorUsbTulis(tr("Gagal kirim ke perangkat (USB putus?)."))
+                    antrean.append((t, buf, n))
+                    i += n
+                if self.ops.acara() != 0:
+                    raise ErrorUsbTulis(tr("Gagal kirim ke perangkat (USB putus?)."))
+                while antrean:
+                    t, _buf, n = antrean[0]
+                    status, aktual = self.ops.status(t)
+                    if status == ASYNC_BELUM:
+                        break
+                    antrean.pop(0)
+                    self.ops.bebaskan(t)
+                    if status != ASYNC_SELESAI_OK or aktual != n:
+                        self.total += aktual
+                        catat("adb", f"transfer async gagal: status {status}, {aktual} dari {n} byte")
+                        raise ErrorUsbTulis(tr("Gagal kirim ke perangkat (USB putus?)."))
+                    self.total += n
+        except ErrorUsbTulis:
+            self._bersihkan(antrean)
+            raise
+        except BaseException:
+            self._bersihkan(antrean)
+            raise
+
+    def _bersihkan(self, antrean):
+        """Transfer yang masih berjalan dibatalkan lalu ditunggu. Yang sudah selesai dibebaskan; yang belum,
+        disimpan di self.yatim. Byte dari transfer yang sempat sampai ikut dihitung di total."""
+        if not antrean:
+            return
+        for t, _buf, _n in antrean:
+            if self.ops.status(t)[0] == ASYNC_BELUM:
+                self.ops.batal(t)
+        for _ in range(200):
+            if all(self.ops.status(t)[0] != ASYNC_BELUM for t, _buf, _n in antrean):
+                break
+            if self.ops.acara() != 0:
+                break
+        for t, buf, _n in antrean:
+            status, aktual = self.ops.status(t)
+            self.total += aktual
+            if status == ASYNC_BELUM:
+                self.yatim.append((t, buf))
+            else:
+                self.ops.bebaskan(t)
+        antrean.clear()
 
 
 def _teks_aman(teks, batas):
@@ -146,6 +299,21 @@ def _buka(dev, intf):
     return AdbDevice(ep_in, ep_out, dev, num)
 
 
+def _ambil_blok(berikut, baca_blok, offset, n):
+    """Mengambil blok untuk offset tertentu. Kalau blok itu sudah dibaca di latar belakang, hasilnya dipakai.
+    Kalau tidak, semua pembacaan latar belakang ditunggu dulu (supaya file tidak dibaca dua kali bersamaan),
+    lalu blok dibaca langsung."""
+    if offset in berikut:
+        return berikut.pop(offset).result()
+    for fut in berikut.values():
+        try:
+            fut.result()
+        except Exception:  # noqa: BLE001 - hasilnya dibuang, pembacaan langsung di bawah yang dipakai
+            pass
+    berikut.clear()
+    return baca_blok(offset, n)
+
+
 class AdbDevice:
     """Satu sesi ADB sideload. Pakai close() setelah selesai."""
 
@@ -159,6 +327,10 @@ class AdbDevice:
         self.connected = False
         # Pesan WRTE dari hp yang datang saat kita menunggu OKAY. Dibaca lagi lewat _pesan().
         self.antre = []
+        # Ukuran satu panggilan tulis USB untuk data. Dinaikkan saat sideload, turun ke CHUNK kalau USB menolak.
+        self.potong_data = CHUNK
+        # Penulis async untuk data WRTE. None = jalur biasa.
+        self.penulis = None
 
     def close(self):
         if self.dev is None:
@@ -171,21 +343,40 @@ class AdbDevice:
 
     # ----- pesan ADB: header 24 byte (perintah, arg0, arg1, panjang, checksum, magic) lalu data -----
 
+    def _tulis_usb(self, potongan):
+        try:
+            n = self.ep_out.write(potongan, timeout=DATA_TIMEOUT)
+        except usb.core.USBError as e:
+            catat("adb", f"kirim gagal: {e}")
+            raise ErrorUsbTulis(tr("Gagal kirim ke perangkat (USB putus?).")) from e
+        if n != len(potongan):
+            raise ErrorUsbTulis(tr("Gagal kirim ke perangkat ({n} dari {m} byte). USB putus?",
+                                   n=n, m=len(potongan)))
+
     def _kirim_bytes(self, buf):
-        for i in range(0, len(buf), CHUNK):
-            potongan = buf[i:i + CHUNK]
+        i = 0
+        while i < len(buf):
+            potongan = buf[i:i + self.potong_data]
             try:
-                n = self.ep_out.write(potongan, timeout=DATA_TIMEOUT)
-            except usb.core.USBError as e:
-                catat("adb", f"kirim gagal: {e}")
-                raise AdbError(tr("Gagal kirim ke perangkat (USB putus?).")) from e
-            if n != len(potongan):
-                raise AdbError(tr("Gagal kirim ke perangkat ({n} dari {m} byte). USB putus?",
-                                  n=n, m=len(potongan)))
+                self._tulis_usb(potongan)
+            except AdbError as e:
+                # Potongan besar ditolak USB (bukan timeout): turun ke CHUNK dan coba lagi dari posisi ini.
+                penyebab = e.__cause__
+                if (self.potong_data <= CHUNK or not isinstance(penyebab, usb.core.USBError)
+                        or isinstance(penyebab, usb.core.USBTimeoutError)):
+                    raise
+                catat("adb", f"potongan {self.potong_data} ditolak USB, pakai {CHUNK}")
+                self.potong_data = CHUNK
+                continue
+            i += len(potongan)
 
     def _tulis(self, cmd, arg0, arg1, data=b""):
         checksum = sum(data) & MASK
         header = struct.pack("<6I", cmd, arg0 & MASK, arg1 & MASK, len(data), checksum, cmd ^ MASK)
+        if self.penulis is not None and cmd == CMD_WRTE:
+            # Jalur async: header dan data dikirim sebagai satu aliran lewat beberapa transfer sekaligus.
+            self.penulis.kirim(header + data)
+            return
         self._kirim_bytes(header)
         if data:
             self._kirim_bytes(data)
@@ -245,15 +436,15 @@ class AdbDevice:
             if cmd == CMD_AUTH:
                 raise AdbError(tr(PESAN_OTORISASI))
 
-    def _buka_layanan(self, size):
-        layanan = f"sideload-host:{size}:{SIDE_BLOCK}".encode("ascii") + b"\x00"
+    def _buka_layanan(self, size, blok=SIDE_BLOCK):
+        layanan = f"sideload-host:{size}:{blok}".encode("ascii") + b"\x00"
         self._tulis(CMD_OPEN, LOCAL_ID, 0, layanan)
         while True:
             cmd, arg0, arg1, _data = self._baca_pesan(READ_TIMEOUT)
             if cmd == CMD_OKAY and arg1 == LOCAL_ID:
                 return arg0
             if cmd == CMD_CLSE:
-                raise AdbError(tr(
+                raise AdbTolak(tr(
                     "Recovery menolak sideload. Pastikan hp target di recovery dan sudah memilih Apply from ADB."
                 ))
 
@@ -267,9 +458,9 @@ class AdbDevice:
             elif cmd == CMD_CLSE:
                 raise AdbError(tr("Perangkat menutup koneksi saat transfer."))
 
-    def _kirim_blok(self, remote, data):
+    def _kirim_blok(self, remote, data, max_write=MAX_WRITE):
         """Satu blok dikirim per potongan sebesar batas hp penerima, dan tiap potongan menunggu OKAY."""
-        potongan = min(self.peer_max, MAX_WRITE)
+        potongan = min(self.peer_max, max_write)
         off = 0
         while off < len(data):
             n = min(potongan, len(data) - off)
@@ -277,41 +468,81 @@ class AdbDevice:
             self._tunggu_okay()
             off += n
 
+    def _buat_penulis(self):
+        """Jalur async kalau bisa dibuat. Kalau tidak, None dan sideload memakai jalur biasa."""
+        try:
+            return PenulisAsync(OpsLibusb(self.dev), self.ep_out.bEndpointAddress)
+        except Exception as e:  # noqa: BLE001 - apa pun alasannya, jalur biasa tetap dipakai
+            catat("adb", f"jalur async tidak dipakai: {e}")
+            return None
+
     def sideload(self, size, baca_blok, on_progress):
         """Mengirim file berukuran size byte ke recovery.
         baca_blok(offset, n) mengembalikan n byte mulai dari offset. on_progress(terkirim) dipanggil tiap blok selesai.
-        Melempar AdbError jika gagal. Kalau connect belum dipanggil, fungsi ini memanggilnya sendiri."""
+        Kalau jalur async gagal menulis ke USB, sideload diulang sekali dari awal dengan jalur biasa (yang sudah
+        dipakai sebelum async ada). Melempar AdbError jika gagal. Kalau connect belum dipanggil, fungsi ini memanggilnya."""
         if size <= 0:
             raise AdbError(tr("Ukuran zip tidak valid (file kosong)."))
         if not self.connected:
             self.connect()
-        remote = self._buka_layanan(size)
-        catat("adb", f"sideload dibuka, ukuran {size}")
-        while True:
-            cmd, _arg0, _arg1, data = self._pesan(SIDE_WAIT_TIMEOUT)
-            if cmd == CMD_WRTE:
-                # Setiap pesan dari hp harus dibalas OKAY
-                self._tulis(CMD_OKAY, LOCAL_ID, remote)
-                teks = data.decode("ascii", "replace").strip("\x00 \n\r")
-                if teks == "DONEDONE":
-                    self._tulis(CMD_CLSE, LOCAL_ID, remote)
-                    catat("adb", "DONEDONE diterima")
-                    return
-                if teks == "FAILFAIL":
-                    raise AdbError(tr("Recovery membatalkan sideload."))
-                if not _ANGKA_RE.fullmatch(teks):
-                    raise AdbError(tr("Permintaan blok tidak dikenal: {nilai}", nilai=teks))
-                index = int(teks)
-                offset = index * SIDE_BLOCK
-                if index < 0 or offset >= size:
-                    raise AdbError(tr("Perangkat meminta blok di luar ukuran file."))
-                n = min(SIDE_BLOCK, size - offset)
-                blok = baca_blok(offset, n)
-                if len(blok) != n:
-                    raise AdbError(tr("Gagal membaca zip pada blok {index}.", index=index))
-                self._kirim_blok(remote, blok)
-                on_progress(offset + n)
-            elif cmd == CMD_CLSE:
-                raise AdbError(tr("Perangkat menutup koneksi sebelum transfer selesai."))
-            elif cmd == CMD_AUTH:
-                raise AdbError(tr(PESAN_OTORISASI))
+        penulis = self._buat_penulis()
+        if penulis is None:
+            return self._sideload_sekali(size, baca_blok, on_progress, None)
+        try:
+            return self._sideload_sekali(size, baca_blok, on_progress, penulis)
+        except ErrorUsbTulis as e:
+            catat("adb", f"jalur async gagal, diulang dengan jalur biasa: {e}")
+            self.connect()
+            return self._sideload_sekali(size, baca_blok, on_progress, None)
+
+    def _sideload_sekali(self, size, baca_blok, on_progress, penulis):
+        self.penulis = penulis
+        blok = SIDE_BLOCK_CEPAT
+        pengambil = ThreadPoolExecutor(max_workers=1)
+        berikut = {}   # offset -> Future: blok berikutnya yang sudah dibaca di latar belakang
+        try:
+            try:
+                remote = self._buka_layanan(size, blok)
+            except AdbTolak:
+                # Blok 256 KB ditolak: ulangi dengan 64 KB, seperti adb resmi. Koneksi dibuka ulang dulu.
+                catat("adb", f"blok {blok} ditolak, coba {SIDE_BLOCK}")
+                blok = SIDE_BLOCK
+                self.connect()
+                remote = self._buka_layanan(size, blok)
+            catat("adb", f"sideload dibuka, ukuran {size}, blok {blok}, async {penulis is not None}")
+            self.potong_data = ADB_USB_CHUNK
+            while True:
+                cmd, _arg0, _arg1, data = self._pesan(SIDE_WAIT_TIMEOUT)
+                if cmd == CMD_WRTE:
+                    # Setiap pesan dari hp harus dibalas OKAY
+                    self._tulis(CMD_OKAY, LOCAL_ID, remote)
+                    teks = data.decode("ascii", "replace").strip("\x00 \n\r")
+                    if teks == "DONEDONE":
+                        self._tulis(CMD_CLSE, LOCAL_ID, remote)
+                        catat("adb", "DONEDONE diterima")
+                        return
+                    if teks == "FAILFAIL":
+                        raise AdbError(tr("Recovery membatalkan sideload."))
+                    if not _ANGKA_RE.fullmatch(teks):
+                        raise AdbError(tr("Permintaan blok tidak dikenal: {nilai}", nilai=teks))
+                    index = int(teks)
+                    offset = index * blok
+                    if index < 0 or offset >= size:
+                        raise AdbError(tr("Perangkat meminta blok di luar ukuran file."))
+                    n = min(blok, size - offset)
+                    isi = _ambil_blok(berikut, baca_blok, offset, n)
+                    if len(isi) != n:
+                        raise AdbError(tr("Gagal membaca zip pada blok {index}.", index=index))
+                    self._kirim_blok(remote, isi, max_write=blok)
+                    on_progress(offset + n)
+                    # Blok berikutnya dibaca sambil menunggu balasan hp berikutnya.
+                    berikut_off = offset + n
+                    if berikut_off < size:
+                        berikut = {berikut_off: pengambil.submit(baca_blok, berikut_off, min(blok, size - berikut_off))}
+                elif cmd == CMD_CLSE:
+                    raise AdbError(tr("Perangkat menutup koneksi sebelum transfer selesai."))
+                elif cmd == CMD_AUTH:
+                    raise AdbError(tr(PESAN_OTORISASI))
+        finally:
+            self.penulis = None
+            pengambil.shutdown(wait=True)
