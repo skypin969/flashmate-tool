@@ -6,6 +6,7 @@ ulang lewat termux-usb (argumen --worker), supaya Termux mendapat izin USB.
 """
 
 import atexit
+import base64
 import codecs
 import json
 import os
@@ -218,6 +219,25 @@ def pick_device():
     return devices[0]
 
 
+def kode_argumen(args):
+    """Argumen worker sebagai teks yang hanya berisi huruf, angka, '-' dan '_'. Tanpa spasi dan tanda khusus,
+    jadi jalur file dengan spasi (misalnya 'images lunaris AOSP') tidak terpecah saat lewat termux-usb -e.
+    Setiap teks diawali 'k' supaya tidak pernah kosong. Sisi worker membukanya lagi dengan arg_dari_kode."""
+    keluar = []
+    for a in args:
+        kode = base64.urlsafe_b64encode(a.encode("utf-8")).decode("ascii").rstrip("=")
+        keluar.append("k" + kode)
+    return keluar
+
+
+def arg_dari_kode(teks):
+    """Kebalikan kode_argumen. ValueError kalau teks tidak valid."""
+    if not teks.startswith("k"):
+        raise ValueError("argumen worker tidak valid")
+    isi = teks[1:]
+    return base64.urlsafe_b64decode((isi + "=" * (-len(isi) % 4)).encode("ascii")).decode("utf-8")
+
+
 def run_worker(args, batas=None):
     """Menjalankan flashmate.py --worker dengan izin USB dari termux-usb, untuk cek hp dari menu.
     Keluaran worker dikembalikan sebagai (berhasil, teks) supaya menu yang menampilkannya.
@@ -235,7 +255,7 @@ def run_worker(args, batas=None):
     if dev is None:
         return False, ""
     # -u: keluaran worker tidak ditahan di buffer, jadi tiap baris langsung sampai ke sini.
-    cmd = " ".join([f"python3 -u {shlex.quote(SELF)} --worker"] + [shlex.quote(a) for a in args])
+    cmd = " ".join([f"python3 -u {shlex.quote(SELF)} --worker"] + [shlex.quote(a) for a in kode_argumen(args)])
     catat_usb("-r", f"mulai, {dev}")
     posisi = fbusb.posisi_log()
     try:
@@ -588,7 +608,7 @@ def jalankan_flash(state):
         # Nama log sekarang tetap, jadi file status flash sebelumnya harus dihapus dulu. Worker menambah isinya.
         os.remove(status)
     args = ["rom-run", state.folder, state.target["product"], state.target["serial"], jalur, status]
-    cmd = " ".join([f"python3 -u {shlex.quote(SELF)} --worker"] + [shlex.quote(a) for a in args])
+    cmd = " ".join([f"python3 -u {shlex.quote(SELF)} --worker"] + [shlex.quote(a) for a in kode_argumen(args)])
     catat_usb("-r", f"mulai, {dev}")
     posisi_usb = fbusb.posisi_log()
     proses = subprocess.Popen(["termux-usb", "-r", "-E", "-e", cmd, dev],
@@ -1522,7 +1542,7 @@ def jalankan_worker_fifo(args, tangani, tick, tag, pesan):
     os.mkfifo(jalur, 0o600)
     perintah = " ".join(
         ["python3 -u", shlex.quote(SELF), "--worker"]
-        + [shlex.quote(a) for a in [args[0], jalur] + list(args[1:])]
+        + [shlex.quote(a) for a in kode_argumen([args[0], jalur] + list(args[1:]))]
     )
     hasil = "gagal"
     dimulai = False
@@ -1717,6 +1737,8 @@ class ImgState(AdbState):
         self.file_size = 0
         self.file_folder = ""
         self.hasil = None       # (partisi tujuan, slot aktif) setelah flash berhasil
+        self.gagal = None       # alasan setelah flash gagal; layar tetap menampilkan form
+        self.alasan = ""        # pesan GAGAL terakhir dari worker
 
 
 def img_judul(kanan):
@@ -1782,8 +1804,25 @@ def img_baris_layar(st):
         keluar += img_baris_file(st)
     if st.partisi or st.file_name:
         keluar.append(garis_abu_str())
+    if st.gagal:
+        keluar += img_baris_gagal(st.gagal)
+        keluar.append(garis_abu_str())
     keluar += img_menu_teks([("1", tr("CEK HP")), ("2", tr("NAMA PARTISI")), ("3", tr("PILIH FILE .IMG")),
                              ("4", tr("JALANKAN")), ("0", tr("Kembali"))])
+    return keluar
+
+
+def img_baris_gagal(alasan):
+    """Status flash yang gagal: tulisan GAGAL di kanan, alasannya di bawah, lalu petunjuk coba lagi.
+    Form di atas tetap tampil, jadi flash bisa dicoba lagi tanpa memilih ulang."""
+    lebar = lebar_teks()
+    kiri, kanan = tr("Status"), tr("GAGAL")
+    keluar = [INDENT + warna(kiri, ABU_TEKS) + " " * (lebar - len(kiri) - len(kanan)) + warna(kanan, ORANYE)]
+    keluar.append(INDENT + warna(tr("Alasan"), ABU_TEKS))
+    for b in textwrap.wrap(alasan, lebar - 2) or [""]:
+        keluar.append(INDENT + "  " + b)
+    for b in textwrap.wrap(tr("Pilih 4 (JALANKAN) untuk coba lagi."), lebar) or [""]:
+        keluar.append(INDENT + warna(b, ABU_TEKS))
     return keluar
 
 
@@ -1927,6 +1966,7 @@ def _jalankan_img(st, baris_log, args):
             st.hasil = (part, slot.strip())
         elif kode == "G":
             adb_bersih_status(st)
+            st.alasan = isi
             adb_tambah_log(st, tr("GAGAL: {e}", e=isi), "G")
         adb_tulis_log(st, baris_log)
 
@@ -1945,7 +1985,36 @@ def aksi_cek_img(st, baris_log):
         adb_tambah_log(st, tr("HP siap. Isi nama partisi, lalu pilih file .img."))
 
 
-def aksi_jalankan_img(st, baris_log):
+IMG_POPUP_SLOT = ("Kalau partisi ini punya slot A dan B, file hanya ditulis ke slot yang sedang dipakai hp "
+                  "(contoh: boot_a kalau slot A yang dipakai). Kalau tidak punya slot, file ditulis langsung ke "
+                  "partisi ini.")
+IMG_POPUP_PERINGATAN = ("Isi partisi tujuan akan diganti dengan file ini. Aplikasi tidak memeriksa apakah file ini "
+                        "cocok untuk hp ini, jadi pastikan filenya benar sebelum lanjut. Kalau file salah, hp bisa "
+                        "gagal menyala, dan aplikasi tidak bisa mengembalikannya.")
+
+
+def img_popup_konfirmasi(st):
+    """Popup konfirmasi sebelum flash, sesuai mockup yang disetujui. Layar dikosongkan, lalu kartu ditulis
+    di tengah layar: apa yang akan ditulis dan peringatannya. Jawaban y atau n diketik di bawah kartu."""
+    lebar = lebar_teks()
+    isi = [garis_oranye_str(), ""]
+    for b in textwrap.wrap(tr("Flash {f} ke partisi {p} di hp {c}?", f=st.file_name, p=st.partisi,
+                              c=st.target["product"]), lebar):
+        isi.append(INDENT + warna(b, TEBAL))
+    isi.append("")
+    for teks in (IMG_POPUP_SLOT, IMG_POPUP_PERINGATAN):
+        for b in textwrap.wrap(tr(teks), lebar):
+            isi.append(INDENT + warna(b, ABU_TEKS))
+        isi.append("")
+    isi.append(garis_oranye_str())
+    # Kartu dibuat di tengah layar: baris kosong di atas dihitung dari tinggi layar.
+    atas = max((tinggi_layar() - len(isi) - 1) // 2, 0)
+    bersihkan_layar()
+    print("\n".join([""] * atas + isi))
+
+
+def aksi_jalankan_img(st):
+    st.gagal = None
     if not st.target:
         adb_tambah_log(st, tr("HP belum dicek. Pilih 1 (CEK HP) dulu."))
         return
@@ -1958,16 +2027,18 @@ def aksi_jalankan_img(st, baris_log):
     if not os.path.isfile(st.file_path):
         adb_tambah_log(st, tr("File .img tidak ada lagi. Pilih 3 (PILIH FILE .IMG) lagi."))
         return
-    adb_tambah_log(st, f"== {tr('JALANKAN')} ==", "J")
-    adb_tambah_log(st, tr("Flash {f} ke partisi {p} di hp {c}?",
-                          f=st.file_name, p=st.partisi, c=st.target["product"]))
-    adb_tambah_log(st, tr("Isi partisi ini akan diganti dengan file ini."))
-    adb_tulis_log(st, baris_log)
-    print()
+    img_popup_konfirmasi(st)
     if ask_dengan_garis(INDENT + tr("Lanjutkan? (y/n): ")).strip().lower() not in ("y", "ya"):
         adb_tambah_log(st, tr("Flash dibatalkan."))
-        adb_tulis_log(st, baris_log)
         return
+    # Setelah YA, form digambar lagi (popup hilang), lalu kotak log ditulis di bawahnya.
+    atas = img_baris_layar(st)
+    bersihkan_layar()
+    print("\n".join(atas))
+    baris_log = len(atas) + 2
+    adb_tambah_log(st, f"== {tr('JALANKAN')} ==", "J")
+    adb_tulis_log(st, baris_log)
+    st.alasan = ""
     mulai = time.monotonic()
     hasil = _jalankan_img(st, baris_log,
                           ["img-flash", st.partisi, st.file_path, st.target["product"], st.target["serial"]])
@@ -1975,7 +2046,8 @@ def aksi_jalankan_img(st, baris_log):
     if hasil == "ok":
         adb_tambah_waktu(st, tr("Selesai dalam"), lama)
     else:
-        adb_tambah_waktu(st, tr("Berhenti setelah"), lama)
+        # Gagal: tidak ada waktu di layar. Status GAGAL dan alasannya tampil di atas prompt.
+        st.gagal = st.alasan or tr(IMG_PESAN_TIDAK_SELESAI)
     adb_tambah_log(st, tr("Detail lengkap: {f}", f=_lokasi_usb_log()))
     adb_tulis_log(st, baris_log)
 
@@ -1999,6 +2071,7 @@ def img_reset_berkas(st):
     st.file_size = 0
     st.file_folder = ""
     st.hasil = None
+    st.gagal = None
 
 
 def menu_flash_img():
@@ -2032,7 +2105,7 @@ def menu_flash_img():
         elif pilih == "3":
             pilih_file_img(st)
         elif pilih == "4":
-            aksi_jalankan_img(st, baris_log)
+            aksi_jalankan_img(st)
         else:
             adb_tambah_log(st, tr("Pilihan tidak ada."))
 
@@ -2505,7 +2578,12 @@ if __name__ == "__main__":
         if len(sys.argv) > 1 and sys.argv[1] == "--worker":
             # Tanda bahwa worker benar-benar jalan. Kalau tanda ini tidak ada di log saat macet, termux-usb yang macet.
             catat_usb("worker", f"mulai, TERMUX_USB_FD {'ada' if os.environ.get('TERMUX_USB_FD') else 'tidak ada'}")
-            kode = worker_main(sys.argv[2:])
+            try:
+                argumen = [arg_dari_kode(a) for a in sys.argv[2:]]
+            except ValueError:
+                catat_usb("worker", "argumen tidak bisa dibaca, berhenti")
+                sys.exit(2)
+            kode = worker_main(argumen)
             catat_usb("worker", f"selesai, kode {kode}")
             sys.exit(kode)
         main_menu()

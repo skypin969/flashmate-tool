@@ -73,6 +73,19 @@ EN = {
     "Ketik FLASH untuk flash sungguhan (ketik lain untuk batal): ":
         "Type FLASH for real flash (type anything else to cancel): ",
     "Flash dibatalkan.": "Flash cancelled.",
+    "GAGAL": "FAILED",
+    "Alasan": "Reason",
+    "Pilih 4 (JALANKAN) untuk coba lagi.": "Choose 4 (RUN) to try again.",
+    "Kalau partisi ini punya slot A dan B, file hanya ditulis ke slot yang sedang dipakai hp "
+    "(contoh: boot_a kalau slot A yang dipakai). Kalau tidak punya slot, file ditulis langsung ke partisi ini.":
+        "If this partition has slot A and B, the file is written only to the slot the phone is using "
+        "(example: boot_a if slot A is in use). If it has no slots, the file is written directly to this partition.",
+    "Isi partisi tujuan akan diganti dengan file ini. Aplikasi tidak memeriksa apakah file ini cocok untuk hp ini, "
+    "jadi pastikan filenya benar sebelum lanjut. Kalau file salah, hp bisa gagal menyala, dan aplikasi tidak bisa "
+    "mengembalikannya.":
+        "The target partition will be replaced with this file. The app does not check whether this file suits this "
+        "phone, so make sure the file is correct before continuing. If the file is wrong, the phone may fail to boot, "
+        "and the app cannot restore it.",
     "Pilih: ": "Select: ",
     "\nTekan Enter untuk kembali ke menu...": "\nPress Enter to go back to menu...",
     "Pilihan tidak ada.": "Option not exist.",
