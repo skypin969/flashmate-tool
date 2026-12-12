@@ -46,7 +46,7 @@ EN = {
     "Hp belum terbaca lewat USB.": "Phone not yet read via USB.",
     "Pastikan hp dalam mode fastboot, kabel OTG terpasang rapat, dan kabelnya bisa mengirim data.":
         "Make sure the phone is in fastboot mode, the OTG cable is firmly plugged in, and the cable can send data.",
-    "Pilihan tidak valid.": "Option not valid.",
+    "Pilihan tidak valid.": "Invalid option.",
     "GAGAL: {e}": "FAILED: {e}",
     "Folder paket ROM hasil ekstrak (contoh /sdcard/Download/ROM): ":
         "ROM package folder from extraction (example /sdcard/Download/ROM): ",
@@ -77,7 +77,7 @@ EN = {
     "Ukuran": "Size",
     "Alasan": "Reason",
     "Pilih 1 (JALANKAN) untuk coba lagi.": "Choose 1 (RUN) to try again.",
-    "Berhasil": "Successful",
+    "Berhasil": "Success",
     "Gagal": "Failed",
     "Kalau partisi ini punya slot A dan B, file hanya ditulis ke slot yang sedang dipakai hp "
     "(contoh: boot_a kalau slot A yang dipakai). Kalau tidak punya slot, file ditulis langsung ke partisi ini.":
@@ -91,7 +91,7 @@ EN = {
         "and the app cannot restore it.",
     "Pilih: ": "Select: ",
     "\nTekan Enter untuk kembali ke menu...": "\nPress Enter to go back to menu...",
-    "Pilihan tidak ada.": "Option not exist.",
+    "Pilihan tidak ada.": "Option does not exist.",
     "belum dicek": "not yet checked",
     "Codename": "Codename",
     "Folder": "Folder",
@@ -106,13 +106,12 @@ EN = {
     "memeriksa": "checking",
     "Memeriksa file": "Checking files",
     "Keseluruhan": "Overall",
-    "Sedang": "Current",
+    "Sedang": "In progress",
     "Sudah": "Done",
     "Selesai": "Done",
     "Total": "Total",
     "File": "File",
     "Perangkat": "Device",
-    "Cek hp": "Check phone",
     "Mohon tunggu. Jangan tutup Termux.": "Please wait. Do not close Termux.",
     "{ke} dari {total} file": "{ke} of {total} files",
     "Flash ROM": "Flash ROM",
@@ -522,4 +521,20 @@ EN = {
     "Lokasi di hp penerima: {tujuan}": "Location on the receiving phone: {tujuan}",
     "Kirim file berikutnya": "Send next file",
     "{ok} dari {total} file terkirim": "{ok} of {total} files sent",
+    # status flash (flashmate.py, _baris_status_ringkas) dan pesan berhenti/batal
+    "flash berjalan": "flash running",
+    "selesai": "finished",
+    "kode": "code",
+    "GAGAL: Flashmate berhenti sebelum flash dimulai (kode {kode}).":
+        "FAILED: Flashmate stopped before flash started (code {kode}).",
+    "GAGAL: Flashmate berhenti sebelum selesai.": "FAILED: Flashmate stopped before finishing.",
+    "Flash dibatalkan karena log tidak bisa dibuat.": "Flash cancelled because the log could not be created.",
+    # adbsideload.py dan fontunduh.py
+    "pustaka libusb tidak siap": "libusb library not ready",
+    "fungsi {nama} tidak ada": "function {nama} does not exist",
+    "handle perangkat kosong": "device handle is empty",
+    "alokasi transfer gagal": "transfer allocation failed",
+    "server tidak mendukung unduhan sebagian": "server does not support partial download",
+    "ukuran font tidak sesuai": "font size does not match",
+    "gagal: {e}": "failed: {e}",
 }

@@ -8,6 +8,8 @@ import sys
 import urllib.request
 import zipfile
 
+from i18n import tr
+
 BATAS_WAKTU = 30  # detik per permintaan; kalau koneksi macet selama ini, dianggap gagal
 
 
@@ -42,7 +44,7 @@ class ZipDariInternet:
         minta = urllib.request.Request(self.url, headers={"Range": f"bytes={self.posisi}-{akhir}"})
         with urllib.request.urlopen(minta, timeout=BATAS_WAKTU) as r:
             if r.status != 206:
-                raise OSError("server tidak mendukung unduhan sebagian")
+                raise OSError(tr("server tidak mendukung unduhan sebagian"))
             data = r.read()
         self.posisi += len(data)
         return data
@@ -71,10 +73,10 @@ def main():
                 selesai += len(potong)
                 tulis_persen(berkas_persen, min(99, selesai * 100 // total))
         if selesai != total:
-            raise OSError("ukuran font tidak sesuai")
+            raise OSError(tr("ukuran font tidak sesuai"))
         os.replace(tmp, tujuan)
     except Exception as e:
-        print(f"gagal: {e}", file=sys.stderr)
+        print(tr("gagal: {e}", e=e), file=sys.stderr)
         sys.exit(1)
     sys.exit(0)
 

@@ -87,20 +87,20 @@ class OpsLibusb:
         import usb.backend.libusb1 as lb
         lib = lb._lib
         if lib is None or not isinstance(dev._ctx.backend, lb._LibUSB):
-            raise AdbError("pustaka libusb tidak siap")
+            raise AdbError(tr("pustaka libusb tidak siap"))
         for nama in ("libusb_alloc_transfer", "libusb_free_transfer", "libusb_submit_transfer",
                      "libusb_handle_events", "libusb_cancel_transfer"):
             if not hasattr(lib, nama):
-                raise AdbError(f"fungsi {nama} tidak ada")
+                raise AdbError(tr("fungsi {nama} tidak ada", nama=nama))
         self.lib = lib
         self.handle = dev._ctx.managed_open().handle.value
         if not self.handle:
-            raise AdbError("handle perangkat kosong")
+            raise AdbError(tr("handle perangkat kosong"))
 
     def alloc(self):
         t = self.lib.libusb_alloc_transfer(0)
         if not t:
-            raise AdbError("alokasi transfer gagal")
+            raise AdbError(tr("alokasi transfer gagal"))
         return t
 
     def isi(self, t, ep, data, timeout_ms):

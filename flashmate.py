@@ -335,7 +335,7 @@ def _baris_status_ringkas(kode, detik, jumlah):
     elif kode == 0:
         nilai, gaya = tr("selesai"), TEBAL
     else:
-        nilai, gaya = " GAGAL · kode %d " % kode, "1;30;48;5;208"
+        nilai, gaya = " %s · %s %d " % (tr("GAGAL"), tr("kode"), kode), "1;30;48;5;208"
     return (INDENT + warna(tr("Status") + " ", ABU_TEKS) + warna(nilai, gaya)
             + warna("  ·  %s  ·  %s %d" % (_format_waktu(detik), tr("baris"), jumlah), TEBAL))
 
@@ -1117,7 +1117,6 @@ def menu_fastboot_rom():
 # ---------- ADB SIDELOAD ----------
 # Layar mengikuti mockup yang disetujui dan petunjuk di Flashmate Android (AdbSideloadActivity).
 # Baris dari worker dibaca lewat FIFO sementara. Log hanya ada di layar dan di memori, tidak disimpan ke berkas.
-ADB_HINT_IZIN = "Pilih 1 (cek ADB sideload), lalu tekan Oke pada popup."
 ADB_PESAN_IZIN = "izin USB belum diberikan. Pilih 1 (cek ADB sideload), lalu tekan Oke pada popup."
 ADB_PESAN_TIDAK_TERBACA = "Hp belum terbaca lewat USB. Pastikan hp sudah di recovery dan kabel terpasang, lalu pilih 1 lagi."
 ADB_PESAN_BANYAK_USB = "Ada lebih dari satu perangkat USB terhubung. Sisakan hp saja, lalu pilih 1 lagi."
