@@ -450,6 +450,10 @@ langkah_bar() {
   termux-reload-settings >> "$LOG" 2>&1
   echo "bar: termux-reload-settings kode $?" >> "$LOG"
   grep '^extra-keys' "$f" >> "$LOG" 2>&1
+  # termux-reload-settings saja tidak membuat bar baru tampil. Jendela Termux dibuka ulang lewat am
+  # agar bar dimuat ulang tanpa pengguna menutup Termux. Keluarannya masuk ke log, tidak ke layar.
+  am start --activity-clear-task -n com.termux/.app.TermuxActivity >> "$LOG" 2>&1
+  sleep 2
 }
 
 : > "$LOG"
