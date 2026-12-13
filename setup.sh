@@ -281,6 +281,29 @@ baris_frame() {
   printf "${ORANYE}│${RESET}\n"
 }
 
+# layar_izin: penjelasan sebelum popup izin penyimpanan muncul. Dibingkai seperti layar pemasangan, lebar 35 kolom.
+# Menunggu Enter, baru popup izin diminta.
+layar_izin() {
+  dalam=$(( $(ukur_lebar) - 2 ))
+  printf '\033[H\033[2J\033[3J'
+  printf "\033[K${ORANYE}╭"; ulang $dalam "─"; printf "╮${RESET}\n"
+  printf "\033[K${ORANYE}│${RESET} ${ORANYE}FLASHMATE${RESET}"
+  judul_kanan=$(t PEMASANGAN INSTALLATION)
+  ulang $((dalam - 11 - ${#judul_kanan})) " "
+  printf "${PUTIH}${judul_kanan}${RESET} ${ORANYE}│${RESET}\n"
+  printf "\033[K${ORANYE}├"; ulang $dalam "─"; printf "┤${RESET}\n"
+  baris_frame "$(t "Izin penyimpanan" "Storage permission")" "$PUTIH"
+  baris_frame "" "$PUTIH"
+  baris_frame "$(t "Sebentar lagi muncul popup izin" "A storage popup from Termux")" "$ORANYE_REDUP"
+  baris_frame "$(t "penyimpanan dari Termux." "will appear soon.")" "$ORANYE_REDUP"
+  baris_frame "$(t "Pilih Izinkan agar pemasangan" "Choose Allow to continue")" "$ORANYE_REDUP"
+  baris_frame "$(t "bisa lanjut." "the setup.")" "$ORANYE_REDUP"
+  baris_frame "" "$PUTIH"
+  baris_frame "$(t "Tekan Enter untuk lanjut." "Press Enter to continue.")" "$ORANYE_REDUP"
+  printf "\033[K${ORANYE}╰"; ulang $dalam "─"; printf "╯${RESET}\n"
+  read -r _
+}
+
 # jalankan <langkah> <fungsi>: jalankan fungsi di latar, layar diperbarui tiap detik
 jalankan() {
   mulai=$(date +%s)
@@ -434,7 +457,11 @@ langkah_bar() {
 exec 2>>"$LOG"
 # Izin penyimpanan diminta hanya jika folder ~/storage belum ada.
 # Tanpa pengecekan ini, termux-setup-storage menanyakan y/n di tengah layar.
-if [ ! -d "$HOME/storage" ]; then termux-setup-storage >/dev/null 2>&1; fi
+# Sebelum popup izin muncul, layar penjelasan (layar_izin) tampil dan menunggu Enter.
+if [ ! -d "$HOME/storage" ]; then
+  layar_izin
+  termux-setup-storage >/dev/null 2>&1
+fi
 printf '\033[H\033[2J\033[3J'
 gambar 1 jalan 0
 jalankan 1 langkah_mirror || gagal 1
