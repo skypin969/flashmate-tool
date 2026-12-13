@@ -400,8 +400,9 @@ langkah_font() {
     fi
     if python3 "$HOME/flashmate-tool/fontunduh.py" "$FONT_URL" "$FONT_NAMA_ZIP" \
          "$HOME/.termux/font.ttf" "$HOME/.flashmate-persen-font"; then
+      # Tidak ada termux-reload-settings di sini: font dimuat ulang oleh "am" di langkah_bar.
+      # Reload di tengah pemasangan bisa membuat jendela Termux dibuat ulang dan layar berhenti.
       rm -f "$HOME/.flashmate-coba" "$HOME/.flashmate-persen-font"
-      termux-reload-settings
       return 0
     fi
     coba=$((coba + 1))
