@@ -2888,7 +2888,7 @@ def pasang_bar_tombol():
         hasil = []
         ada = False
         for b in isi.splitlines():
-            if b.strip().startswith("extra-keys"):
+            if re.match(r"\s*extra-keys\s*=", b):
                 if not ada:
                     hasil.append(BAR_TOMBOL_EXTRA_KEYS)
                     ada = True

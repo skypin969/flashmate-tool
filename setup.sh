@@ -411,6 +411,17 @@ jalankan_font() {
   fi
 }
 
+# langkah_bar: bar tombol Termux hanya berisi ↑, ENTER, dan ↓. Sama dengan BAR_TOMBOL_EXTRA_KEYS di flashmate.py.
+langkah_bar() {
+  mkdir -p "$HOME/.termux" || return 1
+  f="$HOME/.termux/termux.properties"
+  touch "$f" || return 1
+  grep -v '^[[:space:]]*extra-keys[[:space:]]*=' "$f" > "$f.tmp" || true
+  echo "extra-keys = [[{key: UP},{key: ENTER, display: ENTER},{key: DOWN}]]" >> "$f.tmp"
+  mv "$f.tmp" "$f"
+  termux-reload-settings
+}
+
 : > "$LOG"
 # Pesan error dari perintah yang dijalankan layar (wc, tr, date, dll.) masuk ke log, bukan ke layar.
 # Saat "pkg upgrade" mengganti library Termux, perintah itu bisa gagal sesaat dan pesannya merusak tampilan.
@@ -440,6 +451,7 @@ jalankan_numpy
 jalankan 6 langkah_pyusb || gagal 6
 jalankan 7 langkah_adb || gagal 7
 jalankan_font
+langkah_bar
 gambar 9 selesai
 read -r _
 exec python3 "$HOME/flashmate-tool/flashmate.py"
