@@ -159,6 +159,12 @@ persen_pkg() {
   echo "$p"
 }
 
+# cetak_baris <isi>: tulis satu baris bingkai dalam satu kali tulis. Baris dihapus dan diisi ulang bersamaan,
+# jadi tidak pernah tampil kosong sesaat saat layar digambar ulang.
+cetak_baris() {
+  printf '\033[K%b\n' "$1"
+}
+
 # gambar <langkah aktif> <mode: jalan|gagal|selesai> [detik]
 # Layar dibingkai seperti menu utama Flashmate, lebar LEBAR kolom. Gambar ditulis di atas gambar sebelumnya
 # (kursor ke pojok kiri atas), tidak dibersihkan dulu, supaya layar tidak berkedip.
@@ -182,11 +188,9 @@ gambar() {
   judul_kanan=$(t PEMASANGAN INSTALLATION)
 
   printf '\033[H'
-  printf "\033[K${ORANYE}╭"; ulang $dalam "─"; printf "╮${RESET}\n"
-  printf "\033[K${ORANYE}│${RESET} ${ORANYE}FLASHMATE${RESET}"
-  ulang $((dalam - 11 - ${#judul_kanan})) " "
-  printf "${PUTIH}${judul_kanan}${RESET} ${ORANYE}│${RESET}\n"
-  printf "\033[K${ORANYE}├"; ulang $dalam "─"; printf "┤${RESET}\n"
+  cetak_baris "${ORANYE}╭$(ulang $dalam '─')╮${RESET}"
+  cetak_baris "${ORANYE}│${RESET} ${ORANYE}FLASHMATE${RESET}$(ulang $((dalam - 11 - ${#judul_kanan})) ' ')${PUTIH}${judul_kanan}${RESET} ${ORANYE}│${RESET}"
+  cetak_baris "${ORANYE}├$(ulang $dalam '─')┤${RESET}"
 
   i=1
   while [ "$i" -le "$JUMLAH" ]; do
@@ -208,11 +212,11 @@ gambar() {
       isi="${ORANYE_REDUP}${teks}${RESET}"
     fi
     pad=$((dalam - 6 - ${#teks}))
-    printf "\033[K${ORANYE}│${RESET} %b %b%s${ORANYE}│${RESET}\n" "$tanda" "$isi" "$(ulang $pad ' ')"
+    cetak_baris "${ORANYE}│${RESET} ${tanda} ${isi}$(ulang $pad ' ')${ORANYE}│${RESET}"
     i=$((i + 1))
   done
 
-  printf "\033[K${ORANYE}├"; ulang $dalam "─"; printf "┤${RESET}\n"
+  cetak_baris "${ORANYE}├$(ulang $dalam '─')┤${RESET}"
 
   if [ "$mode" = selesai ]; then
     pct=100
@@ -222,22 +226,20 @@ gambar() {
   lbl_pct=$(t "Keseluruhan" "Overall")
   pct_teks="${pct}%"
   spasi_pct=$((dalam - 2 - ${#lbl_pct} - ${#pct_teks}))
-  printf "\033[K${ORANYE}│${RESET} ${ORANYE_REDUP}%s${RESET}" "$lbl_pct"
-  ulang $spasi_pct ' '
-  printf "${PUTIH}%s${RESET} ${ORANYE}│${RESET}\n" "$pct_teks"
   barlebar=$((dalam - 2))
   isi_bar=$(( pct * barlebar / 100 ))
-  printf "\033[K${ORANYE}│${RESET} "
+  bar=""
   j=0
   while [ "$j" -lt "$barlebar" ]; do
     if [ "$j" -lt "$isi_bar" ]; then
-      printf "${ORANYE}█${RESET}"
+      bar="${bar}${ORANYE}█${RESET}"
     else
-      printf "${ABU}░${RESET}"
+      bar="${bar}${ABU}░${RESET}"
     fi
     j=$((j + 1))
   done
-  printf " ${ORANYE}│${RESET}\n"
+  cetak_baris "${ORANYE}│${RESET} ${ORANYE_REDUP}${lbl_pct}${RESET}$(ulang $spasi_pct ' ')${PUTIH}${pct_teks}${RESET} ${ORANYE}│${RESET}"
+  cetak_baris "${ORANYE}│${RESET} ${bar} ${ORANYE}│${RESET}"
 
   case "$mode" in
     jalan)
@@ -269,16 +271,14 @@ gambar() {
       fi
       baris_frame "$(t "Tekan Enter untuk membuka menu." "Press Enter to open menu.")" "$ORANYE_REDUP" ;;
   esac
-  printf "\033[K${ORANYE}╰"; ulang $dalam "─"; printf "╯${RESET}\n"
+  cetak_baris "${ORANYE}╰$(ulang $dalam '─')╯${RESET}"
   printf '\033[J'
 }
 
 # baris_frame <teks> <warna>: satu baris teks di dalam bingkai, rata kiri dengan satu spasi.
 baris_frame() {
   pad=$((dalam - 1 - ${#1}))
-  printf "\033[K${ORANYE}│${RESET} ${2}%s${RESET}" "$1"
-  ulang $pad ' '
-  printf "${ORANYE}│${RESET}\n"
+  cetak_baris "${ORANYE}│${RESET} ${2}${1}${RESET}$(ulang $pad ' ')${ORANYE}│${RESET}"
 }
 
 # layar_izin: penjelasan sebelum popup izin penyimpanan muncul. Dibingkai seperti layar pemasangan, lebar 35 kolom.
@@ -286,12 +286,10 @@ baris_frame() {
 layar_izin() {
   dalam=$(( $(ukur_lebar) - 2 ))
   printf '\033[H\033[2J\033[3J'
-  printf "\033[K${ORANYE}╭"; ulang $dalam "─"; printf "╮${RESET}\n"
-  printf "\033[K${ORANYE}│${RESET} ${ORANYE}FLASHMATE${RESET}"
+  cetak_baris "${ORANYE}╭$(ulang $dalam '─')╮${RESET}"
   judul_kanan=$(t PEMASANGAN INSTALLATION)
-  ulang $((dalam - 11 - ${#judul_kanan})) " "
-  printf "${PUTIH}${judul_kanan}${RESET} ${ORANYE}│${RESET}\n"
-  printf "\033[K${ORANYE}├"; ulang $dalam "─"; printf "┤${RESET}\n"
+  cetak_baris "${ORANYE}│${RESET} ${ORANYE}FLASHMATE${RESET}$(ulang $((dalam - 11 - ${#judul_kanan})) ' ')${PUTIH}${judul_kanan}${RESET} ${ORANYE}│${RESET}"
+  cetak_baris "${ORANYE}├$(ulang $dalam '─')┤${RESET}"
   baris_frame "$(t "Izin penyimpanan" "Storage permission")" "$PUTIH"
   baris_frame "" "$PUTIH"
   baris_frame "$(t "Sebentar lagi muncul popup izin" "A storage popup from Termux")" "$ORANYE_REDUP"
@@ -300,7 +298,7 @@ layar_izin() {
   baris_frame "$(t "bisa lanjut." "the setup.")" "$ORANYE_REDUP"
   baris_frame "" "$PUTIH"
   baris_frame "$(t "Tekan Enter untuk lanjut." "Press Enter to continue.")" "$ORANYE_REDUP"
-  printf "\033[K${ORANYE}╰"; ulang $dalam "─"; printf "╯${RESET}\n"
+  cetak_baris "${ORANYE}╰$(ulang $dalam '─')╯${RESET}"
   read -r _
 }
 
