@@ -131,7 +131,7 @@ def warna(teks, kode):
 
 def tampilkan_menu_utama(sel):
     """Menu utama dalam bingkai sudut bulat dengan garis tipis. Judul di atas, lalu tiap menu di barisnya sendiri
-    dengan garis oranye di antaranya. Baris yang dipilih (sel) diisi oranye dengan tulisan hitam.
+    dengan garis oranye di antaranya. Baris yang dipilih (sel) diapit panah ▶ dan ◀ dengan teks oranye tebal.
     Lebarnya LEBAR_MENU_UTAMA kolom."""
     lebar = LEBAR_MENU_UTAMA
     dalam = lebar - 2
@@ -142,9 +142,12 @@ def tampilkan_menu_utama(sel):
     print(warna("├", ORANYE) + warna("─" * dalam, ORANYE) + warna("┤", ORANYE))
     for i, (_, teks) in enumerate(MENU_UTAMA):
         teks = tr(teks)[:dalam]
+        if i == sel:
+            # Pilihan yang dipilih diapit panah ▶ dan ◀, teksnya oranye tebal.
+            teks = f"▶ {teks} ◀"[:dalam]
         kiri_pad = (dalam - len(teks)) // 2
         isi = " " * kiri_pad + teks + " " * (dalam - kiri_pad - len(teks))
-        tampil = warna(isi, "30;48;5;208") if i == sel else isi
+        tampil = warna(isi, ORANYE) if i == sel else isi
         print(warna("│", ORANYE) + tampil + warna("│", ORANYE))
         if i < len(MENU_UTAMA) - 1:
             print(warna("├", ORANYE) + warna("─" * dalam, ORANYE) + warna("┤", ORANYE))
