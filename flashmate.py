@@ -11,12 +11,15 @@ import codecs
 import json
 import os
 import re
+import select
 import shlex
 import shutil
 import subprocess
 import sys
+import termios
 import textwrap
 import time
+import tty
 
 import i18n
 from i18n import tr
@@ -104,7 +107,7 @@ def lebar_menu():
     return LEBAR
 
 
-LEBAR_MENU_UTAMA = 30  # hanya menu utama; layar lain tetap LEBAR (52)
+LEBAR_MENU_UTAMA = 35  # hanya menu utama; layar lain tetap LEBAR (52)
 
 
 def lebar_teks(lebar=None):
@@ -126,17 +129,61 @@ def warna(teks, kode):
     return f"\033[{kode}m{teks}\033[0m"
 
 
-def tampilkan_judul_menu_utama(lebar=None):
-    """Judul menu utama seperti mockup V1: FLASHMATE di kiri, TOOL di kanan, garis oranye."""
+def tampilkan_menu_utama(sel):
+    """Menu utama dalam bingkai sudut potong. Judul di atas, lalu tiap menu di barisnya sendiri dengan garis oranye
+    di antaranya. Baris yang dipilih (sel) diisi oranye dengan tulisan hitam. Lebarnya LEBAR_MENU_UTAMA kolom."""
+    lebar = LEBAR_MENU_UTAMA
+    dalam = lebar - 2
+    print(warna("/", ORANYE) + warna("━" * dalam, ORANYE) + warna("\\", ORANYE))
     kiri, kanan = "FLASHMATE", "TOOL"
-    print(INDENT + warna(kiri, ORANYE) + " " * (lebar_teks(lebar) - len(kiri) - len(kanan)) + warna(kanan, TEBAL))
-    garis_oranye(lebar)
+    spasi = " " * (dalam - 2 - len(kiri) - len(kanan))
+    print(warna("┃", ORANYE) + " " + warna(kiri, ORANYE) + spasi + warna(kanan, TEBAL) + " " + warna("┃", ORANYE))
+    print(warna("┣", ORANYE) + warna("━" * dalam, ORANYE) + warna("┫", ORANYE))
+    for i, (_, teks) in enumerate(MENU_UTAMA):
+        teks = tr(teks)[:dalam]
+        kiri_pad = (dalam - len(teks)) // 2
+        isi = " " * kiri_pad + teks + " " * (dalam - kiri_pad - len(teks))
+        tampil = warna(isi, "30;48;5;208") if i == sel else isi
+        print(warna("┃", ORANYE) + tampil + warna("┃", ORANYE))
+        if i < len(MENU_UTAMA) - 1:
+            print(warna("┣", ORANYE) + warna("━" * dalam, ORANYE) + warna("┫", ORANYE))
+    print(warna("\\", ORANYE) + warna("━" * dalam, ORANYE) + warna("/", ORANYE))
 
 
-def tampilkan_baris_menu_utama(nomor, teks, lebar=None):
-    """Satu baris menu: nomor oranye, teks tebal, panah di kolom terakhir."""
-    spasi = " " * (lebar_teks(lebar) - len(nomor) - 2 - len(teks) - 1)
-    print(INDENT + warna(nomor, ORANYE) + "  " + warna(teks, TEBAL) + spasi + warna("", ABU))
+def baca_tombol():
+    """Membaca satu tombol tanpa perlu Enter. Mengembalikan 'UP', 'DOWN', 'ENTER', atau teks yang diketik.
+    Tombol Enter dari bar Termux dan dari keyboard sama-sama dibaca sebagai 'ENTER'.
+    Kalau masukan bukan terminal (misalnya dijalankan dari skrip), dipakai input biasa: w/k naik, s/j turun, kosong = Enter."""
+    if not sys.stdin.isatty():
+        jawaban = input().strip().lower()
+        if jawaban == "":
+            return "ENTER"
+        if jawaban in ("w", "k"):
+            return "UP"
+        if jawaban in ("s", "j"):
+            return "DOWN"
+        return jawaban
+    fd = sys.stdin.fileno()
+    lama = termios.tcgetattr(fd)
+    try:
+        tty.setraw(fd)
+        tombol = os.read(fd, 1)
+        if tombol == b"\x1b":
+            # Panah dikirim sebagai ESC [ A / ESC [ B (atau ESC O A / ESC O B). ESC sendiri juga mungkin.
+            if select.select([fd], [], [], 0.05)[0]:
+                sisa = os.read(fd, 2)
+                if sisa in (b"[A", b"OA"):
+                    return "UP"
+                if sisa in (b"[B", b"OB"):
+                    return "DOWN"
+            return "ESC"
+        if tombol in (b"\r", b"\n"):
+            return "ENTER"
+        if tombol == b"\x03":
+            raise KeyboardInterrupt
+        return tombol.decode("utf-8", "ignore")
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, lama)
 
 
 def bersihkan_layar():
@@ -2817,32 +2864,74 @@ MENU_UTAMA = [
 ]
 
 
-def main_menu():
-    lebar = LEBAR_MENU_UTAMA
-    while True:
-        bersihkan_layar()
-        tampilkan_judul_menu_utama(lebar)
-        for i, (nomor, teks) in enumerate(MENU_UTAMA):
-            if i:
-                garis_abu(lebar)
-            tampilkan_baris_menu_utama(nomor, tr(teks), lebar)
-        garis_oranye(lebar)
-        pilih = ask_dengan_garis(INDENT + tr("Pilih: "), lebar)
-        if pilih == "1":
-            menu_fastboot_rom()
-        elif pilih == "2":
-            menu_flash_img()
-        elif pilih == "3":
-            menu_adb_sideload()
-        elif pilih == "0":
+# Bar tombol Termux: ↑ ENTER ↓ di baris pertama, sisanya di baris kedua. Ditulis ke
+# ~/.termux/termux.properties setiap menu dibuka. Hanya baris extra-keys yang diganti;
+# pengaturan lain di file itu tidak diubah.
+TERMUX_PROPERTIES = os.path.join(os.path.expanduser("~"), ".termux", "termux.properties")
+BAR_TOMBOL_EXTRA_KEYS = (
+    "extra-keys = [['ESC','/',{key: UP},{key: ENTER},{key: DOWN},'HOME','PGUP'],"
+    "['TAB','CTRL','ALT','LEFT','END','RIGHT','PGDN']]"
+)
+
+
+def pasang_bar_tombol():
+    """Pastikan baris extra-keys di termux.properties sama dengan BAR_TOMBOL_EXTRA_KEYS.
+    Kalau sudah sama, tidak ada yang ditulis dan Termux tidak dimuat ulang."""
+    try:
+        isi = ""
+        if os.path.exists(TERMUX_PROPERTIES):
+            with open(TERMUX_PROPERTIES, encoding="utf-8") as f:
+                isi = f.read()
+        hasil = []
+        ada = False
+        for b in isi.splitlines():
+            if b.strip().startswith("extra-keys"):
+                if not ada:
+                    hasil.append(BAR_TOMBOL_EXTRA_KEYS)
+                    ada = True
+                continue
+            hasil.append(b)
+        if not ada:
+            hasil.append(BAR_TOMBOL_EXTRA_KEYS)
+        baru = "\n".join(hasil)
+        if baru.rstrip("\n") == isi.rstrip("\n"):
             return
-        elif pilih == "4":
-            menu_kirim_file()
-        elif pilih == "5":
-            menu_flash_rom_port()
-        else:
-            cetak_bungkus(tr("Pilihan tidak ada."), lebar)
-            jeda()
+        os.makedirs(os.path.dirname(TERMUX_PROPERTIES), exist_ok=True)
+        with open(TERMUX_PROPERTIES, "w", encoding="utf-8") as f:
+            f.write(baru + "\n")
+        if shutil.which("termux-reload-settings"):
+            subprocess.run(["termux-reload-settings"], check=False, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        # Bar tombol hanya kenyamanan. Kalau gagal, menu tetap dibuka.
+        pass
+
+
+def main_menu():
+    """Menu utama: panah atas dan bawah memilih, Enter membuka. Tidak ada nomor dan tidak ada prompt Pilih."""
+    sel = 0
+    while True:
+        sembunyikan_kursor()
+        bersihkan_layar()
+        tampilkan_menu_utama(sel)
+        tombol = baca_tombol()
+        if tombol == "UP":
+            sel = (sel - 1) % len(MENU_UTAMA)
+        elif tombol == "DOWN":
+            sel = (sel + 1) % len(MENU_UTAMA)
+        elif tombol == "ENTER":
+            nomor = MENU_UTAMA[sel][0]
+            if nomor == "1":
+                menu_fastboot_rom()
+            elif nomor == "2":
+                menu_flash_img()
+            elif nomor == "3":
+                menu_adb_sideload()
+            elif nomor == "4":
+                menu_kirim_file()
+            elif nomor == "5":
+                menu_flash_rom_port()
+            elif nomor == "0":
+                return
 
 
 # Log flash hanya disimpan di folder pribadi Termux, bukan di Download. File yang sedang dipakai diberi nama tetap
@@ -3298,6 +3387,7 @@ if __name__ == "__main__":
             kode = worker_main(argumen)
             catat_usb("worker", f"selesai, kode {kode}")
             sys.exit(kode)
+        pasang_bar_tombol()
         main_menu()
     except (KeyboardInterrupt, EOFError):
         print("\n" + INDENT + tr("Keluar."))
