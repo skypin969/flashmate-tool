@@ -182,11 +182,11 @@ gambar() {
   judul_kanan=$(t PEMASANGAN INSTALLATION)
 
   printf '\033[H'
-  printf "${ORANYE}╭"; ulang $dalam "─"; printf "╮${RESET}\033[K\n"
+  printf "${ORANYE}╭"; ulang $dalam "─"; printf "╮${RESET}\n"
   printf "${ORANYE}│${RESET} ${ORANYE}FLASHMATE${RESET}"
   ulang $((dalam - 11 - ${#judul_kanan})) " "
-  printf "${PUTIH}${judul_kanan}${RESET} ${ORANYE}│${RESET}\033[K\n"
-  printf "${ORANYE}├"; ulang $dalam "─"; printf "┤${RESET}\033[K\n"
+  printf "${PUTIH}${judul_kanan}${RESET} ${ORANYE}│${RESET}\n"
+  printf "${ORANYE}├"; ulang $dalam "─"; printf "┤${RESET}\n"
 
   i=1
   while [ "$i" -le "$JUMLAH" ]; do
@@ -208,11 +208,11 @@ gambar() {
       isi="${ORANYE_REDUP}${teks}${RESET}"
     fi
     pad=$((dalam - 6 - ${#teks}))
-    printf "${ORANYE}│${RESET} %b %b%s${ORANYE}│${RESET}\033[K\n" "$tanda" "$isi" "$(ulang $pad ' ')"
+    printf "${ORANYE}│${RESET} %b %b%s${ORANYE}│${RESET}\n" "$tanda" "$isi" "$(ulang $pad ' ')"
     i=$((i + 1))
   done
 
-  printf "${ORANYE}├"; ulang $dalam "─"; printf "┤${RESET}\033[K\n"
+  printf "${ORANYE}├"; ulang $dalam "─"; printf "┤${RESET}\n"
 
   if [ "$mode" = selesai ]; then
     pct=100
@@ -224,7 +224,7 @@ gambar() {
   spasi_pct=$((dalam - 2 - ${#lbl_pct} - ${#pct_teks}))
   printf "${ORANYE}│${RESET} ${ORANYE_REDUP}%s${RESET}" "$lbl_pct"
   ulang $spasi_pct ' '
-  printf "${PUTIH}%s${RESET} ${ORANYE}│${RESET}\033[K\n" "$pct_teks"
+  printf "${PUTIH}%s${RESET} ${ORANYE}│${RESET}\n" "$pct_teks"
   barlebar=$((dalam - 2))
   isi_bar=$(( pct * barlebar / 100 ))
   printf "${ORANYE}│${RESET} "
@@ -237,7 +237,7 @@ gambar() {
     fi
     j=$((j + 1))
   done
-  printf " ${ORANYE}│${RESET}\033[K\n"
+  printf " ${ORANYE}│${RESET}\n"
 
   case "$mode" in
     jalan)
@@ -269,7 +269,7 @@ gambar() {
       fi
       baris_frame "$(t "Tekan Enter untuk membuka menu." "Press Enter to open menu.")" "$ORANYE_REDUP" ;;
   esac
-  printf "${ORANYE}╰"; ulang $dalam "─"; printf "╯${RESET}\033[K\n"
+  printf "${ORANYE}╰"; ulang $dalam "─"; printf "╯${RESET}\n"
   printf '\033[J'
 }
 
@@ -278,7 +278,7 @@ baris_frame() {
   pad=$((dalam - 1 - ${#1}))
   printf "${ORANYE}│${RESET} ${2}%s${RESET}" "$1"
   ulang $pad ' '
-  printf "${ORANYE}│${RESET}\033[K\n"
+  printf "${ORANYE}│${RESET}\n"
 }
 
 # jalankan <langkah> <fungsi>: jalankan fungsi di latar, layar diperbarui tiap detik
