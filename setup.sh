@@ -8,10 +8,9 @@ LOG="$HOME/flashmate-setup.log"
 JUMLAH=8
 # Berapa berkas paket yang diunduh bersamaan sebelum pkg memasangnya (lihat unduh_paralel).
 UNDUH_PARALEL=4
-# ukur_lebar: lebar tampilan tetap 52 kolom untuk semua layar. Kalau layar HP lebih sempit,
-# tulisan diperkecil lewat cubit Termux.
+# ukur_lebar: lebar tampilan tetap 35 kolom. Kalau layar HP lebih sempit, tulisan diperkecil lewat cubit Termux.
 ukur_lebar() {
-  echo 52
+  echo 35
 }
 ORANYE='\033[1;38;5;208m'
 PUTIH='\033[1;37m'
@@ -66,7 +65,7 @@ ulang() {
 
 label() {
   case "$1" in
-    1) t "Ganti mirror ke Cloudflare" "Change mirror to Cloudflare" ;;
+    1) t "Pilih mirror tercepat" "Choose fastest mirror" ;;
     2) t "Perbarui paket Termux" "Update package Termux" ;;
     3) t "Ambil repo flashmate-tool" "Get repo flashmate-tool" ;;
     4) t "Pasang python & libusb" "Install python & libusb" ;;
@@ -161,14 +160,16 @@ persen_pkg() {
 }
 
 # gambar <langkah aktif> <mode: jalan|gagal|selesai> [detik]
-# Gambar ditulis di atas gambar sebelumnya (kursor ke pojok kiri atas),
-# tidak dibersihkan dulu, supaya layar tidak berkedip.
+# Layar dibingkai seperti menu utama Flashmate, lebar LEBAR kolom. Gambar ditulis di atas gambar sebelumnya
+# (kursor ke pojok kiri atas), tidak dibersihkan dulu, supaya layar tidak berkedip.
+# Setiap langkah tampil dengan penanda di kiri: [OK] selesai, [>>] berjalan, [  ] belum, [XX] gagal, [!!] dilewati.
 gambar() {
   aktif=$1
   mode=$2
   detik=${3:-0}
   LEBAR=$(ukur_lebar)
-  # Persen untuk langkah 2 (upgrade paket), 3, 4, dan 5 (pasang paket), dan 7 (unduh font).
+  dalam=$((LEBAR - 2))
+  # Persen untuk langkah 2 (upgrade paket), 3, 4, dan 5 (pasang paket), dan 8 (unduh font).
   # Langkah 2 tetap "berjalan" selama "pkg update" mengambil daftar paket (PKG_TOTAL masih 0).
   persen=""
   if [ "$mode" = jalan ]; then
@@ -181,10 +182,11 @@ gambar() {
   judul_kanan=$(t PEMASANGAN INSTALLATION)
 
   printf '\033[H'
-  printf " ${ORANYE}FLASHMATE${RESET}"
-  ulang $((LEBAR - 10 - ${#judul_kanan})) " "
-  printf "${PUTIH}${judul_kanan}${RESET}\033[K\n"
-  printf " ${ORANYE}"; ulang $((LEBAR - 1)) "━"; printf "${RESET}\033[K\n"
+  printf "${ORANYE}╭"; ulang $dalam "─"; printf "╮${RESET}\033[K\n"
+  printf "${ORANYE}│${RESET} ${ORANYE}FLASHMATE${RESET}"
+  ulang $((dalam - 11 - ${#judul_kanan})) " "
+  printf "${PUTIH}${judul_kanan}${RESET} ${ORANYE}│${RESET}\033[K\n"
+  printf "${ORANYE}├"; ulang $dalam "─"; printf "┤${RESET}\033[K\n"
 
   i=1
   while [ "$i" -le "$JUMLAH" ]; do
@@ -192,41 +194,26 @@ gambar() {
     if { [ "$i" -eq 5 ] && [ "${NUMPY_DILEWATI:-0}" = 1 ]; } || { [ "$i" -eq 8 ] && [ "${FONT_DILEWATI:-0}" = 1 ]; }; then
       tanda="${ORANYE}[!!]${RESET}"
       isi="${PUTIH}${teks}${RESET}"
-      kanan_teks=$(t dilewati skipped)
-      kanan="${ORANYE}${kanan_teks}${RESET}"
     elif [ "$i" -lt "$aktif" ] || { [ "$i" -eq "$aktif" ] && [ "$mode" = selesai ]; }; then
       tanda="${HIJAU}[OK]${RESET}"
       isi="${PUTIH}${teks}${RESET}"
-      kanan_teks=$(t selesai finished)
-      kanan="${HIJAU}${kanan_teks}${RESET}"
     elif [ "$i" -eq "$aktif" ] && [ "$mode" = gagal ]; then
       tanda="${MERAH}[XX]${RESET}"
       isi="${PUTIH}${teks}${RESET}"
-      kanan_teks=$(t GAGAL FAILED)
-      kanan="${MERAH}${kanan_teks}${RESET}"
     elif [ "$i" -eq "$aktif" ]; then
       tanda="${ORANYE}[>>]${RESET}"
       isi="${PUTIH}${teks}${RESET}"
-      if [ -n "$persen" ]; then
-        kanan="${ORANYE}${persen}%${RESET}"
-        kanan_teks="${persen}%"
-      else
-        kanan_teks=$(t berjalan running)
-        kanan="${ORANYE}${kanan_teks}${RESET}"
-      fi
     else
       tanda="${ORANYE_REDUP}[  ]${RESET}"
       isi="${ORANYE_REDUP}${teks}${RESET}"
-      kanan=""
-      kanan_teks=""
     fi
-    spasi=$((LEBAR - 6 - ${#teks} - ${#kanan_teks}))
-    printf " %b %b%s%b\033[K\n" "$tanda" "$isi" "$(ulang $spasi ' ')" "$kanan"
+    pad=$((dalam - 6 - ${#teks}))
+    printf "${ORANYE}│${RESET} %b %b%s${ORANYE}│${RESET}\033[K\n" "$tanda" "$isi" "$(ulang $pad ' ')"
     i=$((i + 1))
   done
 
-  printf " ${ABU}"; ulang $((LEBAR - 1)) "─"; printf "${RESET}\033[K\n"
-  printf " ${PUTIH}%s${RESET}\033[K\n" "$(t "Pemasangan" "Installation")"
+  printf "${ORANYE}├"; ulang $dalam "─"; printf "┤${RESET}\033[K\n"
+
   if [ "$mode" = selesai ]; then
     pct=100
   else
@@ -234,55 +221,64 @@ gambar() {
   fi
   lbl_pct=$(t "Keseluruhan" "Overall")
   pct_teks="${pct}%"
-  spasi_pct=$((LEBAR - 1 - ${#lbl_pct} - ${#pct_teks}))
-  printf " ${ORANYE_REDUP}%s${RESET}" "$lbl_pct"
+  spasi_pct=$((dalam - 2 - ${#lbl_pct} - ${#pct_teks}))
+  printf "${ORANYE}│${RESET} ${ORANYE_REDUP}%s${RESET}" "$lbl_pct"
   ulang $spasi_pct ' '
-  printf "${PUTIH}%s${RESET}\033[K\n" "$pct_teks"
-  barlebar=$((LEBAR - 1))
+  printf "${PUTIH}%s${RESET} ${ORANYE}│${RESET}\033[K\n" "$pct_teks"
+  barlebar=$((dalam - 2))
   isi_bar=$(( pct * barlebar / 100 ))
-  printf ' '
+  printf "${ORANYE}│${RESET} "
   j=0
   while [ "$j" -lt "$barlebar" ]; do
     if [ "$j" -lt "$isi_bar" ]; then
       printf "${ORANYE}█${RESET}"
     else
-      printf "${BAR_KOSONG} ${RESET}"
+      printf "${ABU}░${RESET}"
     fi
     j=$((j + 1))
   done
-  printf "\033[K\n"
+  printf " ${ORANYE}│${RESET}\033[K\n"
 
   case "$mode" in
     jalan)
-      printf " ${ORANYE_REDUP}$(t "Log lengkap: ~/flashmate-setup.log" "Full log: ~/flashmate-setup.log")${RESET}\033[K\n"
       if [ "$aktif" -eq 8 ] && [ -s "$HOME/.flashmate-coba" ]; then
         n=$(cat "$HOME/.flashmate-coba")
-        printf " ${ORANYE_REDUP}$(t "Koneksi putus, mencoba lagi $n dari $FONT_COBA." "Connection lost, retrying $n of $FONT_COBA.")${RESET}\033[K\n"
+        baris_frame "$(t "Koneksi putus, coba $n/$FONT_COBA" "Connection lost, retry $n/$FONT_COBA")" "$ORANYE_REDUP"
       fi
       if [ "$BAHASA" = id ]; then
-        printf " ${ORANYE_REDUP}Berjalan ${detik} detik, jangan tutup Termux.${RESET}\033[K\n"
+        baris_frame "Berjalan ${detik} detik" "$ORANYE_REDUP"
+        baris_frame "Jangan tutup Termux." "$ORANYE_REDUP"
       else
-        printf " ${ORANYE_REDUP}Running ${detik} s, do not close Termux.${RESET}\033[K\n"
+        baris_frame "Running ${detik} s" "$ORANYE_REDUP"
+        baris_frame "Do not close Termux." "$ORANYE_REDUP"
       fi ;;
     gagal)
-      printf " ${MERAH}$(t "Pemasangan gagal. Lihat log di bawah." "Installation failed. See log below.")${RESET}\033[K\n" ;;
+      baris_frame "$(t "Pemasangan gagal." "Installation failed.")" "$MERAH" ;;
     selesai)
       if [ "${NUMPY_DILEWATI:-0}" = 1 ] && [ "${FONT_DILEWATI:-0}" = 1 ]; then
-        printf " ${PUTIH}$(t "Pemasangan selesai, numpy dan font dilewati." "Installation finished, numpy and font skipped.")${RESET}\033[K\n"
-        printf " ${ORANYE_REDUP}$(t "Ulangi perintah awal untuk pasang keduanya." "Run the first command again for both.")${RESET}\033[K\n"
+        baris_frame "$(t "Selesai, numpy & font dilewati." "Finished, numpy & font skipped.")" "$PUTIH"
+        baris_frame "$(t "Jalankan perintah awal lagi." "Run the first command again.")" "$ORANYE_REDUP"
       elif [ "${NUMPY_DILEWATI:-0}" = 1 ]; then
-        printf " ${PUTIH}$(t "Pemasangan selesai, numpy dilewati." "Installation finished, numpy skipped.")${RESET}\033[K\n"
-        printf " ${ORANYE_REDUP}$(t "Ulangi perintah awal untuk pasang numpy." "Run the first command again for numpy.")${RESET}\033[K\n"
+        baris_frame "$(t "Selesai, numpy dilewati." "Finished, numpy skipped.")" "$PUTIH"
+        baris_frame "$(t "Jalankan perintah awal lagi." "Run the first command again.")" "$ORANYE_REDUP"
       elif [ "${FONT_DILEWATI:-0}" = 1 ]; then
-        printf " ${PUTIH}$(t "Pemasangan selesai, font dilewati." "Installation finished, font skipped.")${RESET}\033[K\n"
-        printf " ${ORANYE_REDUP}$(t "Ulangi perintah awal untuk pasang font." "Run the first command again for the font.")${RESET}\033[K\n"
+        baris_frame "$(t "Selesai, font dilewati." "Finished, font skipped.")" "$PUTIH"
+        baris_frame "$(t "Jalankan perintah awal lagi." "Run the first command again.")" "$ORANYE_REDUP"
       else
-        printf " ${PUTIH}$(t "Pemasangan selesai." "Installation finished.")${RESET}\033[K\n"
+        baris_frame "$(t "Pemasangan selesai." "Installation finished.")" "$PUTIH"
       fi
-      printf " ${ORANYE_REDUP}$(t "Tekan Enter untuk membuka menu." "Press Enter to open menu.")${RESET}\033[K\n" ;;
+      baris_frame "$(t "Tekan Enter untuk membuka menu." "Press Enter to open menu.")" "$ORANYE_REDUP" ;;
   esac
-  printf " ${ORANYE}"; ulang $((LEBAR - 1)) "━"; printf "${RESET}\033[K\n"
+  printf "${ORANYE}╰"; ulang $dalam "─"; printf "╯${RESET}\033[K\n"
   printf '\033[J'
+}
+
+# baris_frame <teks> <warna>: satu baris teks di dalam bingkai, rata kiri dengan satu spasi.
+baris_frame() {
+  pad=$((dalam - 1 - ${#1}))
+  printf "${ORANYE}│${RESET} ${2}%s${RESET}" "$1"
+  ulang $pad ' '
+  printf "${ORANYE}│${RESET}\033[K\n"
 }
 
 # jalankan <langkah> <fungsi>: jalankan fungsi di latar, layar diperbarui tiap detik
@@ -306,8 +302,18 @@ gagal() {
   exit 1
 }
 
+# langkah_mirror: uji beberapa mirror Termux, pakai yang paling cepat menjawab.
+# Kalau semuanya gagal, pakai Cloudflare.
 langkah_mirror() {
-  printf 'deb https://packages-cf.termux.dev/apt/termux-main stable main\n' > "$PREFIX/etc/apt/sources.list"
+  hasil=$(for m in \
+      https://packages-cf.termux.dev/apt/termux-main \
+      https://packages.termux.dev/apt/termux-main \
+      https://mirrors.utermux.dev/termux/termux-main \
+      https://termux.3san.dev/termux/termux-main; do
+    w=$(curl -fsS -o /dev/null -m 8 -w '%{time_total}' "$m/dists/stable/InRelease") && echo "$w $m"
+  done | sort -n | head -n 1 | cut -d' ' -f2)
+  [ -n "$hasil" ] || hasil=https://packages-cf.termux.dev/apt/termux-main
+  printf 'deb %s stable main\n' "$hasil" > "$PREFIX/etc/apt/sources.list"
 }
 
 langkah_index() {

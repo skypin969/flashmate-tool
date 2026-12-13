@@ -6,7 +6,7 @@ Menu yang sudah tersedia: FLASH FASTBOOT ROM, FLASH FILE IMG, ADB SIDELOAD, KIRI
 
 ## Perintah awal
 
-Jalankan perintah ini di Termux. Perintah ini memperbarui paket Termux, memasang alat yang dibutuhkan Flashmate (git, python, libusb, termux-api, curl, pyusb, numpy, serta adb dan fastboot dari termux-adb), mengambil repo, memasang font JetBrains Mono Nerd Font, dan mengatur bar tombol Termux menjadi ↑, ENTER, dan ↓. Saat popup izin penyimpanan muncul, pilih izinkan. Jalankan lagi kapan saja untuk memperbarui repo dan memasang alat yang belum ada. Kalau numpy gagal, pemasangan tetap lanjut dan Flashmate memakai cara yang lebih lambat.
+Jalankan perintah ini di Termux. Perintah ini memilih mirror Termux yang paling cepat, memperbarui paket Termux, memasang alat yang dibutuhkan Flashmate (git, python, libusb, termux-api, curl, pyusb, numpy, serta adb dan fastboot dari termux-adb), mengambil repo, memasang font JetBrains Mono Nerd Font, dan mengatur bar tombol Termux menjadi ↑, ENTER, dan ↓. Saat popup izin penyimpanan muncul, pilih izinkan. Jalankan lagi kapan saja untuk memperbarui repo dan memasang alat yang belum ada. Kalau numpy gagal, pemasangan tetap lanjut dan Flashmate memakai cara yang lebih lambat.
 
 Perintah ini harus dijalankan dalam kondisi ada internet. Pastikan Wi-Fi atau data sudah menyala. Kalau berhenti karena internet putus, nyalakan internet lalu jalankan lagi perintah yang sama.
 
