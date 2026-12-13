@@ -431,9 +431,29 @@ langkah_font() {
   return 1
 }
 
-# jalankan_font: kalau semua percobaan gagal, font dilewati dan pemasangan tetap dianggap selesai.
+# mulai_font: unduh font di latar belakang sejak awal, bersamaan dengan langkah paket.
+# Dipanggil setelah langkah 1 (pilih mirror), supaya tes mirror tidak terganggu.
+mulai_font() {
+  langkah_font >> "$LOG" 2>&1 &
+  FONT_PID=$!
+}
+
+# jalankan_font: menunggu unduhan font dari mulai_font. Kalau mulai_font tidak dipanggil, font diunduh di sini.
+# Kalau semua percobaan gagal, font dilewati dan pemasangan tetap dianggap selesai.
 jalankan_font() {
-  if ! jalankan 8 langkah_font; then
+  if [ -z "$FONT_PID" ]; then
+    if ! jalankan 8 langkah_font; then
+      FONT_DILEWATI=1
+    fi
+    return
+  fi
+  # Loop tunggu sama dengan jalankan, tapi PID-nya dari mulai_font, bukan dari jalankan.
+  mulai=$(date +%s)
+  while kill -0 "$FONT_PID" 2>/dev/null; do
+    gambar 8 jalan $(( $(date +%s) - mulai ))
+    sleep 1
+  done
+  if ! wait "$FONT_PID"; then
     FONT_DILEWATI=1
   fi
 }
@@ -470,6 +490,7 @@ fi
 printf '\033[H\033[2J\033[3J'
 gambar 1 jalan 0
 jalankan 1 langkah_mirror || gagal 1
+mulai_font
 PKG_TOTAL=0
 jalankan 2 langkah_index || gagal 2
 siapkan_upgrade
