@@ -134,7 +134,7 @@ def tampilkan_menu_utama(sel):
     di antaranya. Baris yang dipilih (sel) diisi oranye dengan tulisan hitam. Lebarnya LEBAR_MENU_UTAMA kolom."""
     lebar = LEBAR_MENU_UTAMA
     dalam = lebar - 2
-    print(warna("/", ORANYE) + warna("━" * dalam, ORANYE) + warna("\\", ORANYE))
+    print(warna("╱", ORANYE) + warna("━" * dalam, ORANYE) + warna("╲", ORANYE))
     kiri, kanan = "FLASHMATE", "TOOL"
     spasi = " " * (dalam - 2 - len(kiri) - len(kanan))
     print(warna("┃", ORANYE) + " " + warna(kiri, ORANYE) + spasi + warna(kanan, TEBAL) + " " + warna("┃", ORANYE))
@@ -147,7 +147,7 @@ def tampilkan_menu_utama(sel):
         print(warna("┃", ORANYE) + tampil + warna("┃", ORANYE))
         if i < len(MENU_UTAMA) - 1:
             print(warna("┣", ORANYE) + warna("━" * dalam, ORANYE) + warna("┫", ORANYE))
-    print(warna("\\", ORANYE) + warna("━" * dalam, ORANYE) + warna("/", ORANYE))
+    print(warna("╲", ORANYE) + warna("━" * dalam, ORANYE) + warna("╱", ORANYE))
 
 
 def baca_tombol():
