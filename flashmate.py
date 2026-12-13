@@ -75,7 +75,7 @@ def ask(prompt):
     return jawaban
 
 
-def ask_dengan_garis(prompt):
+def ask_dengan_garis(prompt, lebar=None):
     """Prompt dengan garis oranye di baris bawahnya (mockup 13 dan y/n). Kursor tampil selama menunggu jawaban.
     Jawaban diketik di baris prompt, tepat setelah prompt. Garis hanya tampil saat menunggu jawaban,
     lalu dihapus setelah Enter. Prompt harus muat satu baris, karena posisi kursor dihitung dari panjangnya."""
@@ -84,7 +84,7 @@ def ask_dengan_garis(prompt):
     tampilkan_kursor()
     # Tulis prompt, lalu garis di baris bawahnya. Kursor naik satu baris dan pindah ke kolom setelah prompt,
     # supaya jawaban diketik di baris prompt. Memakai gerakan kursor biasa (naik dan geser), bukan ESC 7 / ESC 8.
-    sys.stdout.write(prompt + "\n" + INDENT + warna("━" * lebar_teks(), ORANYE)
+    sys.stdout.write(prompt + "\n" + INDENT + warna("━" * lebar_teks(lebar), ORANYE)
                      + "\x1b[1A\r\x1b[%dC" % len(prompt))
     sys.stdout.flush()
     jawaban = input().strip()
@@ -104,9 +104,12 @@ def lebar_menu():
     return LEBAR
 
 
-def lebar_teks():
-    """Lebar untuk teks di kiri: lebar layar dikurangi INDENT. Garis tetap memakai lebar_menu()."""
-    return lebar_menu() - len(INDENT)
+LEBAR_MENU_UTAMA = 30  # hanya menu utama; layar lain tetap LEBAR (52)
+
+
+def lebar_teks(lebar=None):
+    """Lebar untuk teks di kiri: lebar layar dikurangi INDENT. Tanpa lebar, memakai lebar_menu()."""
+    return (lebar_menu() if lebar is None else lebar) - len(INDENT)
 
 
 ORANYE = "1;38;5;208"
@@ -123,16 +126,16 @@ def warna(teks, kode):
     return f"\033[{kode}m{teks}\033[0m"
 
 
-def tampilkan_judul_menu_utama():
+def tampilkan_judul_menu_utama(lebar=None):
     """Judul menu utama seperti mockup V1: FLASHMATE di kiri, TOOL di kanan, garis oranye."""
     kiri, kanan = "FLASHMATE", "TOOL"
-    print(INDENT + warna(kiri, ORANYE) + " " * (lebar_teks() - len(kiri) - len(kanan)) + warna(kanan, TEBAL))
-    garis_oranye()
+    print(INDENT + warna(kiri, ORANYE) + " " * (lebar_teks(lebar) - len(kiri) - len(kanan)) + warna(kanan, TEBAL))
+    garis_oranye(lebar)
 
 
-def tampilkan_baris_menu_utama(nomor, teks):
+def tampilkan_baris_menu_utama(nomor, teks, lebar=None):
     """Satu baris menu: nomor oranye, teks tebal, panah di kolom terakhir."""
-    spasi = " " * (lebar_teks() - len(nomor) - 2 - len(teks) - 1)
+    spasi = " " * (lebar_teks(lebar) - len(nomor) - 2 - len(teks) - 1)
     print(INDENT + warna(nomor, ORANYE) + "  " + warna(teks, TEBAL) + spasi + warna("", ABU))
 
 
@@ -148,12 +151,12 @@ def jeda():
     ask("\n" + INDENT + warna(tr("Tekan Enter untuk kembali ke menu..."), ABU_TEKS))
 
 
-def garis_abu():
-    print(INDENT + warna("─" * lebar_teks(), ABU))
+def garis_abu(lebar=None):
+    print(INDENT + warna("─" * lebar_teks(lebar), ABU))
 
 
-def garis_oranye():
-    print(INDENT + warna("━" * lebar_teks(), ORANYE))
+def garis_oranye(lebar=None):
+    print(INDENT + warna("━" * lebar_teks(lebar), ORANYE))
 
 
 def catat_usb(langkah, pesan):
@@ -827,9 +830,9 @@ def pilih_folder(state):
     periksa_folder(state, jalur)
 
 
-def cetak_bungkus(teks):
+def cetak_bungkus(teks, lebar=None):
     """Cetak pesan dengan INDENT di kiri, dipotong per baris supaya tidak melewati lebar layar."""
-    for baris in textwrap.wrap(teks, lebar_teks()) or [""]:
+    for baris in textwrap.wrap(teks, lebar_teks(lebar)) or [""]:
         print(INDENT + baris)
 
 
@@ -2815,15 +2818,16 @@ MENU_UTAMA = [
 
 
 def main_menu():
+    lebar = LEBAR_MENU_UTAMA
     while True:
         bersihkan_layar()
-        tampilkan_judul_menu_utama()
+        tampilkan_judul_menu_utama(lebar)
         for i, (nomor, teks) in enumerate(MENU_UTAMA):
             if i:
-                garis_abu()
-            tampilkan_baris_menu_utama(nomor, tr(teks))
-        garis_oranye()
-        pilih = ask_dengan_garis(INDENT + tr("Pilih: "))
+                garis_abu(lebar)
+            tampilkan_baris_menu_utama(nomor, tr(teks), lebar)
+        garis_oranye(lebar)
+        pilih = ask_dengan_garis(INDENT + tr("Pilih: "), lebar)
         if pilih == "1":
             menu_fastboot_rom()
         elif pilih == "2":
@@ -2837,7 +2841,7 @@ def main_menu():
         elif pilih == "5":
             menu_flash_rom_port()
         else:
-            cetak_bungkus(tr("Pilihan tidak ada."))
+            cetak_bungkus(tr("Pilihan tidak ada."), lebar)
             jeda()
 
 
