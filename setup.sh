@@ -446,7 +446,10 @@ langkah_bar() {
   grep -v '^[[:space:]]*extra-keys[[:space:]]*=' "$f" > "$f.tmp" || true
   echo "extra-keys = [[{key: UP},{key: ENTER, display: ENTER},{key: DOWN}]]" >> "$f.tmp"
   mv "$f.tmp" "$f"
-  termux-reload-settings
+  # Diagnosa: catat hasil reload dan baris extra-keys ke log, supaya terlihat apakah Termux menerima perintah ini.
+  termux-reload-settings >> "$LOG" 2>&1
+  echo "bar: termux-reload-settings kode $?" >> "$LOG"
+  grep '^extra-keys' "$f" >> "$LOG" 2>&1
 }
 
 : > "$LOG"
