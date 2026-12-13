@@ -129,27 +129,17 @@ def warna(teks, kode):
     return f"\033[{kode}m{teks}\033[0m"
 
 
-def margin_menu_utama(lebar):
-    """Jumlah spasi di kiri agar menu utama berada di tengah layar. Kalau layar tidak lebih lebar dari menu, margin 0."""
-    try:
-        kolom = shutil.get_terminal_size((lebar, 40)).columns
-    except OSError:
-        kolom = lebar
-    return max(0, (kolom - lebar) // 2)
-
-
 def tampilkan_menu_utama(sel):
     """Menu utama dalam bingkai sudut bulat dengan garis tipis. Judul di atas, lalu tiap menu di barisnya sendiri
     dengan garis oranye di antaranya. Baris yang dipilih (sel) diapit panah ▶ dan ◀ dengan teks oranye tebal.
-    Lebarnya LEBAR_MENU_UTAMA kolom, di tengah layar."""
+    Lebarnya LEBAR_MENU_UTAMA kolom."""
     lebar = LEBAR_MENU_UTAMA
     dalam = lebar - 2
-    pad = " " * margin_menu_utama(lebar)
-    print(pad + warna("╭", ORANYE) + warna("─" * dalam, ORANYE) + warna("╮", ORANYE))
+    print(warna("╭", ORANYE) + warna("─" * dalam, ORANYE) + warna("╮", ORANYE))
     kiri, kanan = "FLASHMATE", "TOOL"
     spasi = " " * (dalam - 2 - len(kiri) - len(kanan))
-    print(pad + warna("│", ORANYE) + " " + warna(kiri, ORANYE) + spasi + warna(kanan, TEBAL) + " " + warna("│", ORANYE))
-    print(pad + warna("├", ORANYE) + warna("─" * dalam, ORANYE) + warna("┤", ORANYE))
+    print(warna("│", ORANYE) + " " + warna(kiri, ORANYE) + spasi + warna(kanan, TEBAL) + " " + warna("│", ORANYE))
+    print(warna("├", ORANYE) + warna("─" * dalam, ORANYE) + warna("┤", ORANYE))
     for i, (_, teks) in enumerate(MENU_UTAMA):
         teks = tr(teks)[:dalam]
         if i == sel:
@@ -158,10 +148,10 @@ def tampilkan_menu_utama(sel):
         kiri_pad = (dalam - len(teks)) // 2
         isi = " " * kiri_pad + teks + " " * (dalam - kiri_pad - len(teks))
         tampil = warna(isi, ORANYE) if i == sel else isi
-        print(pad + warna("│", ORANYE) + tampil + warna("│", ORANYE))
+        print(warna("│", ORANYE) + tampil + warna("│", ORANYE))
         if i < len(MENU_UTAMA) - 1:
-            print(pad + warna("├", ORANYE) + warna("─" * dalam, ORANYE) + warna("┤", ORANYE))
-    print(pad + warna("╰", ORANYE) + warna("─" * dalam, ORANYE) + warna("╯", ORANYE))
+            print(warna("├", ORANYE) + warna("─" * dalam, ORANYE) + warna("┤", ORANYE))
+    print(warna("╰", ORANYE) + warna("─" * dalam, ORANYE) + warna("╯", ORANYE))
 
 
 def baca_tombol():
