@@ -49,6 +49,14 @@ Pilih menu dengan tombol ↑ dan ↓ di bar Termux, lalu tekan ENTER. Menu tampi
 
 Bar tombol Termux di bawah layar hanya berisi ↑, ENTER, dan ↓. Bar ini dipasang saat perintah awal dijalankan, dan dipasang ulang setiap kali Flashmate dibuka. Tombol CTRL tidak ada di bar. Untuk Ctrl+C, tekan tombol volume bawah sebagai CTRL, lalu C.
 
+Untuk mengembalikan bar tombol Termux ke bawaan, jalankan perintah ini di Termux:
+
+```
+sed -i '/^[[:space:]]*extra-keys[[:space:]]*=/d' ~/.termux/termux.properties && termux-reload-settings
+```
+
+Lalu buka Termux lagi, atau pilih NEW SESSION. Bar bawaan akan tampil. Bar ↑ ENTER ↓ dipasang ulang saat Flashmate dibuka.
+
 ## Kalau ada masalah
 
 - "adb belum terpasang": jalankan lagi perintah awal di atas, lalu coba lagi. Jangan pasang paket android-tools yang disarankan pesan Termux, karena Flashmate memakai termux-adb.
