@@ -8,6 +8,7 @@ ulang lewat termux-usb (argumen --worker), supaya Termux mendapat izin USB.
 import atexit
 import base64
 import codecs
+import contextlib
 import json
 import os
 import re
@@ -18,6 +19,7 @@ import subprocess
 import sys
 import termios
 import textwrap
+import threading
 import time
 import tty
 
@@ -494,7 +496,7 @@ def _gambar_flash(state, pra, detik, baris_log, kode, alasan, progres=None):
     """Menggambar layar flash. FLASH ROM PORT memakai layar lamanya; FLASH FASTBOOT ROM memakai bingkai 40 kolom."""
     if state.port:
         return _gambar_ulang(_layar_flash(state, pra, detik, baris_log, kode, alasan, progres))
-    return _gambar_ulang(tampilkan_flash_rom(state, pra, detik, baris_log, kode, alasan, progres))
+    return rom_gambar(tampilkan_flash_rom(state, pra, detik, baris_log, kode, alasan, progres))
 
 
 def _gambar_ulang(baris):
@@ -834,7 +836,7 @@ def pilih_folder(state):
     sel = 0
     jumlah = len(kandidat) + 1
     while True:
-        _gambar_ulang(tampilkan_pilih_folder_rom(state, kandidat, sel, pesan))
+        rom_gambar(tampilkan_pilih_folder_rom(state, kandidat, sel, pesan))
         tombol = baca_tombol()
         if tombol == "UP":
             sel = (sel - 1) % jumlah
@@ -932,7 +934,7 @@ class LayarPemeriksaan:
             self._tampil()
 
     def _tampil(self):
-        _gambar_ulang(tampilkan_periksa_rom("FLASH FASTBOOT ROM", self.folder, self.script, tr("memeriksa"),
+        rom_gambar(tampilkan_periksa_rom("FLASH FASTBOOT ROM", self.folder, self.script, tr("memeriksa"),
                                             self.sedang, self.sudah, self.total_file, self.persen))
 
 
@@ -1085,6 +1087,12 @@ def jalankan_rom(state):
 
 
 def menu_fastboot_rom():
+    """Menu FLASH FASTBOOT ROM, dengan penjaga ukuran layar yang aktif selama menu ini tampil."""
+    with rom_penjaga_ukuran():
+        _menu_fastboot_rom()
+
+
+def _menu_fastboot_rom():
     """Menu FLASH FASTBOOT ROM: panah atas-bawah lalu Enter, tanpa nomor. Layar digambar ulang di tempat yang sama."""
     state = RomState()
     sel = 0
@@ -1092,7 +1100,7 @@ def menu_fastboot_rom():
     while True:
         pilihan = rom_pilihan_menu(state)
         sel = min(sel, len(pilihan) - 1)
-        _gambar_ulang(tampilkan_menu_rom(state, pilihan, sel))
+        rom_gambar(tampilkan_menu_rom(state, pilihan, sel))
         tombol = baca_tombol()
         if tombol == "UP":
             sel = (sel - 1) % len(pilihan)
@@ -1123,6 +1131,67 @@ ROM_LABEL_FLASH = {"Batas kiriman hp": "Batas kiriman", "Antirollback perangkat"
 ROM_PERINGATAN = ("Flash bisa menghapus data, jadi cadangkan dulu, sebelum melakukan flashing rom. "
                   "Selama flashing rom berjalan, hp yang menjalankan Termux tidak boleh mati layarnya, "
                   "ditutup, atau ditekan tombolnya.")
+
+
+# Layar FLASH FASTBOOT ROM digambar ulang kalau ukuran layar berubah (cubit zoom di Termux).
+# Termux menyusun ulang isi layar saat jumlah kolomnya berubah, dan tampilan lama tertinggal
+# kalau tidak dibersihkan. Penjaga di latar belakang memeriksa ukuran tiap 0,3 detik, jadi perubahan
+# juga terdeteksi saat Flashmate sedang menunggu tombol atau menunggu hp.
+ROM_FRAME_TERAKHIR = [None]
+ROM_UKURAN_TERAKHIR = [None]
+ROM_KUNCI = threading.RLock()
+
+
+def rom_ukuran():
+    """Lebar dan tinggi layar terminal sekarang (kolom, baris)."""
+    try:
+        ukuran = os.get_terminal_size(sys.stdout.fileno())
+        return (ukuran.columns, ukuran.lines)
+    except OSError:
+        return (ROM_LEBAR, 40)
+
+
+def rom_pesan_sempit(kolom):
+    """Layar lebih sempit dari 40 kolom atau lebih pendek dari isinya: bingkai tidak muat, jadi yang tampil hanya pesan."""
+    teks = tr("Tulisan terlalu besar. Perkecil tulisan dengan cubit, lalu layar akan digambar ulang otomatis.")
+    return textwrap.wrap(teks, width=max(kolom - 1, 8))
+
+
+def rom_gambar(baris):
+    """Menggambar layar FLASH FASTBOOT ROM. Kalau ukuran layar berubah, layar dibersihkan sekali lalu
+    digambar ulang. Kalau layar lebih sempit dari 40 kolom atau lebih pendek dari isinya, yang tampil hanya pesan."""
+    with ROM_KUNCI:
+        ROM_FRAME_TERAKHIR[0] = baris
+        ukuran = rom_ukuran()
+        terminal = sys.stdout.isatty()
+        if terminal and ROM_UKURAN_TERAKHIR[0] not in (None, ukuran):
+            sys.stdout.write("\033[H\033[2J")
+            sys.stdout.flush()
+        ROM_UKURAN_TERAKHIR[0] = ukuran
+        if terminal and (ukuran[0] < ROM_LEBAR or len(baris) > ukuran[1]):
+            baris = rom_pesan_sempit(ukuran[0])[:ukuran[1]]
+        return _gambar_ulang(baris)
+
+
+@contextlib.contextmanager
+def rom_penjaga_ukuran():
+    """Selama menu FLASH FASTBOOT ROM tampil, ukuran layar dicek tiap 0,3 detik. Kalau berubah, layar terakhir
+    digambar ulang. Kalau ukurannya sama, tidak ada yang digambar, jadi tidak berkedip."""
+    berhenti = threading.Event()
+
+    def jaga():
+        while not berhenti.wait(0.3):
+            with ROM_KUNCI:
+                if ROM_FRAME_TERAKHIR[0] is not None and rom_ukuran() != ROM_UKURAN_TERAKHIR[0]:
+                    rom_gambar(ROM_FRAME_TERAKHIR[0])
+
+    penjaga = threading.Thread(target=jaga, daemon=True)
+    penjaga.start()
+    try:
+        yield
+    finally:
+        berhenti.set()
+        penjaga.join(1)
 
 
 def rom_ganti_nomor(teks):
@@ -1373,7 +1442,7 @@ def cek_fastboot_rom(state):
     hapus_target()
     state.pesan_cek = ""
     state.hint_cek = ""
-    _gambar_ulang(tampilkan_tunggu_usb_rom(state))
+    rom_gambar(tampilkan_tunggu_usb_rom(state))
     _, teks = run_worker(["rom-info"], batas=CEK_USB_TIMEOUT)
     state.target = baca_target()
     if state.target is None:
@@ -1388,7 +1457,7 @@ def konfirmasi_rom(state):
     """Layar Lanjutkan flash?. Tidak dipilih di awal. True hanya kalau Ya dipilih dengan Enter."""
     sel = 0
     while True:
-        _gambar_ulang(tampilkan_konfirmasi_rom(state, sel))
+        rom_gambar(tampilkan_konfirmasi_rom(state, sel))
         tombol = baca_tombol()
         if tombol in ("UP", "DOWN"):
             sel = 1 - sel

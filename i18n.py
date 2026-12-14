@@ -551,4 +551,6 @@ EN = {
     "Untuk flash dari awal, buka menu ini lagi: pilih CEK FASTBOOT, lalu PILIH FOLDER ROM, lalu JALANKAN.":
         "To flash from the start, open this menu again: choose CHECK FASTBOOT, then CHOOSE ROM FOLDER, then RUN.",
     "Log disimpan ke:": "Log saved to:",
+    "Tulisan terlalu besar. Perkecil tulisan dengan cubit, lalu layar akan digambar ulang otomatis.":
+        "Text is too big. Pinch to make it smaller, and the screen will redraw by itself.",
 }
