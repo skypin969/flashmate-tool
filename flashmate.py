@@ -506,11 +506,17 @@ def _gambar_ulang(baris):
             sys.stdout.write(b + "\n")
         sys.stdout.flush()
         return len(baris)
-    keluar = ["\033[%d;1H%s\033[K" % (nomor, b) for nomor, b in enumerate(baris, start=1)]
-    # Kursor sudah ada di akhir baris terakhir bingkai, lalu sisa layar di bawahnya dihapus.
-    # Tidak memindah kursor ke baris setelah bingkai: kalau bingkai setinggi layar, baris itu
-    # tidak ada dan kursor ditahan di baris terakhir sehingga baris penutup ikut terhapus.
-    keluar.append("\033[J" if baris else "\033[1;1H\033[J")
+    # Hapus baris dulu, baru tulis teksnya. Kalau penghapusan dikirim setelah teks yang tepat 40 kolom,
+    # kolom terakhir (sisi kanan bingkai) ikut terhapus di Termux.
+    keluar = ["\033[%d;1H\033[K%s" % (nomor, b) for nomor, b in enumerate(baris, start=1)]
+    # Sisa layar di bawah bingkai dihapus, mulai dari baris pertama di bawah bingkai. Tidak mulai dari
+    # akhir baris terakhir, karena di sana penghapusan ikut memotong sudut kanan bawah bingkai.
+    # Kalau bingkai setinggi layar, tidak ada sisa di bawahnya yang perlu dihapus.
+    tinggi = tinggi_layar()
+    if not baris:
+        keluar.append("\033[1;1H\033[J")
+    elif len(baris) < tinggi:
+        keluar.append("\033[%d;1H\033[J" % (len(baris) + 1))
     sys.stdout.write("".join(keluar))
     sys.stdout.flush()
     return len(baris)
