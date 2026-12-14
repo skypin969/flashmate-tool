@@ -123,11 +123,14 @@ unduh_paralel() {
   FM_ARSIP="$PREFIX/var/cache/apt/archives"
   export FM_ARSIP
   mkdir -p "$FM_ARSIP/partial"
+  echo "[$(date +%H:%M:%S)] unduh paralel mulai: $PKG_N berkas, $PKG_TOTAL byte" >> "$LOG"
+  mulai_unduh=$(date +%s)
   xargs -P "$UNDUH_PARALEL" -n 2 sh -c '
     if [ ! -f "$FM_ARSIP/$2" ]; then
       curl -fsSL -C - --retry 5 --retry-delay 1 --connect-timeout 10 --speed-limit 10000 --speed-time 15 -o "$FM_ARSIP/partial/$2" "$1" \
         && mv "$FM_ARSIP/partial/$2" "$FM_ARSIP/$2"
     fi' sh < "$HOME/.flashmate-url" >> "$LOG" 2>&1
+  echo "[$(date +%H:%M:%S)] unduh paralel selesai ($(( $(date +%s) - mulai_unduh )) detik)" >> "$LOG"
   return 0
 }
 
