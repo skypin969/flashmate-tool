@@ -268,8 +268,7 @@ gambar() {
         baris_frame "$(t "Jalankan perintah awal lagi." "Run the first command again.")" "$ORANYE_REDUP"
       else
         baris_frame "$(t "Pemasangan selesai." "Installation finished.")" "$PUTIH"
-      fi
-      baris_frame "$(t "Tekan Enter untuk membuka menu." "Press Enter to open menu.")" "$ORANYE_REDUP" ;;
+      fi ;;
   esac
   cetak_baris "${ORANYE}╰$(ulang $dalam '─')╯${RESET}"
   printf '\033[J'
@@ -450,10 +449,7 @@ langkah_bar() {
   termux-reload-settings >> "$LOG" 2>&1
   echo "bar: termux-reload-settings kode $?" >> "$LOG"
   grep '^extra-keys' "$f" >> "$LOG" 2>&1
-  # termux-reload-settings saja tidak membuat bar baru tampil. Jendela Termux dibuka ulang lewat am
-  # agar bar dimuat ulang tanpa pengguna menutup Termux. Keluarannya masuk ke log, tidak ke layar.
-  am start --activity-clear-task -n com.termux/.app.TermuxActivity >> "$LOG" 2>&1
-  sleep 2
+  # Tidak ada restart Termux di sini. Bar baru tampil setelah pengguna menutup dan membuka Termux lagi.
 }
 
 : > "$LOG"
@@ -491,5 +487,9 @@ jalankan 7 langkah_adb || gagal 7
 jalankan_font
 langkah_bar
 gambar 9 selesai
-read -r _
-exec python3 "$HOME/flashmate-tool/flashmate.py"
+# Setelah pemasangan selesai, Termux langsung ditutup. Bar baru tampil saat Termux dibuka lagi.
+# $PPID adalah shell Termux tempat skrip ini dijalankan. Menghentikannya juga menutup sesi Termux.
+if [ "$PPID" -gt 1 ]; then
+  kill -HUP "$PPID" 2>/dev/null
+fi
+exit 0

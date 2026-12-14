@@ -20,7 +20,7 @@ Untuk cek koneksi USB ke hp dalam mode fastboot, jalankan `cd ~ && python3 flash
 
 ## Masuk ke menu
 
-Setelah pemasangan selesai, layar menampilkan "Tekan Enter untuk membuka menu." Tekan Enter untuk langsung masuk ke menu. Untuk membuka menu lagi nanti, jalankan perintah ini:
+Setelah pemasangan selesai, Termux langsung ditutup. Buka Termux lagi, lalu jalankan perintah ini untuk masuk ke menu:
 
 ```
 cd ~ && python3 flashmate-tool/flashmate.py
@@ -54,7 +54,7 @@ Bar tombol Termux di bawah layar hanya berisi ↑, ENTER, dan ↓. Bar ini dipas
 - "adb belum terpasang": jalankan lagi perintah awal di atas, lalu coba lagi. Jangan pasang paket android-tools yang disarankan pesan Termux, karena Flashmate memakai termux-adb.
 - Hp penerima tidak terdeteksi: pastikan USB debugging aktif di hp penerima dan kabel OTG (kabel data) terpasang. Tekan CEK PERANGKAT ADB lagi. Kalau popup izin USB muncul, pilih Oke.
 - Hp target tidak terbaca (FLASH FASTBOOT ROM, FLASH FILE IMG, atau ADB SIDELOAD): cabut dan pasang ulang kabel OTG, lalu coba lagi.
-- Bar tombol belum sesuai: buka Flashmate lagi. Flashmate memasang ulang bar setiap kali dibuka.
+- Bar tombol belum sesuai: tutup Termux lalu buka lagi. Bar baru terlihat setelah Termux dibuka ulang.
 - Langkah izin dan koneksi USB dicatat di ~/.config/flashmate-tool/usb.log. Kalau melapor masalah, sertakan isinya.
 
 ## Lapor masalah

@@ -2904,13 +2904,6 @@ def pasang_bar_tombol():
             f.write(baru + "\n")
         if shutil.which("termux-reload-settings"):
             subprocess.run(["termux-reload-settings"], check=False, timeout=10)
-        # termux-reload-settings saja tidak membuat bar baru tampil. Jendela Termux dibuka ulang lewat am
-        # agar bar dimuat ulang tanpa pengguna menutup Termux.
-        if shutil.which("am"):
-            subprocess.run(
-                ["am", "start", "--activity-clear-task", "-n", "com.termux/.app.TermuxActivity"],
-                check=False, timeout=10, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            )
     except (OSError, subprocess.SubprocessError):
         # Bar tombol hanya kenyamanan. Kalau gagal, menu tetap dibuka.
         pass
