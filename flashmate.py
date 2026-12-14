@@ -107,7 +107,7 @@ def lebar_menu():
     return LEBAR
 
 
-LEBAR_MENU_UTAMA = 35  # hanya menu utama; layar lain tetap LEBAR (52)
+LEBAR_MENU_UTAMA = 40  # hanya menu utama; layar lain tetap LEBAR (52)
 
 
 def lebar_teks(lebar=None):

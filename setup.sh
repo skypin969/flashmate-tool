@@ -8,9 +8,9 @@ LOG="$HOME/flashmate-setup.log"
 JUMLAH=8
 # Berapa berkas paket yang diunduh bersamaan sebelum pkg memasangnya (lihat unduh_paralel).
 UNDUH_PARALEL=8
-# ukur_lebar: lebar tampilan tetap 35 kolom. Kalau layar HP lebih sempit, tulisan diperkecil lewat cubit Termux.
+# ukur_lebar: lebar tampilan tetap 40 kolom. Kalau layar HP lebih sempit, tulisan diperkecil lewat cubit Termux.
 ukur_lebar() {
-  echo 35
+  echo 40
 }
 ORANYE='\033[1;38;5;208m'
 PUTIH='\033[1;37m'
@@ -67,12 +67,12 @@ label() {
   case "$1" in
     1) t "Pilih mirror tercepat" "Choose fastest mirror" ;;
     2) t "Perbarui paket Termux" "Update package Termux" ;;
-    3) t "Ambil repo flashmate-tool" "Get repo flashmate-tool" ;;
+    3) t "repo flashmate-tool" "Repo flashmate-tool" ;;
     4) t "Pasang python & libusb" "Install python & libusb" ;;
     5) t "Pasang numpy" "Install numpy" ;;
     6) t "Pasang pyusb" "Install pyusb" ;;
     7) t "Pasang adb & fastboot" "Install adb & fastboot" ;;
-    8) t "Pasang font JetBrainsMono" "Install JetBrainsMono font" ;;
+    8) t "Font JetBrainsMono" "JetBrainsMono font" ;;
   esac
 }
 
@@ -172,6 +172,7 @@ cetak_baris() {
 # Layar dibingkai seperti menu utama Flashmate, lebar LEBAR kolom. Gambar ditulis di atas gambar sebelumnya
 # (kursor ke pojok kiri atas), tidak dibersihkan dulu, supaya layar tidak berkedip.
 # Setiap langkah tampil dengan penanda di kiri: [OK] selesai, [>>] berjalan, [  ] belum, [XX] gagal, [!!] dilewati.
+# Tulisan di kanan: [OK] memakai "selesai", [>>] memakai persen langkah, [  ] kosong. Tulisan hanya dipasang kalau muat.
 gambar() {
   aktif=$1
   mode=$2
@@ -198,24 +199,39 @@ gambar() {
   i=1
   while [ "$i" -le "$JUMLAH" ]; do
     teks=$(label "$i")
+    # Tulisan di kanan: [OK] = selesai, [>>] = persen langkah (kalau ada), [  ] = kosong.
+    kanan=""
+    kanan_warna=""
     if { [ "$i" -eq 5 ] && [ "${NUMPY_DILEWATI:-0}" = 1 ]; } || { [ "$i" -eq 8 ] && [ "${FONT_DILEWATI:-0}" = 1 ]; }; then
       tanda="${ORANYE}[!!]${RESET}"
       isi="${PUTIH}${teks}${RESET}"
     elif [ "$i" -lt "$aktif" ] || { [ "$i" -eq "$aktif" ] && [ "$mode" = selesai ]; }; then
       tanda="${HIJAU}[OK]${RESET}"
       isi="${PUTIH}${teks}${RESET}"
+      kanan=$(t "selesai" "done")
+      kanan_warna=$HIJAU
     elif [ "$i" -eq "$aktif" ] && [ "$mode" = gagal ]; then
       tanda="${MERAH}[XX]${RESET}"
       isi="${PUTIH}${teks}${RESET}"
     elif [ "$i" -eq "$aktif" ]; then
       tanda="${ORANYE}[>>]${RESET}"
       isi="${PUTIH}${teks}${RESET}"
+      if [ "$mode" = jalan ] && [ -n "$persen" ]; then
+        kanan="${persen}%"
+        kanan_warna=$ORANYE
+      fi
     else
       tanda="${ORANYE_REDUP}[  ]${RESET}"
       isi="${ORANYE_REDUP}${teks}${RESET}"
     fi
-    pad=$((dalam - 6 - ${#teks}))
-    cetak_baris "${ORANYE}│${RESET} ${tanda} ${isi}$(ulang $pad ' ')${ORANYE}│${RESET}"
+    # Tulisan kanan hanya dipasang kalau muat: satu spasi di kiri, satu spasi di kanan sebelum bingkai.
+    if [ -n "$kanan" ] && [ $((dalam - 7 - ${#teks} - ${#kanan})) -ge 1 ]; then
+      pad=$((dalam - 7 - ${#teks} - ${#kanan}))
+      cetak_baris "${ORANYE}│${RESET} ${tanda} ${isi}$(ulang $pad ' ')${kanan_warna}${kanan}${RESET} ${ORANYE}│${RESET}"
+    else
+      pad=$((dalam - 6 - ${#teks}))
+      cetak_baris "${ORANYE}│${RESET} ${tanda} ${isi}$(ulang $pad ' ')${ORANYE}│${RESET}"
+    fi
     i=$((i + 1))
   done
 
