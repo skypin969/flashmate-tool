@@ -12,7 +12,7 @@ Perintah ini harus dijalankan dalam kondisi ada internet. Pastikan Wi-Fi atau da
 
 ```
 cd ~ && (command -v curl >/dev/null 2>&1 || (printf 'deb https://packages-cf.termux.dev/apt/termux-main stable main\n' > "$PREFIX/etc/apt/sources.list" && pkg update -y && pkg install -y -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef curl)) &&
-echo 'Mengunduh pemasangan Flashmate...' && curl -fsSL --connect-timeout 20 --max-time 120 --retry 3 -o setup-flashmate.sh https://raw.githubusercontent.com/skypin969/flashmate-tool/main/setup.sh &&
+echo 'Mengunduh pemasangan Flashmate...' && curl -fsSL --connect-timeout 10 --max-time 25 --retry 5 --retry-delay 1 -o setup-flashmate.sh https://raw.githubusercontent.com/skypin969/flashmate-tool/main/setup.sh &&
 sh setup-flashmate.sh
 ```
 
