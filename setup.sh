@@ -272,6 +272,8 @@ gambar() {
       else
         baris_frame "$(t "Pemasangan selesai." "Installation finished.")" "$PUTIH"
       fi
+      baris_frame "$(t "Tombol baru: geser dari kiri," "New keys: swipe from the left,")" "$PUTIH"
+      baris_frame "$(t "lalu pilih NEW SESSION." "then choose NEW SESSION.")" "$PUTIH"
       baris_frame "$(t "Tekan Enter untuk membuka menu." "Press Enter to open menu.")" "$ORANYE_REDUP" ;;
   esac
   cetak_baris "${ORANYE}╰$(ulang $dalam '─')╯${RESET}"
