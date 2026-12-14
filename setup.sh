@@ -325,6 +325,10 @@ langkah_mirror() {
   } | sort -n | head -n 1 | cut -d' ' -f2)
   [ -n "$hasil" ] || hasil=https://packages-cf.termux.dev/apt/termux-main
   printf 'deb %s stable main\n' "$hasil" > "$PREFIX/etc/apt/sources.list"
+  # Catat pilihan di tempat yang dibaca pkg, supaya pkg tidak menguji ulang semua mirror.
+  # Symlink dihapus dulu, supaya berkas grup mirror yang ditunjuknya tidak ikut tertimpa.
+  rm -f "$PREFIX/etc/termux/chosen_mirrors"
+  printf 'MAIN="%s"\n' "$hasil" > "$PREFIX/etc/termux/chosen_mirrors"
 }
 
 langkah_index() {
