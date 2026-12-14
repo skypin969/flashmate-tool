@@ -262,11 +262,13 @@ def ada_banyak_usb():
         return False
 
 
-def pick_device():
+
+def pick_device(cetak=None):
+    cetak = cetak or cetak_bungkus
     devices = list_usb_devices()
     if not devices:
-        cetak_bungkus(tr("Hp belum terbaca lewat USB."))
-        cetak_bungkus(tr("Pastikan hp dalam mode fastboot, kabel OTG terpasang rapat, dan kabelnya bisa mengirim data."))
+        cetak(tr("Hp belum terbaca lewat USB."))
+        cetak(tr("Pastikan hp dalam mode fastboot, kabel OTG terpasang rapat, dan kabelnya bisa mengirim data."))
         return None
     if len(devices) > 1:
         raise PerangkatBanyak()
@@ -369,20 +371,6 @@ def _info_target(state):
     ]
 
 
-def _baris_info_ringkas(info):
-    """Tujuh baris info di layar flash FASTBOOT ROM: label di kiri, nilai rata kanan sampai ujung layar."""
-    isi = [
-        ("Perangkat", info["Perangkat"]),
-        ("Codename", info["Codename"]),
-        ("Serial", info["Serial"]),
-        ("Slot aktif", info["Slot aktif"]),
-        ("Batas kiriman", info["Batas kiriman hp"]),
-        ("Antirollback", info["Antirollback perangkat"]),
-        ("CRC", info["Status CRC"]),
-    ]
-    return [baris_info_kanan(label, nilai) for label, nilai in isi]
-
-
 def _baris_info_port(state):
     """Empat baris info layar FLASH ROM PORT: perangkat (nama pasar), codename, serial, slot aktif.
     Batas kiriman, antirollback, dan CRC tidak ditampilkan di layar ini."""
@@ -459,16 +447,14 @@ def _baris_proses(baris_log, kode_akhir, progres=None):
     return keluar
 
 
+
 def _layar_flash(state, pra, detik, baris_log, kode, alasan, progres=None):
-    """Isi layar flash sebagai daftar baris. Bagian atas (judul, info, pesan, status) tetap seperti biasa.
-    Bagian proses menampilkan langkah yang sedang dikerjakan menurut log asli script."""
+    """Isi layar flash FLASH ROM PORT sebagai daftar baris. Pesan GAGAL tampil di bawah garis paling bawah,
+    hanya saat gagal. (FLASH FASTBOOT ROM memakai tampilkan_flash_rom.)"""
     lebar = lebar_teks()
     keluar = [baris_header_rom(state.judul), _garis_tebal()]
     if state.target:
-        if state.port:
-            keluar.extend(_baris_info_port(state))
-        else:
-            keluar.extend(_baris_info_ringkas(dict(_info_target(state))))
+        keluar.extend(_baris_info_port(state))
     if pra:
         keluar.append(_garis_tipis())
         for gaya, p in pra:
@@ -484,26 +470,14 @@ def _layar_flash(state, pra, detik, baris_log, kode, alasan, progres=None):
     keluar.append(_baris_status_ringkas(kode, detik, len(baris_log)))
     keluar.append(_garis_tipis())
     keluar.extend(_baris_proses(baris_log, kode, progres))
-    if state.port:
-        # FLASH ROM PORT: garis paling bawah dulu. Pesan GAGAL tampil di bawah garis itu, hanya saat gagal.
-        keluar.append(_garis_tebal())
-        if alasan:
-            for b in textwrap.wrap(alasan, lebar) or [""]:
-                keluar.append(INDENT + warna(b, ORANYE))
-            for hint in (tr("Hp belum selesai di-flash."),
-                         tr("Untuk flash dari awal, buka menu ini lagi: pilih 1 (CEK FASTBOOT), lalu 1 (PILIH FOLDER ROM), lalu 1 (JALANKAN).")):
-                for b in textwrap.wrap(hint, lebar):
-                    keluar.append(INDENT + warna(b, ABU_TEKS))
-        return keluar
+    keluar.append(_garis_tebal())
     if alasan:
-        keluar.append(_garis_tipis())
         for b in textwrap.wrap(alasan, lebar) or [""]:
             keluar.append(INDENT + warna(b, ORANYE))
         for hint in (tr("Hp belum selesai di-flash."),
                      tr("Untuk flash dari awal, buka menu ini lagi: pilih 1 (CEK FASTBOOT), lalu 1 (PILIH FOLDER ROM), lalu 1 (JALANKAN).")):
             for b in textwrap.wrap(hint, lebar):
                 keluar.append(INDENT + warna(b, ABU_TEKS))
-    keluar.append(_garis_tebal())
     return keluar
 
 
@@ -515,9 +489,12 @@ def _garis_tipis():
     return INDENT + warna("─" * lebar_teks(), ABU)
 
 
+
 def _gambar_flash(state, pra, detik, baris_log, kode, alasan, progres=None):
-    """Menggambar layar flash. Bingkai sekarang pendek (tidak lagi berisi log panjang), jadi muat di layar HP."""
-    return _gambar_ulang(_layar_flash(state, pra, detik, baris_log, kode, alasan, progres))
+    """Menggambar layar flash. FLASH ROM PORT memakai layar lamanya; FLASH FASTBOOT ROM memakai bingkai 40 kolom."""
+    if state.port:
+        return _gambar_ulang(_layar_flash(state, pra, detik, baris_log, kode, alasan, progres))
+    return _gambar_ulang(tampilkan_flash_rom(state, pra, detik, baris_log, kode, alasan, progres))
 
 
 def _gambar_ulang(baris):
@@ -577,9 +554,11 @@ def _hapus_log_kosong(jalur):
     return kosong
 
 
-def _tampil_flash(state, proses, jalur, status, posisi_usb):
+
+def _tampil_flash(state, proses, jalur, status, posisi_usb, cetak=None):
     """Menampilkan layar flash selama worker berjalan. Baris script dibaca dari file log, pesan Flashmate
-    dibaca dari file status (lihat worker: MULAI, P, F, R, S)."""
+    dibaca dari file status (lihat worker: MULAI, P, F, R, S). cetak menampung pesan yang muncul sebelum flash dimulai."""
+    cetak = cetak or cetak_bungkus
     dek_log = codecs.getincrementaldecoder("utf-8")(errors="replace")
     dek_st = codecs.getincrementaldecoder("utf-8")(errors="replace")
     pos_log = pos_st = 0
@@ -597,7 +576,9 @@ def _tampil_flash(state, proses, jalur, status, posisi_usb):
         for b in baris_st:
             if b == "MULAI":
                 mulai = time.monotonic()
-                bersihkan_layar()
+                if state.port:
+                    # FLASH ROM PORT lama membersihkan layar dulu. FLASH FASTBOOT ROM digambar ulang di tempat.
+                    bersihkan_layar()
                 sembunyikan_kursor()
             elif b.startswith("P "):
                 pra.append((TEBAL, b[2:]))
@@ -640,15 +621,15 @@ def _tampil_flash(state, proses, jalur, status, posisi_usb):
     if mulai is None:
         # Worker belum sempat mulai flash: pesan biasa, tanpa layar flash.
         for _, p in pra:
-            cetak_bungkus(p)
+            cetak(p)
         if alasan:
-            cetak_bungkus(alasan)
+            cetak(alasan)
         elif kode_proses != 0:
             if fbusb.worker_mulai_sejak(posisi_usb):
-                cetak_bungkus(tr("GAGAL: Flashmate berhenti sebelum flash dimulai (kode {kode}).", kode=kode_proses))
+                cetak(tr("GAGAL: Flashmate berhenti sebelum flash dimulai (kode {kode}).", kode=kode_proses))
             else:
                 # termux-usb menolak sebelum worker jalan (misalnya Batal di popup): pesan izin USB, sama seperti di cek hp.
-                cetak_bungkus(pesan_izin_usb())
+                cetak(pesan_izin_usb())
         if not _hapus_log_kosong(jalur):
             _simpan_log_terakhir(jalur)
         return
@@ -664,19 +645,25 @@ def _tampil_flash(state, proses, jalur, status, posisi_usb):
     else:
         tujuan = _simpan_log_terakhir(jalur)
         if tujuan:
-            print(tr("Log disimpan ke: {jalur}", jalur=tujuan))
+            if state.port:
+                print(tr("Log disimpan ke: {jalur}", jalur=tujuan))
+            else:
+                rom_cetak_log(tujuan)
 
 
-def jalankan_flash(state, mode="rom-run"):
+
+def jalankan_flash(state, mode="rom-run", cetak=None):
     """Menjalankan flash_all.sh yang asli lewat worker. Layar menampilkan baris dari script apa adanya.
-    mode "rom-port": FLASH ROM PORT (tanpa pemeriksaan antirollback, file, dan CRC)."""
+    mode "rom-port": FLASH ROM PORT (tanpa pemeriksaan antirollback, file, dan CRC).
+    cetak: tempat pesan yang muncul sebelum flash dimulai. FLASH FASTBOOT ROM menampungnya untuk ditampilkan di menu."""
+    cetak = cetak or cetak_bungkus
     try:
-        dev = pick_device()
+        dev = pick_device(cetak)
     except FbError as e:
-        cetak_bungkus(tr("GAGAL: {e}", e=e))
+        cetak(tr("GAGAL: {e}", e=e))
         return
     except PerangkatBanyak:
-        cetak_bungkus(tr(PESAN_BANYAK_USB))
+        cetak(tr(PESAN_BANYAK_USB))
         return
     if dev is None:
         return
@@ -684,7 +671,7 @@ def jalankan_flash(state, mode="rom-run"):
     if berkas is not None:
         berkas.close()
     if jalur is None:
-        cetak_bungkus(tr("Flash dibatalkan karena log tidak bisa dibuat."))
+        cetak(tr("Flash dibatalkan karena log tidak bisa dibuat."))
         return
     os.makedirs(RUN_FOLDER, exist_ok=True)
     status = os.path.join(RUN_FOLDER, os.path.basename(jalur) + ".status")
@@ -697,7 +684,7 @@ def jalankan_flash(state, mode="rom-run"):
     posisi_usb = fbusb.posisi_log()
     proses = subprocess.Popen(["termux-usb", "-r", "-E", "-e", cmd, dev],
                               stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
-    _tampil_flash(state, proses, jalur, status, posisi_usb)
+    _tampil_flash(state, proses, jalur, status, posisi_usb, cetak)
     # Worker sudah dijalankan (berhasil atau gagal). Pemanggil memakai ini untuk memilih Enter ke menu utama.
     return True
 
@@ -787,49 +774,30 @@ def bisa_jalankan(state):
     return bool(state.folder) and not state.blocked and not state.plan_blocked
 
 
-def tampilkan_menu_rom(state):
-    bersihkan_layar()
-    tampilkan_header_rom()
+
+def tampilkan_menu_rom(state, pilihan, sel):
+    """Layar menu FLASH FASTBOOT ROM dalam bingkai 40 kolom: info perangkat, folder dan status, pesan, lalu pilihan.
+    Tiap bagian dipisah garis. Pilihan yang dipilih diapit ▶ dan ◀."""
+    b = [rom_bingkai_atas(), rom_header(state.judul), rom_garis()]
     if state.target:
-        kode = state.target["product"]
-        tampilkan_info("Perangkat", state.target.get("nama") or tr("tidak terbaca"))
-        tampilkan_info("Codename", kode)
-        tampilkan_info("Serial", state.target["serial"] or "-")
-        tampilkan_info("Slot aktif", img_teks_slot(state.target))
-        mx = state.target["max_download"]
-        tampilkan_info("Batas kiriman hp", human(mx) if isinstance(mx, int) else "-")
-        anti = state.target["anti"]
-        tampilkan_info("Antirollback perangkat", str(anti) if anti is not None else "-")
-        tampilkan_info("Status CRC", tr("aktif") if state.target["crc"] else tr("tidak aktif"))
-    else:
-        if state.pesan_cek:
-            for baris in textwrap.wrap(state.pesan_cek, lebar_teks()) or [""]:
-                print(INDENT + warna(baris, TEBAL))
-            if state.hint_cek:
-                hint = state.hint_cek
-            elif state.pesan_cek == tr(PESAN_BANYAK_USB):
-                hint = tr("Sisakan hp saja, lalu pilih 1 (CEK FASTBOOT).")
-            else:
-                hint = tr("Sambungkan hp, lalu pilih 1 (CEK FASTBOOT).")
-            for baris in textwrap.wrap(hint, lebar_teks()):
-                print(INDENT + warna(baris, ABU_TEKS))
+        for label, nilai in _info_target(state):
+            b.append(rom_info(label, nilai))
+        b.append(rom_garis())
     if state.folder:
-        print(baris_info_potong("Folder", os.path.basename(state.folder.rstrip("/")) or state.folder))
-        for baris in baris_status("Status", status_rom(state)):
-            print(baris)
-    if state.target or state.pesan_cek or state.folder:
-        garis_abu()
-    # Satu pilihan 1 yang berubah sesuai tahap: CEK FASTBOOT, lalu PILIH FOLDER ROM, lalu JALANKAN.
-    if not state.target:
-        tampilkan_item("1", tr("CEK FASTBOOT"))
-    elif bisa_jalankan(state):
-        tampilkan_item("1", tr("JALANKAN"))
-    else:
-        tampilkan_item("1", tr("PILIH FOLDER ROM"))
-    if state.target:
-        garis_abu()
-    tampilkan_item("0", tr("Kembali"))
-    garis_oranye()
+        b.append(rom_info("Folder", os.path.basename(state.folder.rstrip("/")) or state.folder))
+        b.append(rom_info("Status", status_rom(state)))
+        b.append(rom_garis())
+    if state.pesan_cek:
+        b += rom_teks(state.pesan_cek, TEBAL)
+        if state.hint_cek:
+            b += rom_teks(state.hint_cek, ABU_TEKS)
+        b.append(rom_garis())
+    for i, (_, teks) in enumerate(pilihan):
+        if i:
+            b.append(rom_garis())
+        b.append(rom_pilihan(teks, i == sel))
+    b.append(rom_bingkai_bawah())
+    return b
 
 
 def jeda_rom(ke_menu_utama=False):
@@ -843,42 +811,39 @@ def jeda_rom(ke_menu_utama=False):
     ask("")
 
 
+
 def pilih_folder(state):
-    """Daftar folder ROM di penyimpanan HP. Nomor dipilih, lalu paket diperiksa."""
+    """Daftar folder ROM di penyimpanan HP dalam bingkai 40 kolom. Nama yang tidak muat dipotong dari kanan.
+    Pilih dengan panah lalu Enter: folder diperiksa. Kembali kembali ke menu tanpa pesan."""
+    state.pesan_cek = ""
+    state.hint_cek = ""
     kandidat = cari_folder_rom()
-    bersihkan_layar()
-    tampilkan_header_rom()
     if kandidat is None:
-        garis_abu()
-        cetak_bungkus(tr("Akses penyimpanan HP belum ada. Jalankan ulang perintah awal, lalu izinkan akses penyimpanan."))
+        state.pesan_cek = tr("Akses penyimpanan HP belum ada. Jalankan ulang perintah awal, lalu izinkan akses penyimpanan.")
         return
-    tampilkan_info("Dicari di", tr("penyimpanan HP"))
-    tampilkan_info("Folder ROM", tr("{n} ditemukan", n=len(kandidat)))
-    garis_abu()
-    for i, jalur in enumerate(kandidat, 1):
-        # Nama utuh jika muat. Bagian yang melewati lebar layar disembunyikan, tanpa baris lokasi.
-        tampilkan_item(str(i), os.path.basename(jalur)[: lebar_teks() - 3])
-        garis_abu()
-    tampilkan_item("0", tr("Kembali"))
-    garis_oranye()
+    pesan = ""
     if not kandidat:
-        garis_abu()
-        cetak_bungkus(tr("Tidak ada folder ROM di penyimpanan HP. Folder ROM harus berisi folder images dan flash_all.sh. "
-                 "Ekstrak paket ROM dulu, lalu pilih 1 lagi."))
-        return
-    pilih = ask_dengan_garis(INDENT + tr("Pilih: "))
-    if pilih in ("", "0"):
-        return
-    garis_abu()
-    if not pilih.isdigit() or not 1 <= int(pilih) <= len(kandidat):
-        cetak_bungkus(tr("Pilihan tidak ada."))
-        return
-    jalur = kandidat[int(pilih) - 1]
-    if not adalah_folder_rom(jalur):
-        reset_folder(state)
-        cetak_bungkus(tr("Folder tidak ditemukan. Pilihan folder sebelumnya dihapus. Pilih folder ROM lagi."))
-        return
-    periksa_folder(state, jalur)
+        pesan = tr("Tidak ada folder ROM di penyimpanan HP. Folder ROM harus berisi folder images dan flash_all.sh. "
+                   "Ekstrak paket ROM dulu, lalu pilih PILIH FOLDER ROM lagi.")
+    sel = 0
+    jumlah = len(kandidat) + 1
+    while True:
+        _gambar_ulang(tampilkan_pilih_folder_rom(state, kandidat, sel, pesan))
+        tombol = baca_tombol()
+        if tombol == "UP":
+            sel = (sel - 1) % jumlah
+        elif tombol == "DOWN":
+            sel = (sel + 1) % jumlah
+        elif tombol == "ENTER":
+            if sel == len(kandidat):
+                return
+            jalur = kandidat[sel]
+            if not adalah_folder_rom(jalur):
+                reset_folder(state)
+                state.pesan_cek = tr("Folder tidak ditemukan. Pilihan folder sebelumnya dihapus. Pilih folder ROM lagi.")
+                return
+            periksa_folder(state, jalur)
+            return
 
 
 def cetak_bungkus(teks, lebar=None):
@@ -927,29 +892,24 @@ def baris_bar(persen):
     return INDENT + warna("█" * terisi, ORANYE) + warna(" " * (lebar - terisi), BAR_KOSONG)
 
 
+
 class LayarPemeriksaan:
-    """Layar pemeriksaan folder ROM seperti mockup: judul, info, bar progres keseluruhan, lalu ringkasan.
-    Layar digambar ulang di tempat yang sama (tidak dibersihkan penuh), jadi tidak berkedip."""
+    """Layar progres pemeriksaan folder ROM dalam bingkai 40 kolom. Digambar ulang di tempat yang sama, tanpa berkedip.
+    Setelah selesai tidak ada layar hasil: program kembali ke menu, yang menampilkan pesannya."""
 
     def __init__(self, jalur, script):
         self.folder = os.path.basename(jalur.rstrip("/")) or jalur
         self.script = script
-        self.status = tr("memeriksa")
         self.sedang = ""
         self.sudah = 0
         self.total_file = 0
         self.persen = 0
         self.catatan = []
-        self.selesai = False
-        self.hasil = None
         self._terakhir = None
 
     def mulai(self):
-        if sys.stdout.isatty():
-            sys.stdout.write("\033[?25l")  # kursor disembunyikan selama pemeriksaan berjalan
-            sys.stdout.flush()
-            bersihkan_layar()
-            self._tampil()
+        sembunyikan_kursor()
+        self._tampil()
 
     def catat(self, teks):
         """Catatan file korup, hilang, atau tidak bisa dipastikan dari pemeriksa."""
@@ -961,77 +921,23 @@ class LayarPemeriksaan:
         self.sedang = nama
         self.persen = 100 if total_byte <= 0 else min(100, selesai_byte * 100 // total_byte)
         kunci = (self.sedang, self.sudah, self.persen)
-        if kunci == self._terakhir:
-            return
-        self._terakhir = kunci
-        if sys.stdout.isatty():
+        if kunci != self._terakhir:
+            self._terakhir = kunci
             self._tampil()
 
-    def tutup(self, result):
-        self.selesai = True
-        self.hasil = result
-        self.status = tr("DIBLOKIR: file korup/hilang") if result.blocked else tr("siap")
-        self.persen = 100
-        self.sudah = self.total_file
-        self.sedang = ""
-        self._tampil()
-
-    def _baris(self):
-        lebar = lebar_teks()
-        b = [
-            baris_header_rom(),
-            INDENT + warna("━" * lebar, ORANYE),
-            baris_info_kanan("Folder", self.folder),
-            baris_info_kanan("Script", self.script),
-        ]
-        b += baris_status("Status", self.status)
-        b.append(INDENT + warna("─" * lebar, ABU))
-        b += [
-            INDENT + warna(tr("Memeriksa file"), TEBAL),
-            baris_info_kanan("Keseluruhan", f"{self.persen}%"),
-            baris_bar(self.persen),
-        ]
-        if not self.selesai:
-            if self.sedang:
-                b.append(baris_info_kanan("Sedang", self.sedang))
-            if self.total_file:
-                b.append(baris_info_kanan("Sudah", tr("{ke} dari {total} file", ke=self.sudah, total=self.total_file)))
-            for teks in textwrap.wrap(tr("Harap tunggu sampai selesai. Jangan tutup Termux."), lebar_teks()):
-                b.append(INDENT + warna(teks, ABU_TEKS))
-            b.append(INDENT + warna("━" * lebar, ORANYE))  # garis penutup, seperti mockup 9
-            return b
-        r = self.hasil
-        b.append(baris_info_kanan("Cocok", str(len(r.of(verify.OK)))))
-        b.append(baris_info_kanan("Korup", str(len(r.of(verify.CORRUPT)))))
-        b.append(baris_info_kanan("Hilang", str(len(r.of(verify.MISSING)))))
-        b.append(baris_info_kanan("Tidak bisa dipastikan", str(len(r.of(verify.UNKNOWN)))))
-        for teks in self.catatan:
-            b.extend(INDENT + baris for baris in (textwrap.wrap(teks, lebar_teks()) or [""]))
-        pesan = (tr("FLASH DIBLOKIR: ada file korup atau hilang.") if r.blocked
-                 else tr("Pemeriksaan selesai. Folder siap dipakai."))
-        for teks in textwrap.wrap(pesan, lebar_teks()):
-            b.append(INDENT + warna(teks, TEBAL))
-        return b
-
     def _tampil(self):
-        baris = self._baris()
-        if sys.stdout.isatty():
-            sys.stdout.write("\033[H")
-            for b in baris:
-                sys.stdout.write(b + "\033[K\n")
-            sys.stdout.write("\033[J")
-            sys.stdout.flush()
-        else:
-            for b in baris:
-                print(b)
+        _gambar_ulang(tampilkan_periksa_rom("FLASH FASTBOOT ROM", self.folder, self.script, tr("memeriksa"),
+                                            self.sedang, self.sudah, self.total_file, self.persen))
 
 
 def periksa_folder(state, jalur):
+    """Memeriksa file folder ROM dengan layar progres. Setelah selesai tidak ada layar hasil:
+    program kembali ke menu, dan menu menampilkan pesannya."""
     src = FileRomSource(jalur)
     scripts = list_scripts(src)
     if not scripts:
         reset_folder(state)
-        cetak_bungkus(tr("Tidak ada script flash (flash_all.sh) di folder ini. Pastikan paket sudah diekstrak."))
+        state.pesan_cek = tr("Tidak ada script flash (flash_all.sh) di folder ini. Pastikan paket sudah diekstrak.")
         return
     layar = LayarPemeriksaan(jalur, scripts[0])
     layar.mulai()
@@ -1039,13 +945,16 @@ def periksa_folder(state, jalur):
         result = verify.verify_rom(src, scripts[0], log=layar.catat, kemajuan=layar.kemajuan)
     except OSError as e:
         reset_folder(state)
-        cetak_bungkus(tr("GAGAL memeriksa file: {e}", e=e))
+        state.pesan_cek = tr("GAGAL memeriksa file: {e}", e=e)
         return
     state.folder = jalur
     state.script = scripts[0]
     state.blocked = result.blocked
     state.plan_blocked = False
-    layar.tutup(result)
+    if result.blocked:
+        state.pesan_cek = tr("FLASH DIBLOKIR: ada file korup atau hilang.")
+    else:
+        state.pesan_cek = tr("Pemeriksaan selesai. Folder siap dipakai.")
 
 
 def simpan_target(dev, nama="", slot=None):
@@ -1143,61 +1052,342 @@ def sama_perangkat(dev, product, serial):
     return True
 
 
+
 def jalankan_rom(state):
-    """JALANKAN: flash sungguhan. Syarat: hp sudah dicek, rencana tidak error, folder dipilih, lalu y/n."""
-    if not state.target:
-        cetak_bungkus(tr("HP belum dicek. Sambungkan HP dalam mode fastboot, lalu pilih 1 (CEK FASTBOOT)."))
-        return
-    if state.plan_blocked:
-        cetak_bungkus(tr("JALANKAN dimatikan sampai folder ROM dipilih lagi (menu 1)."))
-        return
-    if not state.folder:
-        cetak_bungkus(tr("Pilih folder ROM dulu (menu 1)."))
-        return
-    if state.blocked:
-        cetak_bungkus(tr("Flash tidak bisa dijalankan karena ada file korup atau hilang. Pilih folder ROM lagi."))
-        return
+    """JALANKAN: layar Lanjutkan flash? lalu flash lewat worker. True kalau flash sudah berjalan (berhasil atau gagal),
+    supaya Enter kembali ke menu utama. Kalau gagal sebelum flash dimulai, pesannya tampil di menu."""
     if ada_banyak_usb():
-        cetak_bungkus(tr(PESAN_BANYAK_USB))
-        return
-    cetak_bungkus(tr("Flash bisa menghapus data, jadi cadangkan dulu, sebelum melakukan flashing rom. "
-             "Selama flashing rom berjalan, hp yang menjalankan Termux tidak boleh mati layarnya, ditutup, "
-             "atau ditekan tombolnya."))
-    if ask_dengan_garis(INDENT + tr("Lanjutkan flash? (y/n) [n]: ")).lower() not in ("y", "ya"):
-        cetak_bungkus(tr("Flash dibatalkan."))
-        return
+        state.pesan_cek = rom_ganti_nomor(tr(PESAN_BANYAK_USB))
+        state.hint_cek = ""
+        return False
+    if not konfirmasi_rom(state):
+        state.pesan_cek = ""
+        state.hint_cek = ""
+        return False
     hapus_rencana_gagal()
-    sudah_jalan = jalankan_flash(state)
+    tampung = []
+    sudah = jalankan_flash(state, cetak=tampung.append)
     if os.path.exists(RENCANA_GAGAL_FILE):
         state.plan_blocked = True
-    # True hanya kalau flash benar-benar dijalankan. Batal (n) dan gagal sebelum flash dimulai tidak termasuk.
-    return bool(sudah_jalan)
+    if tampung:
+        state.pesan_cek = rom_ganti_nomor(tampung[0])
+        state.hint_cek = " ".join(rom_ganti_nomor(t) for t in tampung[1:])
+        return False
+    # True hanya kalau flash benar-benar dijalankan. Batal (Tidak) dan gagal sebelum flash dimulai tidak termasuk.
+    return bool(sudah)
+
 
 
 def menu_fastboot_rom():
+    """Menu FLASH FASTBOOT ROM: panah atas-bawah lalu Enter, tanpa nomor. Layar digambar ulang di tempat yang sama."""
     state = RomState()
-    # Menu dibuka tanpa cek otomatis. Pilihan 1 selalu langkah berikutnya: CEK FASTBOOT, lalu PILIH FOLDER ROM, lalu JALANKAN.
+    sel = 0
+    sembunyikan_kursor()
     while True:
-        tampilkan_menu_rom(state)
-        pilih = ask_dengan_garis(INDENT + tr("Pilih: "))
-        if pilih == "0":
-            return
-        if pilih == "1" and not state.target:
-            cek_fastboot(state)
-        elif pilih == "1" and not bisa_jalankan(state):
-            pilih_folder(state)
-            jeda_rom()
-        elif pilih == "1":
-            garis_abu()
-            if jalankan_rom(state):
-                # Flash sudah dijalankan: setelah Enter kembali ke menu utama.
-                jeda_rom(ke_menu_utama=True)
+        pilihan = rom_pilihan_menu(state)
+        sel = min(sel, len(pilihan) - 1)
+        _gambar_ulang(tampilkan_menu_rom(state, pilihan, sel))
+        tombol = baca_tombol()
+        if tombol == "UP":
+            sel = (sel - 1) % len(pilihan)
+        elif tombol == "DOWN":
+            sel = (sel + 1) % len(pilihan)
+        elif tombol == "ENTER":
+            kode = pilihan[sel][0]
+            sel = 0
+            if kode == "kembali":
                 return
-            jeda_rom()
-        else:
-            garis_abu()
-            cetak_bungkus(tr("Pilihan tidak ada."))
-            jeda_rom()
+            if kode == "cek":
+                cek_fastboot_rom(state)
+            elif kode == "pilih":
+                pilih_folder(state)
+            elif kode == "jalankan" and jalankan_rom(state):
+                # Flash sudah dijalankan: setelah Enter kembali ke menu utama.
+                rom_jeda_menu_utama()
+                return
+
+
+# ---------- FLASH FASTBOOT ROM: bingkai 40 kolom ----------
+# Layar kotak 40 kolom. Pilihan dipilih dengan panah atas-bawah lalu Enter, tanpa nomor.
+# Layar digambar ulang di tempat yang sama (_gambar_ulang), jadi tidak berkedip.
+ROM_LEBAR = 40
+ROM_DALAM = ROM_LEBAR - 2  # lebar di dalam bingkai kiri dan kanan
+ROM_TEKS = ROM_DALAM - 2  # lebar teks, dengan satu spasi di kiri dan kanan
+ROM_LABEL_FLASH = {"Batas kiriman hp": "Batas kiriman", "Antirollback perangkat": "Antirollback", "Status CRC": "CRC"}
+ROM_PERINGATAN = ("Flash bisa menghapus data, jadi cadangkan dulu, sebelum melakukan flashing rom. "
+                  "Selama flashing rom berjalan, hp yang menjalankan Termux tidak boleh mati layarnya, "
+                  "ditutup, atau ditekan tombolnya.")
+
+
+def rom_ganti_nomor(teks):
+    """Nomor pilihan di pesan diganti nama pilihannya, karena FLASH FASTBOOT ROM tidak memakai nomor.
+    Teks lain tidak diubah."""
+    teks = re.sub(r"\b(pilih|Pilih) 1 untuk CEK FASTBOOT lagi", r"\1 CEK FASTBOOT lagi", teks)
+    teks = re.sub(r"\b(pilih|Pilih) 1 \(CEK FASTBOOT\)", r"\1 CEK FASTBOOT", teks)
+    teks = re.sub(r"\b(choose|Choose) 1 \(CHECK FASTBOOT\)", r"\1 CHECK FASTBOOT", teks)
+    teks = re.sub(r"\b(pilih|Pilih) 1\b(?! \()", r"\1 CEK FASTBOOT", teks)
+    teks = re.sub(r"\b(choose|Choose) 1\b(?! \()", r"\1 CHECK FASTBOOT", teks)
+    return teks
+
+
+def rom_garis(kiri="├", kanan="┤"):
+    return warna(kiri + "─" * ROM_DALAM + kanan, ORANYE)
+
+
+def rom_bingkai_atas():
+    return rom_garis("╭", "╮")
+
+
+def rom_bingkai_bawah():
+    return rom_garis("╰", "╯")
+
+
+def _rom_warna(teks, gaya):
+    return teks if gaya is None else warna(teks, gaya)
+
+
+def rom_baris(kiri, kanan=None, gaya_kiri=TEBAL, gaya_kanan=TEBAL):
+    """Satu baris di dalam bingkai: teks di kiri, dan nilai yang rata kanan kalau ada.
+    Lebar dihitung dari teks biasa, jadi warna tidak mengubah tata letak."""
+    if kanan is None:
+        isi = _rom_warna(kiri, gaya_kiri) + " " * (ROM_TEKS - len(kiri))
+    else:
+        sisa = ROM_TEKS - len(kiri) - len(kanan)
+        isi = _rom_warna(kiri, gaya_kiri) + " " * max(sisa, 1) + _rom_warna(kanan, gaya_kanan)
+    return warna("│", ORANYE) + " " + isi + " " + warna("│", ORANYE)
+
+
+def rom_teks(teks, gaya=ABU_TEKS):
+    """Teks panjang dibungkus di dalam bingkai. gaya None berarti tanpa warna."""
+    return [rom_baris(b, gaya_kiri=gaya) for b in (textwrap.wrap(teks, ROM_TEKS) or [""])]
+
+
+def rom_info(label, nilai, gaya_nilai=TEBAL):
+    """Satu baris info: label abu-abu di kiri, nilai rata kanan. Nilai yang tidak muat dipotong dari kanan."""
+    label = tr(label)
+    batas = max(ROM_TEKS - len(label) - 1, 0)
+    return rom_baris(label, str(nilai)[:batas], gaya_kiri=ABU_TEKS, gaya_kanan=gaya_nilai)
+
+
+def rom_header(judul):
+    kiri = "FLASHMATE"
+    isi = _rom_warna(kiri, ORANYE) + " " * (ROM_TEKS - len(kiri) - len(judul)) + _rom_warna(judul, TEBAL)
+    return warna("│", ORANYE) + " " + isi + " " + warna("│", ORANYE)
+
+
+def rom_tengah(teks, gaya):
+    kiri = (ROM_DALAM - len(teks)) // 2
+    kanan = ROM_DALAM - len(teks) - kiri
+    return warna("│", ORANYE) + " " * kiri + _rom_warna(teks, gaya) + " " * kanan + warna("│", ORANYE)
+
+
+def rom_pilihan(teks, terpilih):
+    """Satu pilihan di tengah bingkai. Yang dipilih diapit ▶ dan ◀ dengan teks oranye."""
+    if terpilih:
+        return rom_tengah("▶ " + teks[: ROM_DALAM - 6] + " ◀", ORANYE)
+    return rom_tengah(teks[: ROM_DALAM - 2], TEBAL)
+
+
+def rom_bar(persen):
+    terisi = round(ROM_TEKS * persen / 100)
+    isi = _rom_warna("█" * terisi, ORANYE) + _rom_warna(" " * (ROM_TEKS - terisi), BAR_KOSONG)
+    return warna("│", ORANYE) + " " + isi + " " + warna("│", ORANYE)
+
+
+def rom_pilihan_menu(state):
+    """Pilihan menu FLASH FASTBOOT ROM menurut tahapnya: CEK FASTBOOT, lalu PILIH FOLDER ROM, lalu JALANKAN."""
+    if not state.target:
+        utama = ("cek", tr("CEK FASTBOOT"))
+    elif bisa_jalankan(state):
+        utama = ("jalankan", tr("JALANKAN"))
+    else:
+        utama = ("pilih", tr("PILIH FOLDER ROM"))
+    return [utama, ("kembali", tr("Kembali"))]
+
+
+def tampilkan_tunggu_usb_rom(state):
+    """Layar saat cek hp menunggu izin USB dari popup. Tanpa info dan tanpa pilihan."""
+    b = [rom_bingkai_atas(), rom_header(state.judul), rom_garis()]
+    b += rom_teks(tr("Menunggu izin USB..."), TEBAL)
+    b += rom_teks(tr("Tekan Oke atau Izinkan pada popup."), ABU_TEKS)
+    b += rom_teks(tr("Batas waktu {d} detik.", d=CEK_USB_TIMEOUT), ABU_TEKS)
+    b.append(rom_bingkai_bawah())
+    return b
+
+
+def tampilkan_pilih_folder_rom(state, kandidat, sel, pesan):
+    """Daftar folder ROM: penyimpanan, jumlah folder, daftar folder, lalu Kembali. pesan tampil di bagian bawah."""
+    b = [rom_bingkai_atas(), rom_header(state.judul), rom_garis()]
+    b.append(rom_info("Dicari di", tr("penyimpanan HP")))
+    b.append(rom_info("Folder ROM", tr("{n} ditemukan", n=len(kandidat))))
+    b.append(rom_garis())
+    teks_pilihan = [os.path.basename(j.rstrip("/")) for j in kandidat] + [tr("Kembali")]
+    for i, teks in enumerate(teks_pilihan):
+        if i:
+            b.append(rom_garis())
+        b.append(rom_pilihan(teks, i == sel))
+    if pesan:
+        b.append(rom_garis())
+        b += rom_teks(pesan, TEBAL)
+    b.append(rom_bingkai_bawah())
+    return b
+
+
+def tampilkan_konfirmasi_rom(state, sel):
+    """Layar konfirmasi sebelum flash: peringatan, Lanjutkan flash?, lalu Tidak dan Ya."""
+    b = [rom_bingkai_atas(), rom_header(state.judul), rom_garis()]
+    b += rom_teks(tr(ROM_PERINGATAN), None)
+    b.append(rom_garis())
+    b.append(rom_baris(tr("Lanjutkan flash?"), gaya_kiri=TEBAL))
+    b.append(rom_garis())
+    b.append(rom_pilihan(tr("Tidak"), sel == 0))
+    b.append(rom_garis())
+    b.append(rom_pilihan(tr("Ya"), sel == 1))
+    b.append(rom_bingkai_bawah())
+    return b
+
+
+def tampilkan_periksa_rom(judul, folder, script, status, sedang, sudah, total, persen):
+    """Layar progres pemeriksaan folder ROM."""
+    b = [rom_bingkai_atas(), rom_header(judul), rom_garis()]
+    b.append(rom_info("Folder", folder))
+    b.append(rom_info("Script", script))
+    b.append(rom_info("Status", status))
+    b.append(rom_garis())
+    b.append(rom_baris(tr("Memeriksa file"), gaya_kiri=TEBAL))
+    b.append(rom_info("Keseluruhan", "%d%%" % persen))
+    b.append(rom_bar(persen))
+    if sedang:
+        b.append(rom_info("Sedang", sedang))
+    if total:
+        b.append(rom_info("Sudah", tr("{ke} dari {total} file", ke=sudah, total=total)))
+    b += rom_teks(tr("Harap tunggu sampai selesai. Jangan tutup Termux."), ABU_TEKS)
+    b.append(rom_bingkai_bawah())
+    return b
+
+
+def rom_proses(baris_log, kode_akhir, progres=None):
+    """Persen, bagian yang sedang dikerjakan, dan jumlah langkah. Semua diambil dari log asli script."""
+    langkah, bagian = _posisi_dari_log(baris_log)
+    persen, sedang, sudah = 0, "", ""
+    if langkah is None:
+        sedang = tr("menyiapkan")
+    else:
+        n, m, teks = langkah
+        persen = min(100, n * 100 // m) if m else 0
+        sedang = teks.split(" dari ")[0]
+        if bagian:
+            sedang += " · " + tr("bagian {a} dari {b}", a=bagian[0], b=bagian[1])
+        sudah = tr("{n} dari {m} langkah", n=n, m=m)
+    if progres and progres[1] > 0:
+        # Persen dari ukuran byte yang sudah terkirim, supaya bar ikut bergerak selama gambar besar
+        persen = min(100, progres[0] * 100 // progres[1])
+    if kode_akhir == 0:
+        persen = 100
+    return persen, sedang, sudah
+
+
+def tampilkan_flash_rom(state, pra, detik, baris_log, kode, alasan, progres=None):
+    """Layar flash FLASH FASTBOOT ROM: info perangkat, blok CRC kalau ada, status, lalu progres.
+    Kalau gagal, alasan dan petunjuk tampil di bagian bawah bingkai."""
+    b = [rom_bingkai_atas(), rom_header(state.judul), rom_garis()]
+    if state.target:
+        for label, nilai in _info_target(state):
+            b.append(rom_info(ROM_LABEL_FLASH.get(label, label), nilai))
+    b.append(rom_garis())
+    if pra:
+        for gaya, p in pra:
+            if gaya == "K" and "\t" in p:
+                kiri, nilai = p.split("\t", 1)
+                b.append(rom_info(kiri, nilai))
+            else:
+                b += rom_teks(p, ORANYE if gaya == ORANYE else TEBAL)
+        b.append(rom_garis())
+    if kode is None:
+        nilai, gaya = tr("flash berjalan"), TEBAL
+    elif kode == 0:
+        nilai, gaya = tr("selesai"), TEBAL
+    else:
+        nilai, gaya = " %s · %s %d " % (tr("GAGAL"), tr("kode"), kode), "1;30;48;5;208"
+    b.append(rom_info(tr("Status"), nilai, gaya_nilai=gaya))
+    b.append(rom_info("Waktu", _format_waktu(detik)))
+    b.append(rom_info("baris", str(len(baris_log))))
+    b.append(rom_garis())
+    persen, sedang, sudah = rom_proses(baris_log, kode, progres)
+    b.append(rom_baris("Flash ROM", gaya_kiri=TEBAL))
+    b.append(rom_info("Keseluruhan", "%d%%" % persen))
+    b.append(rom_bar(persen))
+    if sedang:
+        b.append(rom_info("Sedang", sedang))
+    if sudah:
+        b.append(rom_info("Sudah", sudah))
+    if kode is None:
+        b += rom_teks(tr("Harap tunggu sampai selesai. Jangan tutup Termux."), ABU_TEKS)
+    if alasan:
+        b.append(rom_garis())
+        b += rom_teks(alasan, ORANYE)
+        b += rom_teks(tr("Hp belum selesai di-flash."), ABU_TEKS)
+        b += rom_teks(tr("Untuk flash dari awal, buka menu ini lagi: pilih CEK FASTBOOT, lalu PILIH FOLDER ROM, lalu JALANKAN."), ABU_TEKS)
+    b.append(rom_bingkai_bawah())
+    return b
+
+
+def rom_bungkus_jalur(jalur):
+    """Baris 'Log disimpan ke: ...' di luar bingkai, rata kiri, lebarnya ROM_LEBAR. Jalur dipotong di '/'
+    supaya tidak memotong nama file, dan rumah diganti '~'."""
+    if jalur.startswith(HOME + os.sep):
+        jalur = "~" + jalur[len(HOME):]
+    potongan = re.findall(r"~/\.config/|[^/]*/|[^/]+$", jalur)
+    baris, aktif = [], tr("Log disimpan ke:") + " "
+    for p in potongan:
+        if len(aktif) + len(p) > ROM_LEBAR and aktif.strip():
+            baris.append(aktif)
+            aktif = ""
+        aktif += p
+    if aktif:
+        baris.append(aktif)
+    return baris
+
+
+def rom_cetak_log(jalur):
+    for b in rom_bungkus_jalur(jalur):
+        print(warna(b, ABU_TEKS))
+
+
+def rom_jeda_menu_utama():
+    """Setelah flash: Enter kembali ke menu utama. Teks di luar bingkai, rata kiri."""
+    for b in textwrap.wrap(tr("Tekan Enter untuk kembali ke menu utama..."), ROM_LEBAR) or [""]:
+        print(warna(b, ABU_TEKS))
+    ask("")
+
+
+def cek_fastboot_rom(state):
+    """Cek hp untuk FLASH FASTBOOT ROM. Hasilnya sama dengan cek_fastboot, tetapi layar dan pesannya
+    memakai bingkai 40 kolom dan tanpa nomor."""
+    hapus_target()
+    state.pesan_cek = ""
+    state.hint_cek = ""
+    _gambar_ulang(tampilkan_tunggu_usb_rom(state))
+    _, teks = run_worker(["rom-info"], batas=CEK_USB_TIMEOUT)
+    state.target = baca_target()
+    if state.target is None:
+        baris = [rom_ganti_nomor(b.strip()) for b in teks.splitlines() if b.strip()]
+        if not baris:
+            baris = rom_ganti_nomor(pesan_izin_usb()).splitlines()
+        state.pesan_cek = baris[0]
+        state.hint_cek = " ".join(baris[1:])
+
+
+def konfirmasi_rom(state):
+    """Layar Lanjutkan flash?. Tidak dipilih di awal. True hanya kalau Ya dipilih dengan Enter."""
+    sel = 0
+    while True:
+        _gambar_ulang(tampilkan_konfirmasi_rom(state, sel))
+        tombol = baca_tombol()
+        if tombol in ("UP", "DOWN"):
+            sel = 1 - sel
+        elif tombol == "ENTER":
+            return sel == 1
 
 
 # ---------- FLASH ROM PORT ----------

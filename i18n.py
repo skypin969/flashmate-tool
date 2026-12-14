@@ -538,4 +538,17 @@ EN = {
     "server tidak mendukung unduhan sebagian": "server does not support partial download",
     "ukuran font tidak sesuai": "font size does not match",
     "gagal: {e}": "failed: {e}",
+    # FLASH FASTBOOT ROM (flashmate.py, bingkai 40 kolom)
+    "Tekan Oke atau Izinkan pada popup.": "Press OK or Allow on the popup.",
+    "Batas waktu {d} detik.": "Time limit {d} seconds.",
+    "Tidak ada folder ROM di penyimpanan HP. Folder ROM harus berisi folder images dan flash_all.sh. "
+    "Ekstrak paket ROM dulu, lalu pilih PILIH FOLDER ROM lagi.":
+        "No ROM folder in phone storage. A ROM folder must contain an images folder and flash_all.sh. "
+        "Extract the ROM package first, then choose CHOOSE ROM FOLDER again.",
+    "Lanjutkan flash?": "Continue flash?",
+    "Tidak": "No",
+    "Ya": "Yes",
+    "Untuk flash dari awal, buka menu ini lagi: pilih CEK FASTBOOT, lalu PILIH FOLDER ROM, lalu JALANKAN.":
+        "To flash from the start, open this menu again: choose CHECK FASTBOOT, then CHOOSE ROM FOLDER, then RUN.",
+    "Log disimpan ke:": "Log saved to:",
 }
