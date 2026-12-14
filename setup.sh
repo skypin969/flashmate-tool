@@ -50,7 +50,13 @@ t() {
 # Kursor disembunyikan selama pemasangan supaya tidak berkedip.
 # Kursor dimunculkan lagi saat keluar, termasuk saat Ctrl+C atau gagal.
 pulihkan_kursor() { printf '\033[?25h'; }
-trap pulihkan_kursor EXIT
+# PENJAGA_PID: proses latar yang menjaga layar akhir (lihat penjaga_selesai). Dihentikan saat keluar.
+PENJAGA_PID=""
+bersihkan_saat_keluar() {
+  [ -n "$PENJAGA_PID" ] && kill "$PENJAGA_PID" 2>/dev/null
+  pulihkan_kursor
+}
+trap bersihkan_saat_keluar EXIT
 trap 'exit 1' INT TERM
 printf '\033[?25l'
 
@@ -168,15 +174,54 @@ cetak_baris() {
   printf '\033[K%b\n' "$1"
 }
 
+# TINGGI_MIN: bingkai terbesar (tahap selesai dengan numpy dan font dilewati) 20 baris. Setiap baris diakhiri
+# ganti baris, jadi layar perlu satu baris lebih. Kalau pas 20, layar akan bergulir satu baris setiap digambar.
+TINGGI_MIN=21
+
+# layar_ukuran: "baris kolom" dari terminal. Kosong kalau tidak ada terminal.
+layar_ukuran() {
+  { stty size </dev/tty; } 2>/dev/null
+}
+
+# layar_cukup: bingkai muat kalau kolomnya sama dengan lebar bingkai atau lebih, dan barisnya minimal TINGGI_MIN.
+# Tanpa terminal, selalu dianggap cukup.
+layar_cukup() {
+  u=$(layar_ukuran)
+  [ -n "$u" ] || return 0
+  [ "${u% *}" -ge "$TINGGI_MIN" ] && [ "${u#* }" -ge "$(ukur_lebar)" ]
+}
+
+PESAN_UKURAN=""
+
+# gambar_pesan_sempit: layar terlalu kecil untuk bingkai, jadi yang tampil hanya pesan.
+# Pesan digambar ulang hanya kalau ukuran layar berubah, supaya tidak berkedip.
+gambar_pesan_sempit() {
+  u=$(layar_ukuran)
+  [ "$u" = "$PESAN_UKURAN" ] && return 0
+  PESAN_UKURAN=$u
+  lebar_pesan=$(( ${u#* } - 1 ))
+  [ "$lebar_pesan" -ge 8 ] || lebar_pesan=8
+  pesan=$(t "Tulisan terlalu besar. Perkecil tulisan dengan cubit, lalu layar akan digambar ulang otomatis." \
+    "Text is too big. Pinch to make it smaller, and the screen will redraw by itself.")
+  printf '\033[H\033[J'
+  printf '%s\n' "$pesan" | fold -s -w "$lebar_pesan" 2>/dev/null || printf '%s\n' "$pesan"
+}
+
 # gambar <langkah aktif> <mode: jalan|gagal|selesai> [detik]
 # Layar dibingkai seperti menu utama Flashmate, lebar LEBAR kolom. Gambar ditulis di atas gambar sebelumnya
 # (kursor ke pojok kiri atas), tidak dibersihkan dulu, supaya layar tidak berkedip.
 # Setiap langkah tampil dengan penanda di kiri: [OK] selesai, [>>] berjalan, [  ] belum, [XX] gagal, [!!] dilewati.
 # Tulisan di kanan: [OK] memakai "selesai", [>>] memakai persen langkah, [  ] kosong. Tulisan hanya dipasang kalau muat.
+# Kalau layar terlalu kecil (lihat layar_cukup), bingkai tidak digambar dan yang tampil hanya pesan.
 gambar() {
   aktif=$1
   mode=$2
   detik=${3:-0}
+  if ! layar_cukup; then
+    gambar_pesan_sempit
+    return 0
+  fi
+  PESAN_UKURAN=""
   LEBAR=$(ukur_lebar)
   dalam=$((LEBAR - 2))
   # Persen untuk langkah 2 (upgrade paket), 3, 4, dan 5 (pasang paket), dan 8 (unduh font).
@@ -473,6 +518,20 @@ langkah_bar() {
   # Tidak ada restart Termux di sini. Bar baru tampil setelah pengguna menutup dan membuka Termux lagi.
 }
 
+# penjaga_selesai: dijalankan di latar saat layar akhir tampil, sampai Enter ditekan. Ukuran layar dicek tiap
+# 0,3 detik. Kalau berubah (misalnya dicubit), layar akhir digambar ulang tanpa perlu menekan tombol.
+penjaga_selesai() {
+  ukuran_awal=$(layar_ukuran)
+  while :; do
+    sleep 0.3 2>/dev/null || sleep 1
+    u=$(layar_ukuran)
+    if [ "$u" != "$ukuran_awal" ]; then
+      ukuran_awal=$u
+      gambar 9 selesai
+    fi
+  done
+}
+
 : > "$LOG"
 # Pesan error dari perintah yang dijalankan layar (wc, tr, date, dll.) masuk ke log, bukan ke layar.
 # Saat "pkg upgrade" mengganti library Termux, perintah itu bisa gagal sesaat dan pesannya merusak tampilan.
@@ -507,6 +566,9 @@ jalankan 7 langkah_adb || gagal 7
 jalankan_font
 langkah_bar
 gambar 9 selesai
+# Layar akhir dijaga sampai Enter ditekan: kalau ukurannya berubah, layar digambar ulang.
+penjaga_selesai &
+PENJAGA_PID=$!
 # Reload bar diulang setelah layar selesai muncul, supaya bar baru tampil tanpa menutup Termux.
 for i in 1 2 3; do
   sleep 1
@@ -514,4 +576,7 @@ for i in 1 2 3; do
   echo "bar: reload ulang $i kode $?" >> "$LOG"
 done
 read -r _
+kill "$PENJAGA_PID" 2>/dev/null
+wait "$PENJAGA_PID" 2>/dev/null
+PENJAGA_PID=""
 exec python3 "$HOME/flashmate-tool/flashmate.py"
