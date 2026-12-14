@@ -131,17 +131,17 @@ def warna(teks, kode):
     return f"\033[{kode}m{teks}\033[0m"
 
 
-def tampilkan_menu_utama(sel):
-    """Menu utama dalam bingkai sudut bulat dengan garis tipis. Judul di atas, lalu tiap menu di barisnya sendiri
+def baris_menu_utama(sel):
+    """Baris menu utama dalam bingkai sudut bulat dengan garis tipis. Judul di atas, lalu tiap menu di barisnya sendiri
     dengan garis oranye di antaranya. Baris yang dipilih (sel) diapit panah ▶ dan ◀ dengan teks oranye tebal.
     Lebarnya LEBAR_MENU_UTAMA kolom."""
     lebar = LEBAR_MENU_UTAMA
     dalam = lebar - 2
-    print(warna("╭", ORANYE) + warna("─" * dalam, ORANYE) + warna("╮", ORANYE))
+    baris = [warna("╭", ORANYE) + warna("─" * dalam, ORANYE) + warna("╮", ORANYE)]
     kiri, kanan = "FLASHMATE", "TOOL"
     spasi = " " * (dalam - 2 - len(kiri) - len(kanan))
-    print(warna("│", ORANYE) + " " + warna(kiri, ORANYE) + spasi + warna(kanan, TEBAL) + " " + warna("│", ORANYE))
-    print(warna("├", ORANYE) + warna("─" * dalam, ORANYE) + warna("┤", ORANYE))
+    baris.append(warna("│", ORANYE) + " " + warna(kiri, ORANYE) + spasi + warna(kanan, TEBAL) + " " + warna("│", ORANYE))
+    baris.append(warna("├", ORANYE) + warna("─" * dalam, ORANYE) + warna("┤", ORANYE))
     for i, (_, teks) in enumerate(MENU_UTAMA):
         teks = tr(teks)[:dalam]
         if i == sel:
@@ -150,10 +150,59 @@ def tampilkan_menu_utama(sel):
         kiri_pad = (dalam - len(teks)) // 2
         isi = " " * kiri_pad + teks + " " * (dalam - kiri_pad - len(teks))
         tampil = warna(isi, ORANYE) if i == sel else isi
-        print(warna("│", ORANYE) + tampil + warna("│", ORANYE))
+        baris.append(warna("│", ORANYE) + tampil + warna("│", ORANYE))
         if i < len(MENU_UTAMA) - 1:
-            print(warna("├", ORANYE) + warna("─" * dalam, ORANYE) + warna("┤", ORANYE))
-    print(warna("╰", ORANYE) + warna("─" * dalam, ORANYE) + warna("╯", ORANYE))
+            baris.append(warna("├", ORANYE) + warna("─" * dalam, ORANYE) + warna("┤", ORANYE))
+    baris.append(warna("╰", ORANYE) + warna("─" * dalam, ORANYE) + warna("╯", ORANYE))
+    return baris
+
+
+# Layar menu utama terakhir yang digambar, dan ukurannya. Disimpan terpisah dari FLASH FASTBOOT ROM.
+MENU_UTAMA_FRAME_TERAKHIR = [None]
+MENU_UTAMA_UKURAN_TERAKHIR = [None]
+MENU_UTAMA_KUNCI = threading.RLock()
+
+
+def utama_gambar(baris):
+    """Menggambar menu utama. Kalau ukuran layar berubah, layar dibersihkan sekali lalu digambar ulang.
+    Kalau layar lebih sempit dari 40 kolom atau lebih pendek dari menu, yang tampil hanya pesan."""
+    with MENU_UTAMA_KUNCI:
+        MENU_UTAMA_FRAME_TERAKHIR[0] = baris
+        ukuran = rom_ukuran()
+        terminal = sys.stdout.isatty()
+        if terminal and MENU_UTAMA_UKURAN_TERAKHIR[0] not in (None, ukuran):
+            sys.stdout.write("\033[H\033[2J")
+            sys.stdout.flush()
+        MENU_UTAMA_UKURAN_TERAKHIR[0] = ukuran
+        if terminal and (ukuran[0] < LEBAR_MENU_UTAMA or len(baris) > ukuran[1]):
+            baris = rom_pesan_sempit(ukuran[0])[:ukuran[1]]
+        return _gambar_ulang(baris)
+
+
+@contextlib.contextmanager
+def utama_penjaga_ukuran():
+    """Selama menu utama menunggu tombol, ukuran layar dicek tiap 0,3 detik. Kalau berubah, menu terakhir
+    digambar ulang tanpa perlu menekan tombol. Penjaga berhenti sebelum submenu dibuka."""
+    berhenti = threading.Event()
+
+    def jaga():
+        while not berhenti.wait(0.3):
+            with MENU_UTAMA_KUNCI:
+                if MENU_UTAMA_FRAME_TERAKHIR[0] is not None and rom_ukuran() != MENU_UTAMA_UKURAN_TERAKHIR[0]:
+                    utama_gambar(MENU_UTAMA_FRAME_TERAKHIR[0])
+
+    penjaga = threading.Thread(target=jaga, daemon=True)
+    penjaga.start()
+    try:
+        yield
+    finally:
+        berhenti.set()
+        penjaga.join(1)
+
+
+def tampilkan_menu_utama(sel):
+    """Menggambar menu utama dengan pilihan sel."""
+    return utama_gambar(baris_menu_utama(sel))
 
 
 def baca_tombol():
@@ -3181,7 +3230,9 @@ def main_menu():
         sembunyikan_kursor()
         bersihkan_layar()
         tampilkan_menu_utama(sel)
-        tombol = baca_tombol()
+        # Penjaga ukuran hanya aktif selama menunggu tombol, jadi berhenti sebelum submenu dibuka.
+        with utama_penjaga_ukuran():
+            tombol = baca_tombol()
         if tombol == "UP":
             sel = (sel - 1) % len(MENU_UTAMA)
         elif tombol == "DOWN":
