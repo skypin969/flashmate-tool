@@ -23,7 +23,7 @@ RESET='\033[0m'
 FONT_URL="https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip"
 # Kalau ada pertanyaan tentang file konfigurasi, pakai file yang sudah ada.
 # Tanpa ini, pemasangan berhenti menunggu jawaban yang tidak tampil di layar.
-OPSI="-o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef"
+OPSI="-o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-unsafe-io"
 export DEBIAN_FRONTEND=noninteractive
 
 # detect_bahasa: aturan yang sama dengan i18n.py di flashmate.py.
