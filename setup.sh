@@ -7,7 +7,7 @@
 LOG="$HOME/flashmate-setup.log"
 JUMLAH=8
 # Berapa berkas paket yang diunduh bersamaan sebelum pkg memasangnya (lihat unduh_paralel).
-UNDUH_PARALEL=4
+UNDUH_PARALEL=8
 # ukur_lebar: lebar tampilan tetap 35 kolom. Kalau layar HP lebih sempit, tulisan diperkecil lewat cubit Termux.
 ukur_lebar() {
   echo 35
