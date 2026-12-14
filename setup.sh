@@ -284,6 +284,7 @@ baris_frame() {
 # jalankan <langkah> <fungsi>: jalankan fungsi di latar, layar diperbarui tiap detik
 jalankan() {
   mulai=$(date +%s)
+  echo "[$(date +%H:%M:%S)] langkah $1 mulai" >> "$LOG"
   "$2" >> "$LOG" 2>&1 &
   pid=$!
   while kill -0 "$pid" 2>/dev/null; do
@@ -291,6 +292,10 @@ jalankan() {
     sleep 1
   done
   wait "$pid"
+  st=$?
+  if [ "$st" -eq 0 ]; then hasil=selesai; else hasil=gagal; fi
+  echo "[$(date +%H:%M:%S)] langkah $1 $hasil ($(( $(date +%s) - mulai )) detik)" >> "$LOG"
+  return "$st"
 }
 
 gagal() {
@@ -302,16 +307,19 @@ gagal() {
   exit 1
 }
 
-# langkah_mirror: uji beberapa mirror Termux, pakai yang paling cepat menjawab.
+# langkah_mirror: uji beberapa mirror Termux secara paralel, pakai yang paling cepat menjawab.
 # Kalau semuanya gagal, pakai Cloudflare.
 langkah_mirror() {
-  hasil=$(for m in \
-      https://packages-cf.termux.dev/apt/termux-main \
-      https://packages.termux.dev/apt/termux-main \
-      https://mirrors.utermux.dev/termux/termux-main \
-      https://termux.3san.dev/termux/termux-main; do
-    w=$(curl -fsS -o /dev/null -m 8 -w '%{time_total}' "$m/dists/stable/InRelease") && echo "$w $m"
-  done | sort -n | head -n 1 | cut -d' ' -f2)
+  hasil=$({
+    for m in \
+        https://packages-cf.termux.dev/apt/termux-main \
+        https://packages.termux.dev/apt/termux-main \
+        https://mirrors.utermux.dev/termux/termux-main \
+        https://termux.3san.dev/termux/termux-main; do
+      ( w=$(curl -fsS -o /dev/null -m 8 -w '%{time_total}' "$m/dists/stable/InRelease") && echo "$w $m" ) &
+    done
+    wait
+  } | sort -n | head -n 1 | cut -d' ' -f2)
   [ -n "$hasil" ] || hasil=https://packages-cf.termux.dev/apt/termux-main
   printf 'deb %s stable main\n' "$hasil" > "$PREFIX/etc/apt/sources.list"
 }

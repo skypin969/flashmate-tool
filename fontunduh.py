@@ -66,7 +66,7 @@ def main():
         tulis_persen(berkas_persen, 0)
         with z.open(info) as sumber, open(tmp, "wb") as keluar:
             while True:
-                potong = sumber.read(65536)
+                potong = sumber.read(1048576)
                 if not potong:
                     break
                 keluar.write(potong)
