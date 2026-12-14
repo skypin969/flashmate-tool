@@ -268,7 +268,8 @@ gambar() {
         baris_frame "$(t "Jalankan perintah awal lagi." "Run the first command again.")" "$ORANYE_REDUP"
       else
         baris_frame "$(t "Pemasangan selesai." "Installation finished.")" "$PUTIH"
-      fi ;;
+      fi
+      baris_frame "$(t "Tekan Enter untuk membuka menu." "Press Enter to open menu.")" "$ORANYE_REDUP" ;;
   esac
   cetak_baris "${ORANYE}╰$(ulang $dalam '─')╯${RESET}"
   printf '\033[J'
@@ -487,9 +488,5 @@ jalankan 7 langkah_adb || gagal 7
 jalankan_font
 langkah_bar
 gambar 9 selesai
-# Setelah pemasangan selesai, Termux langsung ditutup. Bar baru tampil saat Termux dibuka lagi.
-# $PPID adalah shell Termux tempat skrip ini dijalankan. Menghentikannya juga menutup sesi Termux.
-if [ "$PPID" -gt 1 ]; then
-  kill -HUP "$PPID" 2>/dev/null
-fi
-exit 0
+read -r _
+exec python3 "$HOME/flashmate-tool/flashmate.py"

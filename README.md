@@ -20,7 +20,7 @@ Untuk cek koneksi USB ke hp dalam mode fastboot, jalankan `cd ~ && python3 flash
 
 ## Masuk ke menu
 
-Setelah pemasangan selesai, Termux langsung ditutup. Buka Termux lagi, lalu jalankan perintah ini untuk masuk ke menu:
+Setelah pemasangan selesai, layar menampilkan "Tekan Enter untuk membuka menu." Tekan Enter untuk langsung masuk ke menu. Untuk membuka menu lagi nanti, jalankan perintah ini:
 
 ```
 cd ~ && python3 flashmate-tool/flashmate.py
