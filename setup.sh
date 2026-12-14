@@ -328,7 +328,8 @@ langkah_mirror() {
   # Catat pilihan di tempat yang dibaca pkg, supaya pkg tidak menguji ulang semua mirror.
   # Symlink dihapus dulu, supaya berkas grup mirror yang ditunjuknya tidak ikut tertimpa.
   rm -f "$PREFIX/etc/termux/chosen_mirrors"
-  printf 'MAIN="%s"\n' "$hasil" > "$PREFIX/etc/termux/chosen_mirrors"
+  # WEIGHT wajib berupa angka, kalau tidak pkg mengabaikan mirror ini.
+  printf 'WEIGHT=10\nMAIN="%s"\n' "$hasil" > "$PREFIX/etc/termux/chosen_mirrors"
 }
 
 langkah_index() {
