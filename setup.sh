@@ -348,7 +348,12 @@ langkah_repo() {
     git -C "$HOME/flashmate-tool" fetch origin && \
       git -C "$HOME/flashmate-tool" reset --hard origin/main
   else
-    git clone https://github.com/skypin969/flashmate-tool.git "$HOME/flashmate-tool"
+    for coba in 1 2 3 4; do
+      timeout 60 git clone https://github.com/skypin969/flashmate-tool.git "$HOME/flashmate-tool" && return 0
+      if [ -d "$HOME/flashmate-tool" ]; then mv "$HOME/flashmate-tool" "$HOME/flashmate-tool-lama-$(date +%s)"; fi
+      sleep 2
+    done
+    return 1
   fi
 }
 
