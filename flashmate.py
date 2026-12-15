@@ -122,6 +122,7 @@ ABU = "90"  # garis dan bar
 ABU_TEKS = ORANYE  # tulisan kecil dan label: oranye biasa, sama dengan ORANYE
 BAR_KOSONG = "48;5;236"  # latar gelap untuk sisa bar progres
 TEBAL = "1"
+PUTIH = "97"  # putih terang, tidak tebal
 INDENT = " "  # teks dan nomor di sebelah kiri digeser 1 kolom
 
 
@@ -2482,7 +2483,7 @@ def tampilkan_pilih_file_img(st, kandidat, sel, pesan):
     b.append(rom_garis())
     for i, (mtime, ukuran, jalur, folder) in enumerate(kandidat):
         b.append(rom_pilihan(os.path.basename(jalur), sel == i))
-        b.append(rom_tengah(img_detail_file(folder, ukuran, mtime), ABU_TEKS))
+        b.append(rom_tengah(img_detail_file(folder, ukuran, mtime), PUTIH))
         b.append(rom_garis())
     b.append(rom_pilihan(tr("Kembali"), sel == len(kandidat)))
     if pesan:
