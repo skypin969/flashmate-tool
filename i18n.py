@@ -374,13 +374,13 @@ EN = {
     "Ukuran zip tidak valid (file kosong).": "The zip size is not valid (empty file).",
     "pyusb tidak melihat perangkat USB. Pastikan kabel terpasang, lalu pilih 1 lagi.":
         "pyusb does not see any USB device. Make sure the cable is connected, then choose 1 again.",
-    "Ada lebih dari satu perangkat USB terhubung. Sisakan hp saja, lalu pilih 1 lagi.":
-        "More than one USB device is connected. Leave only the phone connected, then choose 1 again.",
-    "Hp belum terbaca lewat USB. Pastikan hp sudah di recovery dan kabel terpasang, lalu pilih 1 lagi.":
-        "The phone is not read over USB yet. Make sure it is in recovery and the cable is connected, then choose 1 again.",
-    "izin USB belum diberikan. Pilih 1 (cek ADB sideload), lalu tekan Oke pada popup.":
-        "USB permission not given yet. Choose 1 (check ADB sideload), then press Allow on the popup.",
-    "proses berhenti sebelum selesai. Pilih 1 untuk coba lagi.": "the process stopped before it finished. Choose 1 to try again.",
+    "Ada lebih dari satu perangkat USB terhubung. Sisakan hp saja, lalu pilih CEK ADB SIDELOAD lagi.":
+        "More than one USB device is connected. Leave only the phone connected, then choose CHECK ADB SIDELOAD again.",
+    "Hp belum terbaca lewat USB. Pastikan hp sudah di recovery dan kabel terpasang, lalu pilih CEK ADB SIDELOAD lagi.":
+        "The phone is not read over USB yet. Make sure it is in recovery and the cable is connected, then choose CHECK ADB SIDELOAD again.",
+    "izin USB belum diberikan. Pilih CEK ADB SIDELOAD, lalu tekan Oke pada popup.":
+        "USB permission not given yet. Choose CHECK ADB SIDELOAD, then press Allow on the popup.",
+    "proses berhenti sebelum selesai. Pilih JALANKAN untuk coba lagi.": "the process stopped before it finished. Choose RUN to try again.",
     "CEK ADB SIDELOAD": "CHECK ADB SIDELOAD",
     "PILIH FILE ZIP": "PICK ZIP FILE",
     "PILIH ZIP BERIKUTNYA": "PICK NEXT ZIP",
@@ -390,8 +390,8 @@ EN = {
     "Perangkat ADB siap. Pilih zip, lalu tekan JALANKAN.": "ADB device is ready. Pick a zip, then press RUN.",
     "Peringatan: file ini tidak terbaca sebagai zip.": "Warning: this file does not look like a zip.",
     "Pilih file zip dulu.": "Pick a zip file first.",
-    "Tidak ada file zip di penyimpanan HP. Simpan zip dulu, lalu pilih 1 lagi.":
-        "No zip file in phone storage. Save a zip first, then choose 1 again.",
+    "Tidak ada file zip di penyimpanan HP. Simpan zip dulu, lalu pilih lagi.":
+        "No zip file in phone storage. Save a zip first, then choose again.",
     "File zip": "Zip files",
     "Perangkat ADB": "ADB device",
     "belum dipilih": "not picked yet",
@@ -421,8 +421,8 @@ EN = {
     'Ketuk notifikasi "Mengisi daya perangkat ini", lalu pilih: "pengisian daya terbalik"':
         'Tap the "Charging this device" notification, then choose: "reverse charging"',
     "Di {label} (recovery), pilih Apply update → Apply from ADB": "On {label} (recovery), choose Apply update → Apply from ADB",
-    "Di sini, tekan {cek} (setujui popup izin USB jika muncul), lalu {pilih}, lalu {jalankan}":
-        "Here, press {cek} (approve the USB popup if it appears), then {pilih}, then {jalankan}",
+    "Di sini, tekan {cek} (setujui popup izin USB jika muncul), lalu {jalankan}":
+        "Here, press {cek} (approve the USB popup if it appears), then {jalankan}",
     'Saat di {label} muncul "Install anyway?", pilih Yes': 'When {label} shows "Install anyway?", choose Yes',
     'MindTheGApps sudah terkirim. Pastikan di layar {label} ada tulisan "Install completed with status 0", lalu ikuti langkah di {label} di atas.':
         'MindTheGApps has been sent. Make sure the {label} screen shows "Install completed with status 0", then follow the steps on {label} above.',
