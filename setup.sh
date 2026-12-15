@@ -509,7 +509,7 @@ langkah_bar() {
   f="$HOME/.termux/termux.properties"
   touch "$f" || return 1
   grep -v '^[[:space:]]*extra-keys[[:space:]]*=' "$f" > "$f.tmp" || true
-  echo "extra-keys = [[{key: UP},{key: ENTER, display: ENTER},{key: DOWN}],['CTRL',{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: '', display: ''}]]" >> "$f.tmp"
+  echo "extra-keys = [[{key: '', display: ''},{key: UP},{key: ENTER, display: ENTER},{key: DOWN}],['CTRL',{key: '', display: ''},{key: '', display: ''},{key: '', display: ''}]]" >> "$f.tmp"
   mv "$f.tmp" "$f"
   # Diagnosa: catat hasil reload dan baris extra-keys ke log, supaya terlihat apakah Termux menerima perintah ini.
   termux-reload-settings >> "$LOG" 2>&1
