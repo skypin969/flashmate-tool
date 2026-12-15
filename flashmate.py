@@ -3187,7 +3187,7 @@ MENU_UTAMA = [
 # pengaturan lain di file itu tidak diubah.
 TERMUX_PROPERTIES = os.path.join(os.path.expanduser("~"), ".termux", "termux.properties")
 BAR_TOMBOL_EXTRA_KEYS = (
-    "extra-keys = [[{key: '', display: ''},{key: UP},{key: '', display: ''},{key: ENTER, display: ENTER},{key: '', display: ''},{key: DOWN},{key: '', display: ''}],['CTRL',{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: '', display: ''}]]"
+    "extra-keys = [[{key: '', display: ''},{key: UP},{key: '', display: ''},{key: ENTER, display: ENTER},{key: '', display: ''},{key: DOWN},{key: '', display: ''}],['CTRL',{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: BKSP, display: HAPUS}]]"
 )
 
 
