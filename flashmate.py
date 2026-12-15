@@ -1223,14 +1223,17 @@ def rom_pesan_sempit(kolom):
 
 
 def rom_gambar(baris, hanya_berubah=False):
-    """Menggambar layar FLASH FASTBOOT ROM. Kalau ukuran layar berubah, layar dibersihkan sekali lalu
-    digambar ulang. Kalau layar lebih sempit dari 40 kolom atau lebih pendek dari isinya, yang tampil hanya pesan."""
+    """Menggambar layar FLASH FASTBOOT ROM. Kalau ukuran layar berubah, riwayat layar ikut dibersihkan lalu
+    layar digambar ulang tanpa dikosongkan dulu, jadi tidak ada kilatan kosong. Kalau layar lebih sempit
+    dari 40 kolom atau lebih pendek dari isinya, yang tampil hanya pesan."""
     with ROM_KUNCI:
         ROM_FRAME_TERAKHIR[0] = baris
         ukuran = rom_ukuran()
         terminal = sys.stdout.isatty()
         if terminal and ROM_UKURAN_TERAKHIR[0] not in (None, ukuran):
-            sys.stdout.write("\033[H\033[2J")
+            # \033[3J menghapus riwayat, jadi sisa gambar lama tidak tertinggal saat digulir.
+            # Tidak memakai \033[2J: _gambar_ulang menulis ulang tiap baris dan menghapus sisa di bawahnya.
+            sys.stdout.write("\033[H\033[3J")
             sys.stdout.flush()
             _LAYAR_TERTULIS[0] = None
         ROM_UKURAN_TERAKHIR[0] = ukuran
