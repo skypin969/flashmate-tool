@@ -6,7 +6,7 @@ Menu yang sudah tersedia: FLASH FASTBOOT ROM, FLASH FILE IMG, ADB SIDELOAD, KIRI
 
 ## Perintah awal
 
-Jalankan perintah ini di Termux. Perintah ini memilih mirror Termux yang paling cepat, memperbarui paket Termux, memasang alat yang dibutuhkan Flashmate (git, python, libusb, termux-api, curl, pyusb, numpy, serta adb dan fastboot dari termux-adb), mengambil repo, memasang font JetBrains Mono Nerd Font, dan mengatur bar tombol Termux menjadi ↑, ENTER, dan ↓. Saat popup izin penyimpanan muncul, pilih izinkan. Jalankan lagi kapan saja untuk memperbarui repo dan memasang alat yang belum ada. Kalau numpy gagal, pemasangan tetap lanjut dan Flashmate memakai cara yang lebih lambat.
+Jalankan perintah ini di Termux. Perintah ini memilih mirror Termux yang paling cepat, memperbarui paket Termux, memasang alat yang dibutuhkan Flashmate (git, python, libusb, termux-api, curl, pyusb, numpy, serta adb dan fastboot dari termux-adb), mengambil repo, memasang font JetBrains Mono Nerd Font, dan mengatur bar tombol Termux menjadi ↑, ENTER, dan ↓ di baris pertama, dengan CTRL di baris kedua. Saat popup izin penyimpanan muncul, pilih izinkan. Jalankan lagi kapan saja untuk memperbarui repo dan memasang alat yang belum ada. Kalau numpy gagal, pemasangan tetap lanjut dan Flashmate memakai cara yang lebih lambat.
 
 Perintah ini harus dijalankan dalam kondisi ada internet. Pastikan Wi-Fi atau data sudah menyala. Kalau berhenti karena internet putus, nyalakan internet lalu jalankan lagi perintah yang sama.
 
@@ -47,7 +47,7 @@ Pilih menu dengan tombol ↑ dan ↓ di bar Termux, lalu tekan ENTER. Menu tampi
 
 ## Bar tombol
 
-Bar tombol Termux di bawah layar hanya berisi ↑, ENTER, dan ↓. Bar ini dipasang saat perintah awal dijalankan, dan dipasang ulang setiap kali Flashmate dibuka. Tombol CTRL tidak ada di bar. Untuk Ctrl+C, tekan tombol volume bawah sebagai CTRL, lalu C.
+Bar tombol Termux di bawah layar berisi ↑, ENTER, dan ↓ di baris pertama, dengan CTRL di baris kedua, paling kiri. Bar ini dipasang saat perintah awal dijalankan, dan dipasang ulang setiap kali Flashmate dibuka. Untuk Ctrl+C, tekan CTRL di bar, lalu C.
 
 Untuk mengembalikan bar tombol Termux ke bawaan, jalankan perintah ini di Termux:
 
@@ -55,7 +55,7 @@ Untuk mengembalikan bar tombol Termux ke bawaan, jalankan perintah ini di Termux
 sed -i '/^[[:space:]]*extra-keys[[:space:]]*=/d' ~/.termux/termux.properties && termux-reload-settings
 ```
 
-Lalu buka Termux lagi, atau pilih NEW SESSION. Bar bawaan akan tampil. Bar ↑ ENTER ↓ dipasang ulang saat Flashmate dibuka.
+Lalu buka Termux lagi, atau pilih NEW SESSION. Bar bawaan akan tampil. Bar ↑ ENTER ↓ dan CTRL dipasang ulang saat Flashmate dibuka.
 
 ## Kalau ada masalah
 
@@ -72,7 +72,7 @@ Kalau ada masalah yang tidak tertulis di atas, hubungi lewat Telegram: [t.me/Sky
 ## Isi repo
 
 - README.md: panduan ini.
-- setup.sh: pemasangan awal, dijalankan lewat perintah awal. Juga memasang bar tombol ↑ ENTER ↓ di Termux.
+- setup.sh: pemasangan awal, dijalankan lewat perintah awal. Juga memasang bar tombol ↑ ENTER ↓ dan CTRL di Termux.
 - flashmate.py: menu utama dan mode worker (dijalankan lewat termux-usb).
 - i18n.py: teks Indonesia dan Inggris, mengikuti bahasa hp.
 - fbusb.py: protokol fastboot lewat USB.

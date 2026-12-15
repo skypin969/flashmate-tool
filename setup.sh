@@ -503,13 +503,13 @@ jalankan_font() {
   fi
 }
 
-# langkah_bar: bar tombol Termux hanya berisi ↑, ENTER, dan ↓. Sama dengan BAR_TOMBOL_EXTRA_KEYS di flashmate.py.
+# langkah_bar: bar tombol Termux berisi ↑, ENTER, dan ↓ di baris pertama, CTRL di baris kedua. Sama dengan BAR_TOMBOL_EXTRA_KEYS di flashmate.py.
 langkah_bar() {
   mkdir -p "$HOME/.termux" || return 1
   f="$HOME/.termux/termux.properties"
   touch "$f" || return 1
   grep -v '^[[:space:]]*extra-keys[[:space:]]*=' "$f" > "$f.tmp" || true
-  echo "extra-keys = [[{key: UP},{key: ENTER, display: ENTER},{key: DOWN}]]" >> "$f.tmp"
+  echo "extra-keys = [[{key: UP},{key: ENTER, display: ENTER},{key: DOWN}],['CTRL',{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: '', display: ''}]]" >> "$f.tmp"
   mv "$f.tmp" "$f"
   # Diagnosa: catat hasil reload dan baris extra-keys ke log, supaya terlihat apakah Termux menerima perintah ini.
   termux-reload-settings >> "$LOG" 2>&1

@@ -3182,12 +3182,12 @@ MENU_UTAMA = [
 ]
 
 
-# Bar tombol Termux: ↑ ENTER ↓ di baris pertama, sisanya di baris kedua. Ditulis ke
+# Bar tombol Termux: ↑ ENTER ↓ di baris pertama, CTRL di baris kedua, paling kiri. Ditulis ke
 # ~/.termux/termux.properties setiap menu dibuka. Hanya baris extra-keys yang diganti;
 # pengaturan lain di file itu tidak diubah.
 TERMUX_PROPERTIES = os.path.join(os.path.expanduser("~"), ".termux", "termux.properties")
 BAR_TOMBOL_EXTRA_KEYS = (
-    "extra-keys = [[{key: UP},{key: ENTER, display: ENTER},{key: DOWN}]]"
+    "extra-keys = [[{key: UP},{key: ENTER, display: ENTER},{key: DOWN}],['CTRL',{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: '', display: ''},{key: '', display: ''}]]"
 )
 
 
