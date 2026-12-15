@@ -2388,49 +2388,12 @@ class ImgState(AdbState):
         self.hasil = None       # (partisi tujuan, slot aktif) setelah flash berhasil
         self.gagal = None       # alasan setelah flash gagal; layar tetap menampilkan form
         self.alasan = ""        # pesan GAGAL terakhir dari worker
-
-
-def img_judul(kanan):
-    kiri = "FLASHMATE"
-    return [INDENT + warna(kiri, ORANYE) + " " * (lebar_teks() - len(kiri) - len(kanan)) + warna(kanan, TEBAL),
-            garis_oranye_str()]
-
-
-def img_menu_teks(pilihan, garis=True):
-    """Pilihan menu. Garis abu-abu di antaranya hanya kalau garis=True (sebelum hp terdeteksi tidak ada)."""
-    keluar = []
-    for i, (nomor, teks) in enumerate(pilihan):
-        if i and garis:
-            keluar.append(garis_abu_str())
-        keluar.append(item_str(nomor, teks))
-    keluar.append(garis_oranye_str())
-    return keluar
+        self.persen = 0         # persentase flash terakhir dari baris status worker
 
 
 def img_partisi_valid(teks):
     """Sama seperti Android: huruf kecil, angka, dan garis bawah."""
     return re.fullmatch(r"[a-z0-9_]+", teks) is not None
-
-
-def img_baris_file(st):
-    """Info file: File, Ukuran, dan Folder. Setiap info satu baris, label di kiri dan nilai di kanan."""
-    if not st.file_name:
-        return [baris_info_kanan("File", tr("belum dipilih"))]
-    keluar = img_baris_panjang("File", st.file_name)
-    keluar.append(baris_info_kanan("Ukuran", ukuran_ringkas(st.file_size)))
-    keluar += img_baris_panjang("Folder", st.file_folder or "-")
-    return keluar
-
-
-def img_baris_panjang(label, nilai):
-    """Satu info. Kalau nilainya tidak muat di sebelah kanan label, label di baris sendiri dan nilainya dibungkus."""
-    lebar = lebar_teks()
-    if len(tr(label)) + 1 + len(nilai) <= lebar:
-        return [baris_info_kanan(label, nilai)]
-    keluar = [INDENT + warna(tr(label), ABU_TEKS)]
-    for b in textwrap.wrap(nilai, lebar - 2, break_on_hyphens=True) or [""]:
-        keluar.append(INDENT + "  " + warna(b, TEBAL))
-    return keluar
 
 
 def img_langkah(st):
@@ -2449,14 +2412,6 @@ def img_langkah(st):
 IMG_MENU_LANGKAH = {"cek": "CEK FASTBOOT", "partisi": "NAMA PARTISI", "file": "PILIH FILE .IMG", "jalankan": "JALANKAN"}
 
 
-def img_menu_aktif(st):
-    """Pilihan menu untuk langkah sekarang. Setelah flash selesai hanya 1 dan 2. Di langkah lain 0 Kembali ke menu utama."""
-    langkah = img_langkah(st)
-    if langkah == "hasil":
-        return [("1", tr("FLASH FILE LAIN")), ("2", tr("REBOOT PERANGKAT"))]
-    return [("1", tr(IMG_MENU_LANGKAH[langkah])), ("0", tr("Kembali"))]
-
-
 def img_teks_slot(t):
     """Teks Slot aktif di layar: a atau b, tidak ada (hp tanpa slot A/B), atau tidak terbaca."""
     if not t:
@@ -2465,69 +2420,6 @@ def img_teks_slot(t):
     if slot is None:
         return tr("tidak terbaca")
     return slot or tr("tidak ada")
-
-
-def img_baris_perangkat(t):
-    """Info perangkat: Perangkat, Codename, Serial, dan Slot aktif. Dipakai di layar dan di popup konfirmasi."""
-    return [
-        baris_info_kanan("Perangkat", (t.get("nama") or tr("tidak terbaca")) if t else tr("belum dicek")),
-        baris_info_kanan("Codename", t["product"] if t else tr("belum dicek")),
-        baris_info_kanan("Serial", t["serial"] if t else tr("belum dicek")),
-        baris_info_kanan("Slot aktif", img_teks_slot(t)),
-    ]
-
-
-def img_baris_status(teks):
-    """Baris Status di atas hasil: "Status" abu-abu di kiri, hasilnya (Berhasil atau Gagal) putih tebal di kanan."""
-    lebar = lebar_teks()
-    kiri = tr("Status")
-    kanan = potong_kanan(teks, lebar - len(kiri) - 1)
-    return [INDENT + warna(kiri, ABU_TEKS) + " " * (lebar - len(kiri) - len(kanan)) + warna(kanan, TEBAL)]
-
-
-def img_baris_layar(st):
-    """Bagian layar di atas prompt Pilih. Sebelum flash, atau sesudah flash berhasil (st.hasil)."""
-    if st.hasil:
-        part, slot = st.hasil
-        keluar = img_judul("FLASH FILE IMG")
-        keluar += img_baris_status(tr("Berhasil"))
-        keluar.append(baris_info_kanan("Partisi", part))
-        keluar.append(baris_info_kanan("Slot aktif", slot or tr("tidak ada")))
-        keluar += img_baris_file(st)
-        keluar.append(garis_abu_str())
-        keluar += img_menu_teks(img_menu_aktif(st))
-        return keluar
-    keluar = img_judul("FLASH FILE IMG")
-    # Gagal: Status dan alasannya di paling atas, sama tempatnya dengan Berhasil.
-    if st.gagal:
-        keluar += img_baris_gagal(st.gagal)
-        keluar.append(garis_abu_str())
-    # Sebelum hp terdeteksi, blok Perangkat tidak tampil, sama seperti FLASH ROM PORT.
-    if st.target:
-        keluar += img_baris_perangkat(st.target)
-        keluar.append(garis_abu_str())
-    # Nama partisi dan File hanya tampil setelah dipilih.
-    if st.partisi:
-        keluar.append(baris_info_kanan("Nama partisi", st.partisi))
-    if st.file_name:
-        keluar += img_baris_file(st)
-    if st.partisi or st.file_name:
-        keluar.append(garis_abu_str())
-    keluar += img_menu_teks(img_menu_aktif(st), garis=bool(st.target))
-    return keluar
-
-
-def img_baris_gagal(alasan):
-    """Status flash yang gagal: Status Gagal di atas, alasannya di bawah, lalu petunjuk coba lagi.
-    Form di bawahnya tetap tampil, jadi flash bisa dicoba lagi tanpa memilih ulang."""
-    lebar = lebar_teks()
-    keluar = img_baris_status(tr("Gagal"))
-    keluar.append(INDENT + warna(tr("Alasan"), ABU_TEKS))
-    for b in textwrap.wrap(alasan, lebar - 2) or [""]:
-        keluar.append(INDENT + "  " + b)
-    for b in textwrap.wrap(tr("Pilih 1 (JALANKAN) untuk coba lagi."), lebar) or [""]:
-        keluar.append(INDENT + warna(b, ABU_TEKS))
-    return keluar
 
 
 def img_cari_file():
@@ -2570,90 +2462,144 @@ def img_cari_file():
     return sorted(hasil, key=lambda x: x[0], reverse=True)
 
 
+def img_detail_file(folder, ukuran, mtime):
+    """Baris abu-abu di bawah nama file: folder · ukuran · tanggal. Kalau tidak muat dalam 36 kolom, nama folder dipotong."""
+    akhir = f" · {ukuran_ringkas(ukuran)} · {tanggal_ringkas(mtime)}"
+    sisa = ROM_TEKS - len(akhir)
+    if len(folder) > sisa:
+        folder = folder[: max(sisa - 1, 0)] + "…"
+    return folder + akhir
+
+
+def tampilkan_pilih_file_img(st, kandidat, sel, pesan):
+    """Layar 4 FLASH FILE IMG: info nama partisi, dicari di, dan jumlah file, lalu daftar file .img dan Kembali."""
+    b = [rom_bingkai_atas(), rom_header("FLASH FILE IMG"), rom_garis()]
+    b.append(rom_info("Nama partisi", st.partisi or tr("belum diisi")))
+    b.append(rom_info(tr("Dicari di"), tr("penyimpanan HP")))
+    b.append(rom_info("File .img", tr("{n} ditemukan", n=len(kandidat))))
+    b.append(rom_garis())
+    b += rom_teks(tr("Pilih file .img"), TEBAL)
+    b.append(rom_garis())
+    for i, (mtime, ukuran, jalur, folder) in enumerate(kandidat):
+        b.append(rom_pilihan(os.path.basename(jalur), sel == i))
+        b.append(rom_tengah(img_detail_file(folder, ukuran, mtime), ABU_TEKS))
+        b.append(rom_garis())
+    b.append(rom_pilihan(tr("Kembali"), sel == len(kandidat)))
+    if pesan:
+        b.append(rom_garis())
+        b += rom_teks(pesan, TEBAL)
+    b.append(rom_bingkai_bawah())
+    return b
+
+
 def pilih_file_img(st):
-    """Daftar file .img. Kalau ada yang dipilih, st.file_* diisi."""
+    """Layar 4 FLASH FILE IMG: daftar file .img. ENTER memilih file dan mengisi st.file_*.
+    Kembali mengosongkan nama partisi, jadi layar berikutnya adalah NAMA PARTISI."""
     kandidat = img_cari_file()
-    bersihkan_layar()
-    print("\n".join(img_judul(tr("PILIH FILE .IMG"))))
+    daftar = kandidat or []
+    pesan = ""
     if kandidat is None:
-        print(garis_abu_str())
-        cetak_bungkus(tr("Akses penyimpanan HP belum ada. Jalankan ulang perintah awal, lalu izinkan akses penyimpanan."))
-        jeda()
+        pesan = tr("Akses penyimpanan HP belum ada. Jalankan ulang perintah awal, lalu izinkan akses penyimpanan.")
+    elif not kandidat:
+        pesan = tr("Tidak ada file .img di penyimpanan HP. Simpan file dulu, lalu pilih lagi.")
+    sel = 0
+    sembunyikan_kursor()
+    while True:
+        frame = tampilkan_pilih_file_img(st, daftar, sel, pesan)
+        rom_gambar(frame)
+        with rom_penjaga_ukuran():
+            tombol = baca_tombol()
+        jumlah = len(daftar) + 1
+        if tombol == "UP":
+            sel = (sel - 1) % jumlah
+        elif tombol == "DOWN":
+            sel = (sel + 1) % jumlah
+        elif tombol == "ENTER":
+            if sel == len(daftar):
+                st.partisi = ""
+                return
+            _, ukuran, jalur, folder = daftar[sel]
+            st.file_path = jalur
+            st.file_name = os.path.basename(jalur)
+            st.file_size = ukuran
+            st.file_folder = folder
+            return
+
+
+IMG_PARTISI_KETIK = len(IMG_NAMA_CEPAT)         # indeks Ketik sendiri di daftar nama partisi
+IMG_PARTISI_KEMBALI = len(IMG_NAMA_CEPAT) + 1   # indeks Kembali di daftar nama partisi
+IMG_PARTISI_JUMLAH = len(IMG_NAMA_CEPAT) + 2
+
+
+def tampilkan_pilih_partisi_img(st, sel):
+    """Layar 3 FLASH FILE IMG: header disambung dengan info perangkat lewat garis pembatas, lalu daftar nama partisi."""
+    t = st.target
+    b = [rom_bingkai_atas(), rom_header("FLASH FILE IMG"), rom_garis()]
+    b.append(rom_info("Perangkat", (t.get("nama") or tr("tidak terbaca")) if t else tr("belum dicek")))
+    b.append(rom_info("Codename", t["product"] if t else tr("belum dicek")))
+    b.append(rom_info("Serial", t["serial"] if t else tr("belum dicek")))
+    b.append(rom_info("Slot aktif", img_teks_slot(t)))
+    b.append(rom_garis())
+    b += rom_teks(tr("Pilih nama partisi"), TEBAL)
+    b.append(rom_garis())
+    for i, (_, nama) in enumerate(IMG_NAMA_CEPAT):
+        b.append(rom_pilihan(nama, sel == i))
+    b.append(rom_pilihan(tr("Ketik sendiri"), sel == IMG_PARTISI_KETIK))
+    b.append(rom_tengah(tr("contoh: vbmeta, super, boot_a"), ABU_TEKS))
+    b.append(rom_garis())
+    b.append(rom_pilihan(tr("Kembali"), sel == IMG_PARTISI_KEMBALI))
+    b.append(rom_bingkai_bawah())
+    return b
+
+
+def _ketik_nama_partisi(st, baris):
+    """Prompt nama partisi di bawah bingkai, mulai di baris yang diberikan. Kosong kembali tanpa pesan.
+    Nama tidak valid masuk ke log, lalu tampil di layar NAMA PARTISI."""
+    sys.stdout.write("\033[%d;1H\033[K" % baris)
+    sys.stdout.flush()
+    tampilkan_kursor()
+    ketik = ask(INDENT + tr("Nama partisi: ")).strip()
+    if not ketik:
         return
-    print(baris_info_kanan("Dicari di", tr("penyimpanan HP")))
-    print(baris_info_kanan("File .img", tr("{n} ditemukan", n=len(kandidat))))
-    print(garis_abu_str())
-    if not kandidat:
-        cetak_bungkus(tr("Tidak ada file .img di penyimpanan HP. Simpan file dulu, lalu pilih 3 lagi."))
-        jeda()
+    if not img_partisi_valid(ketik):
+        adb_tambah_log(st, tr("Nama partisi tidak valid. Pakai huruf kecil, angka, atau garis bawah, contoh: boot"), "G")
         return
-    for i, (mtime, ukuran, jalur, folder) in enumerate(kandidat, 1):
-        nomor = str(i)
-        awal = f"{nomor}  "
-        baris = textwrap.wrap(os.path.basename(jalur), lebar_teks() - len(awal)) or [""]
-        print(INDENT + warna(nomor, ORANYE) + "  " + warna(baris[0], TEBAL))
-        for b in baris[1:]:
-            print(INDENT + " " * len(awal) + warna(b, TEBAL))
-        for b in textwrap.wrap(f"{tr('Folder')}: {folder}", lebar_teks() - len(awal)) or [""]:
-            print(INDENT + " " * len(awal) + warna(b, ABU_TEKS))
-        print(INDENT + " " * len(awal) + warna(f"{ukuran_ringkas(ukuran)} · {tanggal_ringkas(mtime)}", ABU_TEKS))
-        print(garis_abu_str())
-    print(item_str("0", tr("Kembali")))
-    print(garis_oranye_str())
-    pilih = ask_dengan_garis(INDENT + tr("Pilih: "))
-    if pilih in ("", "0"):
-        return
-    if not pilih.isdigit() or not 1 <= int(pilih) <= len(kandidat):
-        print(garis_abu_str())
-        cetak_bungkus(tr("Pilihan tidak ada."))
-        jeda()
-        return
-    _, ukuran, jalur, folder = kandidat[int(pilih) - 1]
-    st.file_path = jalur
-    st.file_name = os.path.basename(jalur)
-    st.file_size = ukuran
-    st.file_folder = folder
+    st.partisi = ketik
 
 
 def pilih_partisi_img(st):
-    """NAMA PARTISI: pilih nama cepat, atau ketik sendiri. Kalau ada yang dipilih, st.partisi diisi."""
-    bersihkan_layar()
-    print("\n".join(img_judul(tr("NAMA PARTISI"))))
-    print(baris_info_kanan("Sekarang", st.partisi or tr("belum diisi")))
-    print(garis_abu_str())
-    cepat = dict(IMG_NAMA_CEPAT)
-    for nomor, nama in IMG_NAMA_CEPAT:
-        print(item_str(nomor, nama))
-        print(garis_abu_str())
-    print(item_str("5", tr("Ketik sendiri")))
-    print(INDENT + "   " + warna(tr("contoh: vbmeta, super, boot_a"), ABU_TEKS))
-    print(garis_abu_str())
-    print(item_str("0", tr("Kembali")))
-    print(garis_oranye_str())
-    pilih = ask_dengan_garis(INDENT + tr("Pilih: "))
-    if pilih in ("", "0"):
-        return
-    if pilih in cepat:
-        st.partisi = cepat[pilih]
-        return
-    if pilih == "5":
-        ketik = ask(INDENT + tr("Nama partisi: ")).strip()
-        if not ketik:
+    """Layar 3 FLASH FILE IMG: daftar nama partisi. Panah atas-bawah memilih, Enter memakai pilihan.
+    Ketik sendiri meminta nama di bawah bingkai. Kembali menutup daftar tanpa mengubah nama partisi."""
+    sel = 0
+    sembunyikan_kursor()
+    while True:
+        frame = tampilkan_pilih_partisi_img(st, sel)
+        rom_gambar(frame)
+        with rom_penjaga_ukuran():
+            tombol = baca_tombol()
+        if tombol == "UP":
+            sel = (sel - 1) % IMG_PARTISI_JUMLAH
+        elif tombol == "DOWN":
+            sel = (sel + 1) % IMG_PARTISI_JUMLAH
+        elif tombol == "ENTER":
+            if sel == IMG_PARTISI_KEMBALI:
+                return
+            if sel == IMG_PARTISI_KETIK:
+                _ketik_nama_partisi(st, len(frame) + 2)
+                return
+            st.partisi = IMG_NAMA_CEPAT[sel][1]
             return
-        if not img_partisi_valid(ketik):
-            print(garis_abu_str())
-            cetak_bungkus(tr("Nama partisi tidak valid. Pakai huruf kecil, angka, atau garis bawah, contoh: boot"))
-            jeda()
-            return
-        st.partisi = ketik
-        return
-    print(garis_abu_str())
-    cetak_bungkus(tr("Pilihan tidak ada."))
-    jeda()
 
 
-def _jalankan_img(st, baris_log, args):
-    """Menjalankan worker FILE IMG lewat FIFO. Setiap baris dari worker langsung masuk ke kotak log."""
+def _jalankan_img(st, baris_log, args, gambar=None):
+    """Menjalankan worker FILE IMG lewat FIFO. Setiap baris dari worker langsung masuk ke kotak log.
+    Kalau gambar diberikan, layar itu yang digambar ulang setiap ada baris baru. Kalau tidak, kotak log di bawah."""
+    def tampil():
+        if gambar is not None:
+            gambar()
+        else:
+            adb_tulis_log(st, baris_log)
+
     def tangani(kode, isi):
         if kode == "T":
             try:
@@ -2663,6 +2609,9 @@ def _jalankan_img(st, baris_log, args):
             st.target = d if isinstance(d, dict) and d.get("product") and d.get("serial") else None
         elif kode == "S":
             adb_status_log(st, isi)
+            m = re.search(r"(\d+)%$", isi)
+            if m:
+                st.persen = int(m.group(1))
         elif kode == "L":
             adb_tambah_log(st, isi)
         elif kode == "R":
@@ -2672,92 +2621,199 @@ def _jalankan_img(st, baris_log, args):
             adb_bersih_status(st)
             st.alasan = isi
             adb_tambah_log(st, tr("GAGAL: {e}", e=isi), "G")
-        adb_tulis_log(st, baris_log)
+        tampil()
 
     hasil = jalankan_worker_fifo(
         args, tangani, None, "img",
         (IMG_PESAN_TIDAK_TERBACA, IMG_PESAN_BANYAK_USB, IMG_PESAN_IZIN, IMG_PESAN_TIDAK_SELESAI))
     adb_bersih_status(st)
-    adb_tulis_log(st, baris_log)
+    tampil()
     return hasil
 
 
 def aksi_cek_img(st, baris_log):
     """Cek hp. Dipakai saat layar dibuka dan saat 1 (CEK FASTBOOT) dipilih. Hanya hasil yang tampil di log."""
     st.target = None
-    if _jalankan_img(st, baris_log, ["img-cek"]) == "ok":
-        adb_tambah_log(st, tr("HP siap. Isi nama partisi, lalu pilih file .img."))
+    rom_gambar(tampilkan_tunggu_img())
+    with rom_penjaga_ukuran():
+        _jalankan_img(st, baris_log, ["img-cek"])
 
 
-IMG_POPUP_SLOT = ("Kalau partisi ini punya slot A dan B, file hanya ditulis ke slot yang sedang dipakai hp "
-                  "(contoh: boot_a kalau slot A yang dipakai). Kalau tidak punya slot, file ditulis langsung ke "
-                  "partisi ini.")
-IMG_POPUP_PERINGATAN = ("Isi partisi tujuan akan diganti dengan file ini. Aplikasi tidak memeriksa apakah file ini "
-                        "cocok untuk hp ini, jadi pastikan filenya benar sebelum lanjut. Kalau file salah, hp bisa "
-                        "gagal menyala, dan aplikasi tidak bisa mengembalikannya.")
+IMG_POPUP_SLOT = "Ada slot A/B: file ditulis ke slot yang aktif (contoh: boot_a). Tanpa slot: langsung ke partisi ini."
+IMG_POPUP_PERINGATAN = ("Isi partisi akan diganti. Aplikasi tidak mengecek file ini. Kalau file salah, hp bisa gagal "
+                        "menyala dan tidak bisa dikembalikan.")
 
 
-def img_popup_konfirmasi(st):
-    """Popup konfirmasi sebelum flash, sesuai mockup yang disetujui. Layar dikosongkan, lalu kartu ditulis
-    di tengah layar: apa yang akan ditulis dan peringatannya. Jawaban y atau n diketik di bawah kartu."""
-    lebar = lebar_teks()
-    # Judul FLASH FILE IMG tetap di atas (dua baris). Kartu langsung di bawahnya, tanpa baris kosong.
-    judul = img_judul("FLASH FILE IMG")
-    isi = img_baris_perangkat(st.target) + [garis_abu_str()]
-    for b in textwrap.wrap(tr("Flash {f} ke partisi {p} di hp {c}?", f=st.file_name, p=st.partisi,
-                              c=st.target["product"]), lebar):
-        isi.append(INDENT + warna(b, TEBAL))
-    isi.append("")
-    for teks in (IMG_POPUP_SLOT, IMG_POPUP_PERINGATAN):
-        for b in textwrap.wrap(tr(teks), lebar):
-            isi.append(INDENT + warna(b, ABU_TEKS))
-        isi.append("")
-    isi.append(garis_oranye_str())
-    bersihkan_layar()
-    print("\n".join(judul + isi))
+def tampilkan_popup_konfirmasi_img(st, sel):
+    """Popup konfirmasi sebelum flash (layar 6): apa yang akan ditulis, slot, peringatan, lalu Tidak dan Ya."""
+    b = [rom_bingkai_atas(), rom_header("FLASH FILE IMG"), rom_garis()]
+    b += rom_teks(tr("Flash {f} ke partisi {p} di hp {c}?", f=st.file_name, p=st.partisi,
+                     c=st.target["product"]), TEBAL)
+    b.append(rom_garis())
+    b += rom_teks(tr(IMG_POPUP_SLOT), ABU_TEKS)
+    b.append(rom_garis())
+    b += rom_teks(tr(IMG_POPUP_PERINGATAN), ABU_TEKS)
+    b.append(rom_garis())
+    b.append(rom_baris(tr("Lanjutkan flash?"), gaya_kiri=TEBAL))
+    b.append(rom_garis())
+    b.append(rom_pilihan(tr("Tidak"), sel == 0))
+    b.append(rom_garis())
+    b.append(rom_pilihan(tr("Ya"), sel == 1))
+    b.append(rom_bingkai_bawah())
+    return b
+
+
+def popup_konfirmasi_img(st):
+    """Popup konfirmasi sebelum flash. Tidak terpilih dulu. Mengembalikan True hanya kalau Ya dipilih."""
+    sel = 0
+    sembunyikan_kursor()
+    while True:
+        rom_gambar(tampilkan_popup_konfirmasi_img(st, sel))
+        with rom_penjaga_ukuran():
+            tombol = baca_tombol()
+        if tombol == "UP":
+            sel = (sel - 1) % 2
+        elif tombol == "DOWN":
+            sel = (sel + 1) % 2
+        elif tombol == "ENTER":
+            return sel == 1
 
 
 def aksi_jalankan_img(st):
-    st.gagal = None
     if not st.target:
-        adb_tambah_log(st, tr("HP belum dicek. Pilih 1 (CEK FASTBOOT) dulu."))
+        adb_tambah_log(st, tr("HP belum dicek. Pilih CEK FASTBOOT dulu."))
         return
     if not st.partisi:
-        adb_tambah_log(st, tr("Nama partisi belum diisi. Pilih 2 (NAMA PARTISI) dulu."))
+        adb_tambah_log(st, tr("Nama partisi belum diisi. Pilih NAMA PARTISI dulu."))
         return
     if not st.file_path:
-        adb_tambah_log(st, tr("File .img belum dipilih. Pilih 3 (PILIH FILE .IMG) dulu."))
+        adb_tambah_log(st, tr("File .img belum dipilih. Pilih PILIH FILE .IMG dulu."))
         return
     if not os.path.isfile(st.file_path):
-        adb_tambah_log(st, tr("File .img tidak ada lagi. Pilih 3 (PILIH FILE .IMG) lagi."))
+        adb_tambah_log(st, tr("File .img tidak ada lagi. Pilih PILIH FILE .IMG lagi."))
         return
-    img_popup_konfirmasi(st)
-    if ask_dengan_garis(INDENT + tr("Lanjutkan? (y/n): ")).strip().lower() not in ("y", "ya"):
+    if not popup_konfirmasi_img(st):
         adb_tambah_log(st, tr("Flash dibatalkan."))
         return
-    # Setelah YA, form digambar lagi (popup hilang), lalu kotak log ditulis di bawahnya.
-    atas = img_baris_layar(st)
-    bersihkan_layar()
-    print("\n".join(atas))
-    baris_log = len(atas) + 2
-    # Log hanya berisi aksi ini. Log flash sebelumnya sudah selesai, jadi dihapus.
+    # Setelah YA, layar proses flash digambar. Log hanya berisi aksi ini, jadi log flash sebelumnya dihapus.
     st.log = []
     st.status_aktif = False
-    adb_tambah_log(st, f"== {tr('JALANKAN')} ==", "J")
-    adb_tulis_log(st, baris_log)
+    st.persen = 0
     st.alasan = ""
+    st.gagal = None  # status GAGAL dari flash sebelumnya hanya dihapus kalau flash dijalankan
+
+    def gambar():
+        rom_gambar(tampilkan_flash_img(st), hanya_berubah=True)
+
+    gambar()
     mulai = time.monotonic()
-    hasil = _jalankan_img(st, baris_log,
-                          ["img-flash", st.partisi, st.file_path, st.target["product"], st.target["serial"]])
+    # Penjaga ukuran ikut jalan selama flash: layar digambar ulang kalau hp diperbesar atau diperkecil,
+    # walaupun worker belum mengirim pesan baru.
+    with rom_penjaga_ukuran():
+        hasil = _jalankan_img(st, None,
+                              ["img-flash", st.partisi, st.file_path, st.target["product"], st.target["serial"]],
+                              gambar)
     lama = format_durasi(time.monotonic() - mulai)
     if hasil == "ok":
         adb_tambah_waktu(st, tr("Selesai dalam"), lama)
     else:
-        # Gagal: tidak ada waktu di layar. Status GAGAL dan alasannya tampil di atas prompt.
+        # Gagal: status GAGAL dan alasannya tampil di layar. Detail lengkap hanya muncul saat gagal.
         st.gagal = st.alasan or tr(IMG_PESAN_TIDAK_SELESAI)
-        # Detail lengkap hanya muncul saat gagal, karena di sana perlu dilihat di usb.log.
         adb_tambah_log(st, tr("Detail lengkap: {f}", f=_lokasi_usb_log()))
-    adb_tulis_log(st, baris_log)
+
+
+def img_pesan_flash(st):
+    """Tiga baris terakhir dari log untuk layar proses flash: status, GAGAL, waktu, atau detail."""
+    keluar = []
+    for jenis, teks in st.log[-3:]:
+        if jenis == "W":
+            keluar += rom_teks(f"{teks[0]} {teks[1]}", ABU_TEKS)
+        elif jenis == "G":
+            keluar += rom_teks(teks, TEBAL)
+        elif jenis in ("S", "L"):
+            keluar += rom_teks(teks, ABU_TEKS)
+    return keluar
+
+
+def _kepala_flash_img(st):
+    """Bagian atas layar FILE IMG: bingkai, judul, info perangkat dan file, lalu garis. Dipakai layar flash dan reboot."""
+    t = st.target
+    b = [rom_bingkai_atas(), rom_header("FLASH FILE IMG"), rom_garis()]
+    b.append(rom_info("Perangkat", (t.get("nama") or tr("tidak terbaca")) if t else tr("belum dicek")))
+    b.append(rom_info("Codename", t["product"] if t else tr("belum dicek")))
+    b.append(rom_info("Serial", t["serial"] if t else tr("belum dicek")))
+    b.append(rom_info("Slot aktif", img_teks_slot(t)))
+    b.append(rom_info("Nama partisi", st.partisi or tr("belum diisi")))
+    b.append(rom_info("File", st.file_name or tr("belum dipilih")))
+    b.append(rom_garis())
+    return b
+
+
+def _badan_flash_img(st):
+    """Bagian layar FILE IMG dari bingkai atas sampai pesan terakhir. Dipakai layar proses, hasil, dan gagal."""
+    b = _kepala_flash_img(st)
+    gagal = st.gagal or any(jenis == "G" for jenis, _ in st.log)
+    if gagal:
+        nilai, gaya = " %s " % tr("GAGAL"), "1;30;48;5;208"
+    elif st.hasil:
+        nilai, gaya = tr("selesai"), TEBAL
+    else:
+        nilai, gaya = tr("flash berjalan"), TEBAL
+    b.append(rom_info(tr("Status"), nilai, gaya_nilai=gaya))
+    persen = 100 if st.hasil else st.persen
+    b.append(rom_info(tr("Keseluruhan"), "%d%%" % persen))
+    b.append(rom_bar(persen))
+    pesan = img_pesan_flash(st)
+    if pesan:
+        b.append(rom_garis())
+        b += pesan
+    return b
+
+
+def tampilkan_flash_img(st):
+    """Layar proses flash FILE IMG, selama flash masih berjalan."""
+    b = _badan_flash_img(st)
+    b.append(rom_bingkai_bawah())
+    return b
+
+
+def tampilkan_hasil_img(st, sel):
+    """Layar setelah flash berhasil: di bawah pesan ada FLASH FILE LAIN dan REBOOT PERANGKAT."""
+    b = _badan_flash_img(st)
+    b.append(rom_garis())
+    b.append(rom_pilihan(tr("FLASH FILE LAIN"), sel == 0))
+    b.append(rom_garis())
+    b.append(rom_pilihan(tr("REBOOT PERANGKAT"), sel == 1))
+    b.append(rom_bingkai_bawah())
+    return b
+
+
+def tampilkan_gagal_img(st, sel):
+    """Layar setelah flash gagal: status GAGAL dan alasannya tetap tampil. JALANKAN untuk coba lagi, Kembali untuk pilih file lagi."""
+    b = _badan_flash_img(st)
+    b.append(rom_garis())
+    b.append(rom_pilihan(tr(IMG_MENU_LANGKAH["jalankan"]), sel == 0))
+    b.append(rom_garis())
+    b.append(rom_pilihan(tr("Kembali"), sel == 1))
+    b.append(rom_bingkai_bawah())
+    return b
+
+
+def layar_hasil_img(st):
+    """Layar setelah flash berhasil. Dipilih dengan panah atas-bawah lalu Enter, tanpa Kembali.
+    Mengembalikan "lain" untuk FLASH FILE LAIN, atau "reboot" untuk REBOOT PERANGKAT."""
+    sel = 0
+    sembunyikan_kursor()
+    while True:
+        rom_gambar(tampilkan_hasil_img(st, sel))
+        with rom_penjaga_ukuran():
+            tombol = baca_tombol()
+        if tombol == "UP":
+            sel = (sel - 1) % 2
+        elif tombol == "DOWN":
+            sel = (sel + 1) % 2
+        elif tombol == "ENTER":
+            return "lain" if sel == 0 else "reboot"
 
 
 def _lokasi_usb_log():
@@ -2765,17 +2821,39 @@ def _lokasi_usb_log():
     return fbusb.USB_LOG.replace(os.path.expanduser("~"), "~", 1)
 
 
+def tampilkan_reboot_gagal_img(st):
+    """Layar REBOOT PERANGKAT yang gagal: info perangkat dan file, status GAGAL dengan alasannya, lalu menunggu Enter."""
+    b = _kepala_flash_img(st)
+    b.append(rom_info(tr("Status"), " %s " % tr("GAGAL"), gaya_nilai="1;30;48;5;208"))
+    b.append(rom_garis())
+    b += img_pesan_flash(st)
+    b.append(rom_garis())
+    b += rom_teks(tr("Tekan Enter untuk kembali ke menu..."), ABU_TEKS)
+    b.append(rom_bingkai_bawah())
+    return b
+
+
+def layar_reboot_gagal_img(st):
+    """Menampilkan layar REBOOT PERANGKAT yang gagal sampai Enter ditekan. Setelah itu kembali ke menu utama."""
+    sembunyikan_kursor()
+    while True:
+        rom_gambar(tampilkan_reboot_gagal_img(st))
+        with rom_penjaga_ukuran():
+            tombol = baca_tombol()
+        if tombol == "ENTER":
+            return
+
+
 def aksi_reboot_img(st):
-    """REBOOT PERANGKAT. Kalau perintah reboot terkirim, layar langsung kembali ke menu utama.
-    Kalau gagal, pesannya tetap tampil sampai Enter ditekan."""
-    atas = img_baris_layar(st)
-    bersihkan_layar()
-    print("\n".join(atas))
-    baris_log = len(atas) + 2
+    """REBOOT PERANGKAT. Kalau perintah reboot terkirim, tidak ada layar perantara: langsung kembali ke menu utama.
+    Kalau gagal, layar dan alasannya tampil sampai Enter ditekan."""
+    st.log = []
+    st.status_aktif = False
     adb_tambah_log(st, f"== {tr('REBOOT PERANGKAT')} ==", "J")
-    adb_tulis_log(st, baris_log)
-    if _jalankan_img(st, baris_log, ["img-reboot"]) != "ok":
-        jeda()
+    # Worker jalan tanpa menggambar layar. Layar hanya digambar kalau gagal.
+    if _jalankan_img(st, None, ["img-reboot"], lambda: None) == "ok":
+        return
+    layar_reboot_gagal_img(st)
 
 
 def img_reset_berkas(st):
@@ -2791,39 +2869,155 @@ def img_reset_berkas(st):
     st.status_aktif = False
 
 
+# Layar 1 FLASH FILE IMG (sebelum hp dicek): bingkai 40 kolom seperti FLASH FASTBOOT ROM.
+# CEK FASTBOOT dan Kembali dipilih dengan panah atas-bawah lalu Enter, tanpa nomor.
+def tampilkan_awal_img(st, sel):
+    b = [rom_bingkai_atas(), rom_header("FLASH FILE IMG"), rom_garis()]
+    b.append(rom_pilihan(tr("CEK FASTBOOT"), sel == 0))
+    b.append(rom_garis())
+    b.append(rom_pilihan(tr("Kembali"), sel == 1))
+    pesan = img_pesan_bingkai(st)
+    if pesan:
+        b.append(rom_garis())
+        b += pesan
+    b.append(rom_bingkai_bawah())
+    return b
+
+
+def tampilkan_tunggu_img():
+    """Layar saat CEK FASTBOOT menunggu izin USB dari popup. Tanpa info dan tanpa pilihan, sama seperti FASTBOOT ROM."""
+    b = [rom_bingkai_atas(), rom_header("FLASH FILE IMG"), rom_garis()]
+    b += rom_teks(tr("Menunggu izin USB..."), TEBAL)
+    b += rom_teks(tr("Tekan Oke atau Izinkan pada popup."), ABU_TEKS)
+    b += rom_teks(tr("Batas waktu {d} detik.", d=CEK_USB_TIMEOUT), ABU_TEKS)
+    b.append(rom_bingkai_bawah())
+    return b
+
+
+def img_pesan_bingkai(st):
+    """Tiga pesan terakhir dari log, misalnya izin USB belum diberikan. Dibungkus di dalam bingkai."""
+    keluar = []
+    for jenis, teks in st.log[-3:]:
+        if jenis in ("G", "L", "S"):
+            keluar += rom_teks(teks, TEBAL if jenis == "G" else ABU_TEKS)
+    return keluar
+
+
+def _layar_dua_pilihan_img(st, bangun, aksi):
+    """Layar FLASH FILE IMG dengan dua pilihan: pilihan pertama menjalankan aksi, pilihan kedua Kembali.
+    Dipilih dengan panah atas-bawah lalu Enter. Kembali mengembalikan False; aksi selesai mengembalikan True."""
+    sel = 0
+    sembunyikan_kursor()
+    while True:
+        frame = bangun(st, sel)
+        rom_gambar(frame)
+        with rom_penjaga_ukuran():
+            tombol = baca_tombol()
+        if tombol == "UP":
+            sel = (sel - 1) % 2
+        elif tombol == "DOWN":
+            sel = (sel + 1) % 2
+        elif tombol == "ENTER":
+            if sel == 1:
+                return False
+            aksi(st, len(frame) + 2)
+            return True
+
+
+def layar_awal_img(st):
+    """Layar 1 FLASH FILE IMG. Enter pada CEK FASTBOOT menjalankan cek lalu layar ini digambar ulang."""
+    return _layar_dua_pilihan_img(st, tampilkan_awal_img, lambda st, baris_log: aksi_cek_img(st, baris_log))
+
+
+# Layar 2 FLASH FILE IMG (hp sudah dicek, nama partisi belum diisi): info Perangkat, lalu NAMA PARTISI dan Kembali.
+def tampilkan_partisi_img(st, sel):
+    t = st.target
+    b = [rom_bingkai_atas(), rom_header("FLASH FILE IMG"), rom_garis()]
+    b.append(rom_info("Perangkat", (t.get("nama") or tr("tidak terbaca")) if t else tr("belum dicek")))
+    b.append(rom_info("Codename", t["product"] if t else tr("belum dicek")))
+    b.append(rom_info("Serial", t["serial"] if t else tr("belum dicek")))
+    b.append(rom_info("Slot aktif", img_teks_slot(t)))
+    # Baris nama partisi hanya tampil setelah nama partisi dipilih.
+    if st.partisi:
+        b.append(rom_info("Nama partisi", st.partisi))
+    b.append(rom_garis())
+    b.append(rom_pilihan(tr("NAMA PARTISI"), sel == 0))
+    b.append(rom_garis())
+    b.append(rom_pilihan(tr("Kembali"), sel == 1))
+    pesan = img_pesan_bingkai(st)
+    if pesan:
+        b.append(rom_garis())
+        b += pesan
+    b.append(rom_bingkai_bawah())
+    return b
+
+
+def layar_partisi_img(st):
+    """Layar 2 FLASH FILE IMG. Enter pada NAMA PARTISI membuka daftar nama partisi (layar 3)."""
+    return _layar_dua_pilihan_img(st, tampilkan_partisi_img, lambda st, baris_log: pilih_partisi_img(st))
+
+
+def tampilkan_jalankan_img(st, sel):
+    """Layar 5 FLASH FILE IMG: info perangkat, nama partisi, dan file, lalu JALANKAN dan Kembali."""
+    t = st.target
+    b = [rom_bingkai_atas(), rom_header("FLASH FILE IMG"), rom_garis()]
+    b.append(rom_info("Perangkat", (t.get("nama") or tr("tidak terbaca")) if t else tr("belum dicek")))
+    b.append(rom_info("Codename", t["product"] if t else tr("belum dicek")))
+    b.append(rom_info("Serial", t["serial"] if t else tr("belum dicek")))
+    b.append(rom_info("Slot aktif", img_teks_slot(t)))
+    b.append(rom_info("Nama partisi", st.partisi or tr("belum diisi")))
+    b.append(rom_info("File", st.file_name or tr("belum dipilih")))
+    b.append(rom_garis())
+    b.append(rom_pilihan(tr(IMG_MENU_LANGKAH["jalankan"]), sel == 0))
+    b.append(rom_garis())
+    b.append(rom_pilihan(tr("Kembali"), sel == 1))
+    pesan = img_pesan_bingkai(st)
+    if pesan:
+        b.append(rom_garis())
+        b += pesan
+    b.append(rom_bingkai_bawah())
+    return b
+
+
+def layar_jalankan_img(st):
+    """Layar 5 FLASH FILE IMG. Enter pada JALANKAN membuka popup konfirmasi. Kembali mengembalikan False."""
+    return _layar_dua_pilihan_img(st, tampilkan_jalankan_img, lambda st, baris_log: aksi_jalankan_img(st))
+
+
+def layar_gagal_img(st):
+    """Layar setelah flash gagal. JALANKAN membuka popup konfirmasi lagi. Kembali mengembalikan False."""
+    return _layar_dua_pilihan_img(st, tampilkan_gagal_img, lambda st, baris_log: aksi_jalankan_img(st))
+
+
 def menu_flash_img():
-    """Layar FLASH FILE IMG. Menu hanya menampilkan langkah berikutnya. 0 KELUAR kembali ke menu utama."""
+    """Layar FLASH FILE IMG. Setiap langkah punya layarnya sendiri. Keluar ke menu utama lewat Kembali di layar awal atau nama partisi, atau lewat REBOOT PERANGKAT."""
     st = ImgState()
     # Layar dibuka tanpa cek otomatis. Cek hanya jalan kalau 1 CEK FASTBOOT dipilih.
     while True:
-        bersihkan_layar()
-        atas = img_baris_layar(st)
-        print("\n".join(atas))
-        pilihan = img_menu_aktif(st)
-        pilih = adb_pilih(st, len(atas))
-        if pilih == "" or (pilih == "0" and any(nomor == "0" for nomor, _ in pilihan)):
-            return
-        # Prompt ada di baris len(atas)+1, jadi kotak log mulai di baris len(atas)+2.
-        baris_log = len(atas) + 2
         langkah = img_langkah(st)
-        if langkah == "hasil":
-            if pilih == "1":
-                img_reset_berkas(st)
-            elif pilih == "2":
-                aksi_reboot_img(st)
-                return
-            else:
-                adb_tambah_log(st, tr("Pilihan tidak ada."))
-        elif pilih != "1":
-            adb_tambah_log(st, tr("Pilihan tidak ada."))
-        elif langkah == "cek":
-            aksi_cek_img(st, baris_log)
-        elif langkah == "partisi":
-            pilih_partisi_img(st)
-        elif langkah == "file":
+        if langkah == "file":
             pilih_file_img(st)
-        else:
-            aksi_jalankan_img(st)
+            continue
+        if langkah == "jalankan":
+            # Setelah flash gagal, layar gagal yang tampil. Kembali di sana juga menghapus status gagal.
+            if not (layar_gagal_img(st) if st.gagal else layar_jalankan_img(st)):
+                # Kembali: file dikosongkan, jadi layar berikutnya daftar file. Nama partisi tetap.
+                st.file_path = None
+                st.file_name = ""
+                st.file_size = 0
+                st.file_folder = ""
+                st.gagal = None
+            continue
+        if langkah == "cek" or langkah == "partisi":
+            if not (layar_awal_img(st) if langkah == "cek" else layar_partisi_img(st)):
+                return
+            continue
+        # Langkah terakhir: flash sudah berhasil (st.hasil).
+        if layar_hasil_img(st) == "lain":
+            img_reset_berkas(st)
+            continue
+        aksi_reboot_img(st)
+        return
 
 
 # KIRIM FILE (menu 4): file dari folder Download hp ini dikirim ke hp penerima lewat kabel OTG dengan adb push.
@@ -3482,7 +3676,7 @@ def img_pastikan_sama(dev, product, serial):
         raise FbError(tr("Codename atau serial tidak terbaca. Flash diblokir."))
     if dev.product != product or dev.serial != serial:
         raise FbError(tr("Perangkat berbeda dari hasil CEK FASTBOOT. Flash diblokir. "
-                         "Pilih 1 (CEK FASTBOOT) lagi, lalu jalankan ulang."))
+                         "Pilih CEK FASTBOOT lagi, lalu jalankan ulang."))
 
 
 def baca_slot(fb):
@@ -3504,7 +3698,7 @@ def _img_cek(fb, kirim):
     try:
         dev = romplan.read_device(fb)
     except fbusb.FbDiam:
-        kirim("G", tr("Hp tidak menjawab. Pastikan hp dalam mode fastboot, lalu pilih 1 (CEK FASTBOOT) lagi."))
+        kirim("G", tr("Hp tidak menjawab. Pastikan hp dalam mode fastboot, lalu pilih CEK FASTBOOT lagi."))
         kirim("E", "gagal")
         return 1
     if not dev.product or not dev.serial:

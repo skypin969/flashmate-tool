@@ -79,16 +79,10 @@ EN = {
     "Pilih 1 (JALANKAN) untuk coba lagi.": "Choose 1 (RUN) to try again.",
     "Berhasil": "Success",
     "Gagal": "Failed",
-    "Kalau partisi ini punya slot A dan B, file hanya ditulis ke slot yang sedang dipakai hp "
-    "(contoh: boot_a kalau slot A yang dipakai). Kalau tidak punya slot, file ditulis langsung ke partisi ini.":
-        "If this partition has slot A and B, the file is written only to the slot the phone is using "
-        "(example: boot_a if slot A is in use). If it has no slots, the file is written directly to this partition.",
-    "Isi partisi tujuan akan diganti dengan file ini. Aplikasi tidak memeriksa apakah file ini cocok untuk hp ini, "
-    "jadi pastikan filenya benar sebelum lanjut. Kalau file salah, hp bisa gagal menyala, dan aplikasi tidak bisa "
-    "mengembalikannya.":
-        "The target partition will be replaced with this file. The app does not check whether this file suits this "
-        "phone, so make sure the file is correct before continuing. If the file is wrong, the phone may fail to boot, "
-        "and the app cannot restore it.",
+    "Ada slot A/B: file ditulis ke slot yang aktif (contoh: boot_a). Tanpa slot: langsung ke partisi ini.":
+        "Has A/B slots: the file is written to the active slot (example: boot_a). Without slots: written directly to this partition.",
+    "Isi partisi akan diganti. Aplikasi tidak mengecek file ini. Kalau file salah, hp bisa gagal menyala dan tidak bisa dikembalikan.":
+        "The partition will be replaced. The app does not check this file. If the file is wrong, the phone may fail to boot and cannot be restored.",
     "Pilih: ": "Select: ",
     "\nTekan Enter untuk kembali ke menu...": "\nPress Enter to go back to menu...",
     "Pilihan tidak ada.": "Option does not exist.",
@@ -444,32 +438,32 @@ EN = {
     'Nama produk USB: {nama}': 'USB product name: {nama}',
     'Flash {b} ke {p} {n}%': 'Flash {b} to {p} {n}%',
     'Detail lengkap: {f}': 'Full details: {f}',
-    'HP siap. Isi nama partisi, lalu pilih file .img.': 'Device ready. Enter the partition name, then choose the .img file.',
     'CEK FASTBOOT': 'CHECK FASTBOOT',
     'NAMA PARTISI': 'PARTITION NAME',
+    'Pilih nama partisi': 'Choose partition name',
     'PILIH FILE .IMG': 'CHOOSE .IMG FILE',
     'tidak ada': 'none',
     'FLASH FILE LAIN': 'FLASH ANOTHER FILE',
     'REBOOT PERANGKAT': 'REBOOT DEVICE',
     'penyimpanan utama': 'main storage',
-    'Tidak ada file .img di penyimpanan HP. Simpan file dulu, lalu pilih 3 lagi.': 'No .img file in phone storage. Save a file first, then choose 3 again.',
+    'Tidak ada file .img di penyimpanan HP. Simpan file dulu, lalu pilih lagi.': 'No .img file in phone storage. Save a file first, then choose again.',
+    'Pilih file .img': 'Choose .img file',
     'Ketik sendiri': 'Type it yourself',
     'contoh: vbmeta, super, boot_a': 'example: vbmeta, super, boot_a',
     'Nama partisi tidak valid. Pakai huruf kecil, angka, atau garis bawah, contoh: boot': 'Invalid partition name. Use lowercase letters, numbers, or underscore, example: boot',
     'Nama partisi: ': 'Partition name: ',
     'Flash {f} ke partisi {p} di hp {c}?': 'Flash {f} to partition {p} on device {c}?',
     'Isi partisi ini akan diganti dengan file ini.': 'This partition will be replaced with this file.',
-    'HP belum dicek. Pilih 1 (CEK FASTBOOT) dulu.': 'Device not checked yet. Choose 1 (CHECK FASTBOOT) first.',
-    'Nama partisi belum diisi. Pilih 2 (NAMA PARTISI) dulu.': 'Partition name not set. Choose 2 (PARTITION NAME) first.',
-    'File .img belum dipilih. Pilih 3 (PILIH FILE .IMG) dulu.': 'No .img file chosen. Choose 3 (CHOOSE .IMG FILE) first.',
-    'File .img tidak ada lagi. Pilih 3 (PILIH FILE .IMG) lagi.': 'The .img file no longer exists. Choose 3 (CHOOSE .IMG FILE) again.',
-    'Lanjutkan? (y/n): ': 'Continue? (y/n): ',
+    'HP belum dicek. Pilih CEK FASTBOOT dulu.': 'Device not checked yet. Choose CHECK FASTBOOT first.',
+    'Nama partisi belum diisi. Pilih NAMA PARTISI dulu.': 'Partition name not set. Choose PARTITION NAME first.',
+    'File .img belum dipilih. Pilih PILIH FILE .IMG dulu.': 'No .img file chosen. Choose CHOOSE .IMG FILE first.',
+    'File .img tidak ada lagi. Pilih PILIH FILE .IMG lagi.': 'The .img file no longer exists. Choose CHOOSE .IMG FILE again.',
     'Perangkat tidak punya slot A/B, nama partisi dipakai apa adanya': 'Device has no A/B slots, partition name used as is',
     'Slot aktif tidak terbaca dari perangkat. Flash dibatalkan.': 'Active slot could not be read from the device. Flash cancelled.',
     'Partisi {p} tidak punya slot, nama dipakai apa adanya': 'Partition {p} has no slot, name used as is',
     'Codename atau serial tidak terbaca. Flash diblokir.': 'Codename or serial could not be read. Flashing is blocked.',
-    'Perangkat berbeda dari hasil CEK FASTBOOT. Flash diblokir. Pilih 1 (CEK FASTBOOT) lagi, lalu jalankan ulang.': 'The device differs from the CHECK FASTBOOT result. Flashing is blocked. Choose 1 (CHECK FASTBOOT) again, then run again.',
-    'Hp tidak menjawab. Pastikan hp dalam mode fastboot, lalu pilih 1 (CEK FASTBOOT) lagi.': 'The device does not respond. Make sure it is in fastboot mode, then choose 1 (CHECK FASTBOOT) again.',
+    'Perangkat berbeda dari hasil CEK FASTBOOT. Flash diblokir. Pilih CEK FASTBOOT lagi, lalu jalankan ulang.': 'The device differs from the CHECK FASTBOOT result. Flashing is blocked. Choose CHECK FASTBOOT again, then run again.',
+    'Hp tidak menjawab. Pastikan hp dalam mode fastboot, lalu pilih CEK FASTBOOT lagi.': 'The device does not respond. Make sure it is in fastboot mode, then choose CHECK FASTBOOT again.',
     'Memeriksa perangkat...': 'Checking device...',
     'Tujuan: {p} (slot aktif: {s})': 'Target: {p} (active slot: {s})',
     'Selesai: {p} sudah ditulis.': 'Done: {p} has been written.',
