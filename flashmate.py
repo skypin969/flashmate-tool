@@ -479,7 +479,7 @@ def _baris_proses(baris_log, kode_akhir, progres=None):
         persen = min(100, n * 100 // m) if m else 0
         sedang = teks.split(" dari ")[0]
         if bagian:
-            sedang += " · " + tr("bagian {a} / {b}", a=bagian[0], b=bagian[1])
+            sedang += " · " + tr("bagian {a}/{b}", a=bagian[0], b=bagian[1])
         sudah = tr("{n} dari {m} langkah", n=n, m=m)
     if progres and progres[1] > 0:
         # Persen dari ukuran byte yang sudah terkirim, supaya bar ikut bergerak selama gambar besar
@@ -544,11 +544,16 @@ def _garis_tipis():
 def _gambar_flash(state, pra, detik, baris_log, kode, alasan, progres=None):
     """Menggambar layar flash. FLASH ROM PORT memakai layar lamanya; FLASH FASTBOOT ROM memakai bingkai 40 kolom."""
     if state.port:
-        return _gambar_ulang(_layar_flash(state, pra, detik, baris_log, kode, alasan, progres))
-    return rom_gambar(tampilkan_flash_rom(state, pra, detik, baris_log, kode, alasan, progres))
+        return _gambar_ulang(_layar_flash(state, pra, detik, baris_log, kode, alasan, progres), hanya_berubah=True)
+    return rom_gambar(tampilkan_flash_rom(state, pra, detik, baris_log, kode, alasan, progres), hanya_berubah=True)
 
 
-def _gambar_ulang(baris):
+# Baris yang terakhir tampil di layar. Dipakai mode hanya_berubah: hanya baris yang isinya berubah
+# yang ditulis ulang, jadi baris yang sama tidak dihapus lalu digambar lagi tiap pembaruan.
+_LAYAR_TERTULIS = [None]
+
+
+def _gambar_ulang(baris, hanya_berubah=False):
     """Menggambar layar dari baris 1. Tiap baris ditulis di nomor barisnya sendiri, jadi layar tidak perlu
     dikosongkan dulu (tidak ada kedipan). Tidak ada baris baru yang menggulung layar, jadi gambar lama
     tidak tertinggal di riwayat layar."""
@@ -556,6 +561,14 @@ def _gambar_ulang(baris):
         for b in baris:
             sys.stdout.write(b + "\n")
         sys.stdout.flush()
+        return len(baris)
+    lama = _LAYAR_TERTULIS[0]
+    if hanya_berubah and lama is not None and len(lama) == len(baris):
+        keluar = ["\033[%d;1H\033[K%s" % (nomor, b) for nomor, (b, l) in enumerate(zip(baris, lama), start=1) if b != l]
+        if keluar:
+            sys.stdout.write("".join(keluar))
+            sys.stdout.flush()
+        _LAYAR_TERTULIS[0] = list(baris)
         return len(baris)
     # Hapus baris dulu, baru tulis teksnya. Kalau penghapusan dikirim setelah teks yang tepat 40 kolom,
     # kolom terakhir (sisi kanan bingkai) ikut terhapus di Termux.
@@ -570,6 +583,7 @@ def _gambar_ulang(baris):
         keluar.append("\033[%d;1H\033[J" % (len(baris) + 1))
     sys.stdout.write("".join(keluar))
     sys.stdout.flush()
+    _LAYAR_TERTULIS[0] = list(baris)
     return len(baris)
 
 
@@ -714,6 +728,7 @@ def jalankan_flash(state, mode="rom-run", cetak=None):
     mode "rom-port": FLASH ROM PORT (tanpa pemeriksaan antirollback, file, dan CRC).
     cetak: tempat pesan yang muncul sebelum flash dimulai. FLASH FASTBOOT ROM menampungnya untuk ditampilkan di menu."""
     cetak = cetak or cetak_bungkus
+    _LAYAR_TERTULIS[0] = None  # flash mulai dari layar penuh, bukan dari sisa layar sebelumnya
     try:
         dev = pick_device(cetak)
     except FbError as e:
@@ -1206,7 +1221,7 @@ def rom_pesan_sempit(kolom):
     return textwrap.wrap(teks, width=max(kolom - 1, 8))
 
 
-def rom_gambar(baris):
+def rom_gambar(baris, hanya_berubah=False):
     """Menggambar layar FLASH FASTBOOT ROM. Kalau ukuran layar berubah, layar dibersihkan sekali lalu
     digambar ulang. Kalau layar lebih sempit dari 40 kolom atau lebih pendek dari isinya, yang tampil hanya pesan."""
     with ROM_KUNCI:
@@ -1216,10 +1231,11 @@ def rom_gambar(baris):
         if terminal and ROM_UKURAN_TERAKHIR[0] not in (None, ukuran):
             sys.stdout.write("\033[H\033[2J")
             sys.stdout.flush()
+            _LAYAR_TERTULIS[0] = None
         ROM_UKURAN_TERAKHIR[0] = ukuran
         if terminal and (ukuran[0] < ROM_LEBAR or len(baris) > ukuran[1]):
             baris = rom_pesan_sempit(ukuran[0])[:ukuran[1]]
-        return _gambar_ulang(baris)
+        return _gambar_ulang(baris, hanya_berubah)
 
 
 @contextlib.contextmanager
@@ -1401,7 +1417,7 @@ def rom_proses(baris_log, kode_akhir, progres=None):
         persen = min(100, n * 100 // m) if m else 0
         sedang = teks.split(" dari ")[0]
         if bagian:
-            sedang += " · " + tr("bagian {a} / {b}", a=bagian[0], b=bagian[1])
+            sedang += " · " + tr("bagian {a}/{b}", a=bagian[0], b=bagian[1])
         sudah = tr("{n} dari {m} langkah", n=n, m=m)
     if progres and progres[1] > 0:
         # Persen dari ukuran byte yang sudah terkirim, supaya bar ikut bergerak selama gambar besar

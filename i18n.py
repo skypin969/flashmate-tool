@@ -116,7 +116,7 @@ EN = {
     "{ke} dari {total} file": "{ke} of {total} files",
     "Flash ROM": "Flash ROM",
     "{n} dari {m} langkah": "{n} of {m} steps",
-    "bagian {a} / {b}": "part {a} / {b}",
+    "bagian {a}/{b}": "part {a}/{b}",
     "menyiapkan": "preparing",
     "CRC pada batas perangkat": "CRC on device limit",
     "Berkas": "File",
