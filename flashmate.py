@@ -479,7 +479,7 @@ def _baris_proses(baris_log, kode_akhir, progres=None):
         persen = min(100, n * 100 // m) if m else 0
         sedang = teks.split(" dari ")[0]
         if bagian:
-            sedang += " · " + tr("bagian {a} dari {b}", a=bagian[0], b=bagian[1])
+            sedang += " · " + tr("bagian {a} / {b}", a=bagian[0], b=bagian[1])
         sudah = tr("{n} dari {m} langkah", n=n, m=m)
     if progres and progres[1] > 0:
         # Persen dari ukuran byte yang sudah terkirim, supaya bar ikut bergerak selama gambar besar
@@ -1401,7 +1401,7 @@ def rom_proses(baris_log, kode_akhir, progres=None):
         persen = min(100, n * 100 // m) if m else 0
         sedang = teks.split(" dari ")[0]
         if bagian:
-            sedang += " · " + tr("bagian {a} dari {b}", a=bagian[0], b=bagian[1])
+            sedang += " · " + tr("bagian {a} / {b}", a=bagian[0], b=bagian[1])
         sudah = tr("{n} dari {m} langkah", n=n, m=m)
     if progres and progres[1] > 0:
         # Persen dari ukuran byte yang sudah terkirim, supaya bar ikut bergerak selama gambar besar
