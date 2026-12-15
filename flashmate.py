@@ -109,7 +109,7 @@ def lebar_menu():
     return LEBAR
 
 
-LEBAR_MENU_UTAMA = 42  # hanya menu utama; layar lain tetap LEBAR (52)
+LEBAR_MENU_UTAMA = 40  # hanya menu utama; layar lain tetap LEBAR (52)
 
 
 def lebar_teks(lebar=None):
@@ -165,7 +165,7 @@ MENU_UTAMA_KUNCI = threading.RLock()
 
 def utama_gambar(baris):
     """Menggambar menu utama. Kalau ukuran layar berubah, layar dibersihkan sekali lalu digambar ulang.
-    Kalau layar lebih sempit dari 42 kolom atau lebih pendek dari menu, yang tampil hanya pesan."""
+    Kalau layar lebih sempit dari 40 kolom atau lebih pendek dari menu, yang tampil hanya pesan."""
     with MENU_UTAMA_KUNCI:
         MENU_UTAMA_FRAME_TERAKHIR[0] = baris
         ukuran = rom_ukuran()
@@ -542,7 +542,7 @@ def _garis_tipis():
 
 
 def _gambar_flash(state, pra, detik, baris_log, kode, alasan, progres=None):
-    """Menggambar layar flash. FLASH ROM PORT memakai layar lamanya; FLASH FASTBOOT ROM memakai bingkai 42 kolom."""
+    """Menggambar layar flash. FLASH ROM PORT memakai layar lamanya; FLASH FASTBOOT ROM memakai bingkai 40 kolom."""
     if state.port:
         return _gambar_ulang(_layar_flash(state, pra, detik, baris_log, kode, alasan, progres))
     return rom_gambar(tampilkan_flash_rom(state, pra, detik, baris_log, kode, alasan, progres))
@@ -557,7 +557,7 @@ def _gambar_ulang(baris):
             sys.stdout.write(b + "\n")
         sys.stdout.flush()
         return len(baris)
-    # Hapus baris dulu, baru tulis teksnya. Kalau penghapusan dikirim setelah teks yang tepat lebar bingkai,
+    # Hapus baris dulu, baru tulis teksnya. Kalau penghapusan dikirim setelah teks yang tepat 40 kolom,
     # kolom terakhir (sisi kanan bingkai) ikut terhapus di Termux.
     keluar = ["\033[%d;1H\033[K%s" % (nomor, b) for nomor, b in enumerate(baris, start=1)]
     # Sisa layar di bawah bingkai dihapus, mulai dari baris pertama di bawah bingkai. Tidak mulai dari
@@ -833,7 +833,7 @@ def bisa_jalankan(state):
 
 
 def tampilkan_menu_rom(state, pilihan, sel):
-    """Layar menu FLASH FASTBOOT ROM dalam bingkai 42 kolom: info perangkat, folder dan status, pesan, lalu pilihan.
+    """Layar menu FLASH FASTBOOT ROM dalam bingkai 40 kolom: info perangkat, folder dan status, pesan, lalu pilihan.
     Tiap bagian dipisah garis. Pilihan yang dipilih diapit ▶ dan ◀."""
     b = [rom_bingkai_atas(), rom_header(state.judul), rom_garis()]
     if state.target:
@@ -870,7 +870,7 @@ def jeda_rom(ke_menu_utama=False):
 
 
 def pilih_folder(state):
-    """Daftar folder ROM di penyimpanan HP dalam bingkai 42 kolom. Nama yang tidak muat dipotong dari kanan.
+    """Daftar folder ROM di penyimpanan HP dalam bingkai 40 kolom. Nama yang tidak muat dipotong dari kanan.
     Pilih dengan panah lalu Enter: folder diperiksa. Kembali kembali ke menu tanpa pesan."""
     state.pesan_cek = ""
     state.hint_cek = ""
@@ -951,7 +951,7 @@ def baris_bar(persen):
 
 
 class LayarPemeriksaan:
-    """Layar progres pemeriksaan folder ROM dalam bingkai 42 kolom. Digambar ulang di tempat yang sama, tanpa berkedip.
+    """Layar progres pemeriksaan folder ROM dalam bingkai 40 kolom. Digambar ulang di tempat yang sama, tanpa berkedip.
     Setelah selesai tidak ada layar hasil: program kembali ke menu, yang menampilkan pesannya."""
 
     def __init__(self, jalur, script):
@@ -1170,10 +1170,10 @@ def _menu_fastboot_rom():
                 return
 
 
-# ---------- FLASH FASTBOOT ROM: bingkai 42 kolom ----------
-# Layar kotak 42 kolom. Pilihan dipilih dengan panah atas-bawah lalu Enter, tanpa nomor.
+# ---------- FLASH FASTBOOT ROM: bingkai 40 kolom ----------
+# Layar kotak 40 kolom. Pilihan dipilih dengan panah atas-bawah lalu Enter, tanpa nomor.
 # Layar digambar ulang di tempat yang sama (_gambar_ulang), jadi tidak berkedip.
-ROM_LEBAR = 42
+ROM_LEBAR = 40
 ROM_DALAM = ROM_LEBAR - 2  # lebar di dalam bingkai kiri dan kanan
 ROM_TEKS = ROM_DALAM - 2  # lebar teks, dengan satu spasi di kiri dan kanan
 ROM_LABEL_FLASH = {"Batas kiriman hp": "Batas kiriman", "Antirollback perangkat": "Antirollback", "Status CRC": "CRC"}
@@ -1201,14 +1201,14 @@ def rom_ukuran():
 
 
 def rom_pesan_sempit(kolom):
-    """Layar lebih sempit dari 42 kolom atau lebih pendek dari isinya: bingkai tidak muat, jadi yang tampil hanya pesan."""
+    """Layar lebih sempit dari 40 kolom atau lebih pendek dari isinya: bingkai tidak muat, jadi yang tampil hanya pesan."""
     teks = tr("Tulisan terlalu besar. Perkecil tulisan dengan cubit, lalu layar akan digambar ulang otomatis.")
     return textwrap.wrap(teks, width=max(kolom - 1, 8))
 
 
 def rom_gambar(baris):
     """Menggambar layar FLASH FASTBOOT ROM. Kalau ukuran layar berubah, layar dibersihkan sekali lalu
-    digambar ulang. Kalau layar lebih sempit dari 42 kolom atau lebih pendek dari isinya, yang tampil hanya pesan."""
+    digambar ulang. Kalau layar lebih sempit dari 40 kolom atau lebih pendek dari isinya, yang tampil hanya pesan."""
     with ROM_KUNCI:
         ROM_FRAME_TERAKHIR[0] = baris
         ukuran = rom_ukuran()
@@ -1487,7 +1487,7 @@ def rom_jeda_menu_utama():
 
 def cek_fastboot_rom(state):
     """Cek hp untuk FLASH FASTBOOT ROM. Hasilnya sama dengan cek_fastboot, tetapi layar dan pesannya
-    memakai bingkai 42 kolom dan tanpa nomor."""
+    memakai bingkai 40 kolom dan tanpa nomor."""
     hapus_target()
     state.pesan_cek = ""
     state.hint_cek = ""

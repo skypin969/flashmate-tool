@@ -36,7 +36,7 @@ cd ~ && python3 flashmate-tool/flashmate.py
 
 ## Menu
 
-Pilih menu dengan tombol ↑ dan ↓ di bar Termux, lalu tekan ENTER. Menu tampil 42 kolom. Kalau layar lebih sempit dari 42 kolom, perkecil tulisan Termux dengan cubit sampai menu rapi.
+Pilih menu dengan tombol ↑ dan ↓ di bar Termux, lalu tekan ENTER. Menu tampil 40 kolom. Kalau layar lebih sempit dari 40 kolom, perkecil tulisan Termux dengan cubit sampai menu rapi.
 
 - FLASH FASTBOOT ROM: CEK FASTBOOT untuk memeriksa hp dalam mode fastboot, PILIH FOLDER ROM untuk memilih folder ROM dari penyimpanan HP (folder yang berisi folder images dan flash_all.sh; file diperiksa otomatis), lalu JALANKAN. JALANKAN minta konfirmasi Tidak atau Ya. Kalau flash gagal, log disimpan di ~/.config/flashmate-tool/log/flashmate-log-terakhir.txt. Kalau flash berhasil, log tidak disimpan.
 - FLASH FILE IMG: CEK FASTBOOT untuk memeriksa hp dalam mode fastboot, NAMA PARTISI untuk memilih partisi tujuan (boot, init_boot, vendor_boot, recovery, atau ketik sendiri), PILIH FILE .IMG untuk memilih file dari penyimpanan HP. Yang tampil hanya file yang ada langsung di penyimpanan utama, atau langsung di folder pertama, misalnya Download. File di folder yang lebih dalam, misalnya Download/ROM, tidak tampil. Lalu JALANKAN. JALANKAN minta konfirmasi y/n. Untuk slot tertentu, ketik akhiran _a atau _b setelah nama partisi, misalnya boot_a. Tanpa akhiran, file ditulis ke slot aktif. File yang lebih besar dari partisi dibatalkan. Log tampil di layar saja dan tidak disimpan ke file.
