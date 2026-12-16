@@ -15,6 +15,7 @@ import re
 import select
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import termios
@@ -163,17 +164,47 @@ MENU_UTAMA_FRAME_TERAKHIR = [None]
 MENU_UTAMA_UKURAN_TERAKHIR = [None]
 MENU_UTAMA_KUNCI = threading.RLock()
 
+# Sinyal SIGWINCH dikirim Termux saat ukuran layar berubah (misalnya keyboard muncul atau ditutup).
+# Penjaga ukuran menunggu tanda ini, jadi layar digambar ulang langsung, tidak menunggu 0,3 detik.
+UKURAN_BERUBAH = threading.Event()
+
+
+def _tunggu_ukuran():
+    """Menunggu tanda perubahan ukuran, paling lama 0,3 detik. Tanda yang sudah diterima dihapus lagi."""
+    if UKURAN_BERUBAH.wait(0.3):
+        UKURAN_BERUBAH.clear()
+
+
+@contextlib.contextmanager
+def _sinyal_ukuran():
+    """Selama penjaga aktif, SIGWINCH hanya memberi tanda. Handler tidak menggambar, supaya layar tidak
+    digambar dua kali bersamaan. Handler sebelumnya dikembalikan saat penjaga berhenti."""
+    sinyal = getattr(signal, "SIGWINCH", None)
+    if sinyal is None or threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    lama = signal.getsignal(sinyal)
+    if lama is None:
+        lama = signal.SIG_DFL
+    signal.signal(sinyal, lambda nomor, bingkai: UKURAN_BERUBAH.set())
+    try:
+        yield
+    finally:
+        signal.signal(sinyal, lama)
+
 
 def utama_gambar(baris):
-    """Menggambar menu utama. Kalau ukuran layar berubah, layar dibersihkan sekali lalu digambar ulang.
-    Kalau layar lebih sempit dari 40 kolom, yang tampil hanya pesan. Kalau hanya lebih pendek (misalnya
-    keyboard muncul), menu dipotong dari bawah dan bagian atasnya tetap tampil."""
+    """Menggambar menu utama. Kalau lebar layar berubah, riwayat dibersihkan lalu layar digambar ulang tanpa
+    dikosongkan dulu, jadi tidak ada kilatan kosong. Kalau layar lebih sempit dari 40 kolom, yang tampil hanya
+    pesan. Kalau hanya lebih pendek (misalnya keyboard muncul), menu dipotong dari bawah dan bagian atasnya tetap tampil."""
     with MENU_UTAMA_KUNCI:
         MENU_UTAMA_FRAME_TERAKHIR[0] = baris
         ukuran = rom_ukuran()
         terminal = sys.stdout.isatty()
-        if terminal and MENU_UTAMA_UKURAN_TERAKHIR[0] not in (None, ukuran):
-            sys.stdout.write("\033[H\033[2J")
+        lama_ukuran = MENU_UTAMA_UKURAN_TERAKHIR[0]
+        if terminal and lama_ukuran not in (None, ukuran) and lama_ukuran[0] != ukuran[0]:
+            # Hanya saat lebar berubah. Keyboard hanya mengubah tinggi, jadi riwayat tidak perlu dihapus.
+            sys.stdout.write("\033[H\033[3J")
             sys.stdout.flush()
         MENU_UTAMA_UKURAN_TERAKHIR[0] = ukuran
         if terminal and ukuran[0] < LEBAR_MENU_UTAMA:
@@ -185,20 +216,25 @@ def utama_gambar(baris):
 
 @contextlib.contextmanager
 def utama_penjaga_ukuran():
-    """Selama menu utama menunggu tombol, ukuran layar dicek tiap 0,3 detik. Kalau berubah, menu terakhir
+    """Selama menu utama menunggu tombol, ukuran layar diperiksa. Sinyal perubahan ukuran (SIGWINCH) langsung
+    membangunkan penjaga, dan kalau tidak ada sinyal, diperiksa lagi tiap 0,3 detik. Kalau berubah, menu terakhir
     digambar ulang tanpa perlu menekan tombol. Penjaga berhenti sebelum submenu dibuka."""
     berhenti = threading.Event()
 
     def jaga():
-        while not berhenti.wait(0.3):
+        while not berhenti.is_set():
+            _tunggu_ukuran()
             with MENU_UTAMA_KUNCI:
+                if berhenti.is_set():
+                    break
                 if MENU_UTAMA_FRAME_TERAKHIR[0] is not None and rom_ukuran() != MENU_UTAMA_UKURAN_TERAKHIR[0]:
                     utama_gambar(MENU_UTAMA_FRAME_TERAKHIR[0])
 
     penjaga = threading.Thread(target=jaga, daemon=True)
     penjaga.start()
     try:
-        yield
+        with _sinyal_ukuran():
+            yield
     finally:
         berhenti.set()
         penjaga.join(1)
@@ -1042,8 +1078,8 @@ ROM_PERINGATAN = ("Flash bisa menghapus data, jadi cadangkan dulu, sebelum melak
 
 # Layar FLASH FASTBOOT ROM digambar ulang kalau ukuran layar berubah (cubit zoom di Termux).
 # Termux menyusun ulang isi layar saat jumlah kolomnya berubah, dan tampilan lama tertinggal
-# kalau tidak dibersihkan. Penjaga di latar belakang memeriksa ukuran tiap 0,3 detik, jadi perubahan
-# juga terdeteksi saat Flashmate sedang menunggu tombol atau menunggu hp.
+# kalau tidak dibersihkan. Sinyal SIGWINCH dari Termux langsung membangunkan penjaga di latar belakang,
+# jadi perubahan terdeteksi saat Flashmate sedang menunggu tombol atau menunggu hp.
 ROM_FRAME_TERAKHIR = [None]
 ROM_UKURAN_TERAKHIR = [None]
 ROM_KUNCI = threading.RLock()
@@ -1065,7 +1101,7 @@ def rom_pesan_sempit(kolom):
 
 
 def rom_gambar(baris, hanya_berubah=False):
-    """Menggambar layar bingkai (FLASH FASTBOOT ROM, FLASH ROM PORT, FLASH FILE IMG, ADB SIDELOAD). Kalau ukuran
+    """Menggambar layar bingkai (FLASH FASTBOOT ROM, FLASH ROM PORT, FLASH FILE IMG, ADB SIDELOAD). Kalau lebar
     layar berubah, riwayat layar ikut dibersihkan lalu layar digambar ulang tanpa dikosongkan dulu, jadi tidak ada
     kilatan kosong. Kalau layar lebih sempit dari 40 kolom, yang tampil hanya pesan. Kalau hanya lebih pendek
     (misalnya keyboard muncul), bingkai dipotong dari bawah dan bagian atasnya tetap tampil."""
@@ -1073,11 +1109,14 @@ def rom_gambar(baris, hanya_berubah=False):
         ROM_FRAME_TERAKHIR[0] = baris
         ukuran = rom_ukuran()
         terminal = sys.stdout.isatty()
-        if terminal and ROM_UKURAN_TERAKHIR[0] not in (None, ukuran):
-            # \033[3J menghapus riwayat, jadi sisa gambar lama tidak tertinggal saat digulir.
-            # Tidak memakai \033[2J: _gambar_ulang menulis ulang tiap baris dan menghapus sisa di bawahnya.
-            sys.stdout.write("\033[H\033[3J")
-            sys.stdout.flush()
+        lama_ukuran = ROM_UKURAN_TERAKHIR[0]
+        if terminal and lama_ukuran not in (None, ukuran):
+            # Riwayat hanya dihapus kalau lebar berubah, supaya sisa gambar lama tidak tertinggal saat digulir.
+            # Keyboard hanya mengubah tinggi, jadi tidak perlu dihapus. Tidak memakai \033[2J: _gambar_ulang
+            # menulis ulang tiap baris dan menghapus sisa di bawahnya.
+            if lama_ukuran[0] != ukuran[0]:
+                sys.stdout.write("\033[H\033[3J")
+                sys.stdout.flush()
             _LAYAR_TERTULIS[0] = None
         ROM_UKURAN_TERAKHIR[0] = ukuran
         if terminal and ukuran[0] < ROM_LEBAR:
@@ -1089,20 +1128,25 @@ def rom_gambar(baris, hanya_berubah=False):
 
 @contextlib.contextmanager
 def rom_penjaga_ukuran():
-    """Selama menu FLASH FASTBOOT ROM tampil, ukuran layar dicek tiap 0,3 detik. Kalau berubah, layar terakhir
-    digambar ulang. Kalau ukurannya sama, tidak ada yang digambar, jadi tidak berkedip."""
+    """Selama layar berbingkai menunggu tombol atau menunggu hp, ukuran layar diperiksa. Sinyal perubahan ukuran
+    (SIGWINCH) langsung membangunkan penjaga, dan kalau tidak ada sinyal, diperiksa lagi tiap 0,3 detik. Kalau
+    berubah, layar terakhir digambar ulang. Kalau ukurannya sama, tidak ada yang digambar, jadi tidak berkedip."""
     berhenti = threading.Event()
 
     def jaga():
-        while not berhenti.wait(0.3):
+        while not berhenti.is_set():
+            _tunggu_ukuran()
             with ROM_KUNCI:
+                if berhenti.is_set():
+                    break
                 if ROM_FRAME_TERAKHIR[0] is not None and rom_ukuran() != ROM_UKURAN_TERAKHIR[0]:
                     rom_gambar(ROM_FRAME_TERAKHIR[0])
 
     penjaga = threading.Thread(target=jaga, daemon=True)
     penjaga.start()
     try:
-        yield
+        with _sinyal_ukuran():
+            yield
     finally:
         berhenti.set()
         penjaga.join(1)
