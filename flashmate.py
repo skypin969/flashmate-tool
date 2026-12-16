@@ -74,9 +74,56 @@ def sembunyikan_kursor():
         sys.stdout.flush()
 
 
+# Gema ketikan (echo) dimatikan selama Flashmate berjalan. Tanpa ini, tombol panah yang ditekan saat layar
+# sedang digambar ulang ikut tertulis di terminal sebagai ^[[B, di bawah bingkai. Gema hanya dinyalakan lagi
+# saat Flashmate meminta jawaban yang diketik (lihat ask), lalu dimatikan lagi.
+GEMA_ASLI = [None]
+
+
+def gema_mati():
+    """Mematikan gema ketikan. Pengaturan asli disimpan dan dikembalikan saat Flashmate keluar."""
+    if not sys.stdin.isatty():
+        return
+    fd = sys.stdin.fileno()
+    try:
+        asli = termios.tcgetattr(fd)
+        baru = list(asli)
+        baru[3] &= ~termios.ECHO
+        termios.tcsetattr(fd, termios.TCSADRAIN, baru)
+    except termios.error:
+        return
+    GEMA_ASLI[0] = asli
+    atexit.register(gema_pulihkan)
+
+
+def gema_pulihkan():
+    """Mengembalikan pengaturan gema seperti sebelum Flashmate berjalan."""
+    if GEMA_ASLI[0] is not None and sys.stdin.isatty():
+        termios.tcsetattr(sys.stdin.fileno(), termios.TCSADRAIN, GEMA_ASLI[0])
+        GEMA_ASLI[0] = None
+
+
+@contextlib.contextmanager
+def gema_nyala():
+    """Gema dinyalakan hanya selama jawaban diketik. Setelah Enter, gema dimatikan lagi seperti sebelumnya."""
+    if not sys.stdin.isatty():
+        yield
+        return
+    fd = sys.stdin.fileno()
+    sekarang = termios.tcgetattr(fd)
+    nyala = list(sekarang)
+    nyala[3] |= termios.ECHO
+    termios.tcsetattr(fd, termios.TCSADRAIN, nyala)
+    try:
+        yield
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, sekarang)
+
+
 def ask(prompt):
     """Prompt biasa (Enter). Kursor disembunyikan setelah jawaban diketik."""
-    jawaban = input(prompt).strip()
+    with gema_nyala():
+        jawaban = input(prompt).strip()
     sembunyikan_kursor()
     return jawaban
 
@@ -93,7 +140,8 @@ def ask_dengan_garis(prompt, lebar=None):
     sys.stdout.write(prompt + "\n" + INDENT + warna("━" * lebar_teks(lebar), ORANYE)
                      + "\x1b[1A\r\x1b[%dC" % len(prompt))
     sys.stdout.flush()
-    jawaban = input().strip()
+    with gema_nyala():
+        jawaban = input().strip()
     sys.stdout.write("\x1b[K")  # kursor ada di baris garis setelah Enter: hapus garisnya
     sys.stdout.flush()
     sembunyikan_kursor()
@@ -237,6 +285,7 @@ def utama_penjaga_ukuran():
             yield
     finally:
         berhenti.set()
+        UKURAN_BERUBAH.set()  # bangunkan penjaga yang sedang menunggu, supaya berhenti sekarang juga
         penjaga.join(1)
 
 
@@ -1149,6 +1198,7 @@ def rom_penjaga_ukuran():
             yield
     finally:
         berhenti.set()
+        UKURAN_BERUBAH.set()  # bangunkan penjaga yang sedang menunggu, supaya berhenti sekarang juga
         penjaga.join(1)
 
 
@@ -3361,9 +3411,14 @@ def pasang_bar_tombol():
 def main_menu():
     """Menu utama: panah atas dan bawah memilih, Enter membuka. Tidak ada nomor dan tidak ada prompt Pilih."""
     sel = 0
+    perlu_bersih = True
     while True:
         sembunyikan_kursor()
-        bersihkan_layar()
+        # Layar dibersihkan hanya saat menu pertama kali tampil dan setelah submenu selesai. Tidak setiap tombol
+        # ditekan, supaya menu tidak berkedip saat pindah pilihan.
+        if perlu_bersih:
+            bersihkan_layar()
+            perlu_bersih = False
         tampilkan_menu_utama(sel)
         # Penjaga ukuran hanya aktif selama menunggu tombol, jadi berhenti sebelum submenu dibuka.
         with utama_penjaga_ukuran():
@@ -3374,6 +3429,7 @@ def main_menu():
             sel = (sel + 1) % len(MENU_UTAMA)
         elif tombol == "ENTER":
             nomor = MENU_UTAMA[sel][0]
+            perlu_bersih = True  # submenu bisa mencetak banyak teks, jadi layar dibersihkan lagi saat kembali
             if nomor == "1":
                 menu_fastboot_rom()
             elif nomor == "2":
@@ -3842,6 +3898,7 @@ if __name__ == "__main__":
             catat_usb("worker", f"selesai, kode {kode}")
             sys.exit(kode)
         pasang_bar_tombol()
+        gema_mati()
         main_menu()
     except (KeyboardInterrupt, EOFError):
         print("\n" + INDENT + tr("Keluar."))
