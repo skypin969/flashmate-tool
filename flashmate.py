@@ -3004,7 +3004,7 @@ KIRIM_BATAS_IZIN = 30  # detik untuk popup izin USB, sama dengan CEK_USB_TIMEOUT
 KIRIM_LANGKAH_CEK = [
     "Aktifkan USB debugging (Opsi pengembang).",
     "Sambungkan kabel OTG dari hp penerima ke hp ini, pastikan hp penerima harus dalam mengisi daya.",
-    'Setelah pilih 1, di hp penerima jika muncul popup "Izinkan debugging USB", pilih Oke.',
+    'Setelah tekan CEK PERANGKAT ADB, di hp penerima jika muncul popup "Izinkan debugging USB", pilih Oke.',
 ]
 
 
@@ -3018,17 +3018,6 @@ class KirimHasil:
         self.detik = detik
         self.rata = rata
         self.pesan = pesan
-
-
-def kirim_judul():
-    kiri, kanan = "FLASHMATE", tr("KIRIM FILE")
-    return [INDENT + warna(kiri, ORANYE) + " " * (lebar_teks() - len(kiri) - len(kanan)) + warna(kanan, TEBAL),
-            garis_oranye_str()]
-
-
-def kirim_teks(teks):
-    """Teks biasa dengan INDENT, dipotong per kata supaya tidak melewati lebar layar."""
-    return [INDENT + baris for baris in (textwrap.wrap(teks, lebar_teks()) or [""])]
 
 
 def kirim_format_waktu(detik):
@@ -3103,15 +3092,6 @@ def kirim_baca_info():
     return info
 
 
-def kirim_info_perangkat(info):
-    """Blok Perangkat, Codename, dan Serial. Perangkat: nama pasar dari codename, kalau tidak ada di tabel pakai model."""
-    codename = info.get("codename", "")
-    nama = nama_pasar.NAMA_PASAR.get(codename.lower()) or info.get("model", "") or tr("tidak terbaca")
-    return [baris_info_kanan("Perangkat", nama),
-            baris_info_kanan("Codename", codename or tr("tidak terbaca")),
-            baris_info_kanan("Serial", info.get("serial", "") or tr("tidak terbaca"))]
-
-
 def kirim_daftar_file():
     """Nama semua file di folder Download, urut abjad. None kalau folder belum bisa dibaca."""
     try:
@@ -3119,24 +3099,6 @@ def kirim_daftar_file():
                       if os.path.isfile(os.path.join(KIRIM_FOLDER_HP, nama)))
     except OSError:
         return None
-
-
-def kirim_ambil_pilihan(teks, daftar):
-    """Nomor (misalnya 1,3 atau 1 3) atau nama file. Mengembalikan (daftar_nama, pesan_salah)."""
-    if re.fullmatch(r"\d+(?:[ ,]+\d+)*", teks):
-        pilihan = []
-        for angka in re.split(r"[ ,]+", teks):
-            no = int(angka)
-            if not 1 <= no <= len(daftar):
-                return [], tr("Pilihan tidak ada.")
-            if daftar[no - 1] not in pilihan:
-                pilihan.append(daftar[no - 1])
-        return pilihan, ""
-    if "/" in teks:
-        return [], tr("Ketik nama file saja, tanpa folder.")
-    if os.path.isfile(os.path.join(KIRIM_FOLDER_HP, teks)):
-        return [teks], ""
-    return [], tr("File itu tidak ada di folder Download.")
 
 
 def kirim_baca_byte(pid):
@@ -3151,28 +3113,6 @@ def kirim_baca_byte(pid):
     return None
 
 
-def kirim_gambar(baris):
-    """Gambar ulang layar dari pojok kiri atas. Hanya di terminal, supaya tidak berkedip."""
-    if sys.stdout.isatty():
-        sys.stdout.write("\033[H" + "".join(b + "\033[K\n" for b in baris) + "\033[J")
-        sys.stdout.flush()
-
-
-def kirim_layar_kirim(nama, ukuran, detik, kecepatan, info):
-    baris = kirim_judul()
-    baris += kirim_info_perangkat(info)
-    baris.append(garis_abu_str())
-    baris.append(baris_info_kanan("Status", tr("Mengirim")))
-    baris.append(baris_info_potong("File", nama))
-    baris.append(baris_info_kanan("Waktu", kirim_format_waktu(detik)))
-    baris.append(baris_info_kanan("Ukuran", ukuran))
-    baris.append(baris_info_kanan("Kecepatan", kecepatan))
-    baris.append(garis_abu_str())
-    baris += kirim_teks(tr("Jangan cabut kabel OTG sampai layar ini selesai."))
-    baris += kirim_teks(tr("Batal: tekan Ctrl+C."))
-    return baris
-
-
 def kirim_pesan_gagal(teks_log):
     """Satu penyebab gagal, dicari dari akhir log adb (sama seperti ka_pesan_gagal di SKYTOOL)."""
     akhir = teks_log[-2000:].lower()
@@ -3185,9 +3125,123 @@ def kirim_pesan_gagal(teks_log):
     return tr("Pengiriman gagal. Cek kabel OTG dan hp penerima, lalu coba lagi.")
 
 
+def kirim_nilai_perangkat(info):
+    """Nama, codename, dan serial hp penerima. Nama dari tabel nama pasar kalau codename ada di sana, kalau tidak pakai model."""
+    codename = info.get("codename", "")
+    nama = nama_pasar.NAMA_PASAR.get(codename.lower()) or info.get("model", "") or tr("tidak terbaca")
+    return nama, codename or tr("tidak terbaca"), info.get("serial", "") or tr("tidak terbaca")
+
+
+def kirim_bingkai_info(info):
+    """Bagian atas layar KIRIM FILE: bingkai, judul, info hp, lalu garis. Dipakai layar terdeteksi, daftar, kirim, dan selesai."""
+    nama, codename, serial = kirim_nilai_perangkat(info)
+    return [rom_bingkai_atas(), rom_header(tr("KIRIM FILE")), rom_garis(),
+            rom_info("Perangkat", nama), rom_info("Codename", codename), rom_info("Serial", serial),
+            rom_garis()]
+
+
+def kirim_bingkai_awal(sel, pesan):
+    """Layar awal KIRIM FILE: tiga langkah, lalu CEK PERANGKAT ADB dan Kembali. Pesan (kalau ada) di bawah Kembali."""
+    b = [rom_bingkai_atas(), rom_header(tr("KIRIM FILE")), rom_garis()]
+    for langkah in KIRIM_LANGKAH_CEK:
+        b += adb_teks_langkah_bingkai(tr(langkah))
+    b.append(rom_garis())
+    b.append(rom_pilihan(tr("CEK PERANGKAT ADB"), sel == 0))
+    b.append(rom_garis())
+    b.append(rom_pilihan(tr("Kembali"), sel == 1))
+    if pesan:
+        b.append(rom_garis())
+        b += rom_teks(pesan, TEBAL)
+    b.append(rom_bingkai_bawah())
+    return b
+
+
+def kirim_bingkai_terdeteksi(info, sel):
+    """Layar setelah hp penerima terdeteksi: info hp, lalu PILIH FILE dan Kembali."""
+    b = kirim_bingkai_info(info)
+    b.append(rom_pilihan(tr("PILIH FILE"), sel == 0))
+    b.append(rom_garis())
+    b.append(rom_pilihan(tr("Kembali"), sel == 1))
+    b.append(rom_bingkai_bawah())
+    return b
+
+
+def kirim_bingkai_pilih(info, daftar, sel, pesan):
+    """Layar daftar file. Tiap file: nama, ukuran di bawahnya, lalu garis. Kembali ada di bawah daftar.
+    Pesan (misalnya kirim gagal) tampil di bawah Kembali."""
+    b = kirim_bingkai_info(info)
+    b += rom_teks(tr("File yang ada:"), TEBAL)
+    b.append(rom_info("Status", tr("Siap")))
+    b.append(rom_info("Folder", "Download"))
+    b.append(rom_garis())
+    if daftar is not None and not daftar:
+        b += rom_teks(tr("(tidak ada file di folder Download)"), ABU_TEKS)
+        b.append(rom_garis())
+    for no, nama in enumerate(daftar or []):
+        b.append(rom_pilihan(nama, sel == no))
+        b.append(rom_tengah(kirim_ukuran_file(nama), ABU_TEKS))
+        b.append(rom_garis())
+    b.append(rom_pilihan(tr("Kembali"), sel == len(daftar or [])))
+    if pesan:
+        b.append(rom_garis())
+        b += rom_teks(pesan, TEBAL)
+    b.append(rom_bingkai_bawah())
+    return b
+
+
+def kirim_bingkai_mengirim(info, nama, ukuran, detik, kecepatan):
+    """Layar saat file dikirim. Hanya baris yang berubah yang digambar ulang (Waktu dan Kecepatan)."""
+    b = kirim_bingkai_info(info)
+    b.append(rom_info("Status", tr("Mengirim")))
+    b.append(rom_info("File", nama))
+    b.append(rom_info("Waktu", kirim_format_waktu(detik)))
+    b.append(rom_info("Ukuran", ukuran))
+    b.append(rom_info("Kecepatan", kecepatan))
+    b.append(rom_garis())
+    b += rom_teks(tr("Jangan cabut kabel OTG sampai layar ini selesai."))
+    b += rom_teks(tr("Batal: tekan Ctrl+C."))
+    b.append(rom_bingkai_bawah())
+    return b
+
+
+def kirim_bingkai_selesai(info, hasil, sel):
+    """Layar setelah file terkirim: hasil kirim, lalu Kirim file berikutnya dan Kembali."""
+    b = kirim_bingkai_info(info)
+    b.append(rom_info("Status", tr("Selesai")))
+    b.append(rom_info("File", hasil.nama))
+    b.append(rom_info("Waktu", kirim_format_waktu(hasil.detik)))
+    b.append(rom_info("Ukuran", hasil.ukuran))
+    b.append(rom_info("Kecepatan rata-rata", hasil.rata))
+    b.append(rom_garis())
+    b += rom_teks("OK  " + tr("File berhasil dikirim"), TEBAL)
+    b += rom_teks(tr("Lokasi di hp penerima: {tujuan}", tujuan=KIRIM_TUJUAN_HP + "/"))
+    b.append(rom_garis())
+    b.append(rom_pilihan(tr("Kirim file berikutnya"), sel == 0))
+    b.append(rom_garis())
+    b.append(rom_pilihan(tr("Kembali"), sel == 1))
+    b.append(rom_bingkai_bawah())
+    return b
+
+
+def kirim_pilih(bangun, jumlah, sel=0):
+    """Panah atas-bawah memilih dari jumlah pilihan, Enter mengembalikan nomor pilihan itu.
+    Penjaga ukuran aktif selama menunggu tombol, jadi layar ikut digambar ulang kalau ukuran berubah."""
+    sembunyikan_kursor()
+    while True:
+        rom_gambar(bangun(sel))
+        with rom_penjaga_ukuran():
+            tombol = baca_tombol()
+        if tombol == "UP":
+            sel = (sel - 1) % jumlah
+        elif tombol == "DOWN":
+            sel = (sel + 1) % jumlah
+        elif tombol == "ENTER":
+            return sel
+
+
 def kirim_satu_file(nama, info):
-    """Mengirim satu file dengan adb push, seperti kirim_file_adb.sh. Layar diperbarui selama adb berjalan.
-    Ctrl+C membatalkan file yang sedang dikirim. Mengembalikan KirimHasil."""
+    """Mengirim satu file dengan adb push, seperti kirim_file_adb.sh. Layar Mengirim digambar ulang selama adb berjalan,
+    hanya baris yang berubah. Ctrl+C membatalkan file yang sedang dikirim. Mengembalikan KirimHasil."""
     sumber = os.path.join(KIRIM_FOLDER_HP, nama)
     try:
         ukuran_byte = os.path.getsize(sumber)
@@ -3201,24 +3255,28 @@ def kirim_satu_file(nama, info):
     byte_lalu = 0
     kecepatan = "-- MB/s"
     dibatalkan = False
-    bersihkan_layar()
+    # Layar digambar penuh sekali di awal, lalu hanya baris yang berubah.
+    _LAYAR_TERTULIS[0] = None
+    rom_gambar(kirim_bingkai_mengirim(info, nama, ukuran, 0, kecepatan))
     with open(jalur_log, "w") as log:
         proc = subprocess.Popen(["adb", "push", "-Z", sumber, KIRIM_TUJUAN_HP + "/"],
                                 stdout=log, stderr=subprocess.STDOUT)
         try:
-            while True:
-                selesai = proc.poll() is not None
-                now = time.time()
-                if now - t_lalu >= 1:
-                    byte = kirim_baca_byte(proc.pid)
-                    if byte is not None:
-                        kecepatan = kirim_format_kecepatan((byte - byte_lalu) / 1024 ** 2 / (now - t_lalu))
-                        byte_lalu = byte
-                    t_lalu = now
-                kirim_gambar(kirim_layar_kirim(nama, ukuran, int(now - mulai), kecepatan, info))
-                if selesai:
-                    break
-                time.sleep(0.2)
+            with rom_penjaga_ukuran():
+                while True:
+                    selesai = proc.poll() is not None
+                    now = time.time()
+                    if now - t_lalu >= 1:
+                        byte = kirim_baca_byte(proc.pid)
+                        if byte is not None:
+                            kecepatan = kirim_format_kecepatan((byte - byte_lalu) / 1024 ** 2 / (now - t_lalu))
+                            byte_lalu = byte
+                        t_lalu = now
+                    rom_gambar(kirim_bingkai_mengirim(info, nama, ukuran, int(now - mulai), kecepatan),
+                               hanya_berubah=True)
+                    if selesai:
+                        break
+                    time.sleep(0.2)
         except KeyboardInterrupt:
             dibatalkan = True
             proc.kill()
@@ -3235,126 +3293,75 @@ def kirim_satu_file(nama, info):
     return KirimHasil(nama, ukuran, False, detik, rata, kirim_pesan_gagal(teks_log))
 
 
-def kirim_layar_awal(pesan):
-    baris = kirim_judul()
-    baris += kirim_teks(tr("Sebelum pilih 1, di hp penerima:"))
-    for langkah in KIRIM_LANGKAH_CEK:
-        baris += adb_teks_langkah("→", tr(langkah))
-    baris.append(garis_abu_str())
-    baris.append(item_str("1", tr("CEK PERANGKAT ADB")))
-    baris.append(item_str("0", tr("Kembali")))
-    if pesan:
-        baris.append(garis_abu_str())
-        baris += kirim_teks(pesan)
-    baris.append(garis_oranye_str())
-    return baris
+def kirim_layar_awal():
+    """Layar awal KIRIM FILE. CEK PERANGKAT ADB mengecek hp penerima. Mengembalikan info hp kalau siap,
+    None kalau Kembali (keluar ke menu utama). Kalau belum siap, pesan alasannya tampil di bawah Kembali."""
+    sel = 0
+    pesan = ""
+    while True:
+        sel = kirim_pilih(lambda s: kirim_bingkai_awal(s, pesan), 2, sel)
+        if sel == 1:
+            return None
+        pesan = ""
+        with rom_penjaga_ukuran():
+            status = kirim_cek_hp()
+            if status == "siap":
+                return kirim_baca_info()
+        if status == "izin":
+            pesan = tr("Izinkan USB debugging di hp penerima, lalu cek lagi.")
+        elif status == "tanpa_adb":
+            pesan = tr("adb belum terpasang. Jalankan setup.sh dulu.")
 
 
-def kirim_layar_pilih(daftar, pesan, info):
-    baris = kirim_judul()
-    baris += kirim_info_perangkat(info)
-    baris.append(garis_abu_str())
-    baris.append(baris_info_kanan("Status", tr("Siap")))
-    baris.append(baris_info_kanan("Folder", "Download"))
-    baris.append(garis_abu_str())
-    if daftar is None:
-        baris += kirim_teks(tr("Folder Download belum bisa dibaca. Jalankan termux-setup-storage dulu."))
-    elif not daftar:
-        baris.append(INDENT + warna(tr("(tidak ada file di folder Download)"), ABU_TEKS))
-    else:
-        baris.append(INDENT + tr("File yang ada:"))
-        for no, nama in enumerate(daftar, 1):
-            awal = f"{no}  "
-            baris.append(INDENT + warna(str(no), ORANYE) + "  "
-                         + warna(nama[: max(lebar_teks() - len(awal), 0)], TEBAL))
-            baris.append(INDENT + " " * len(awal) + warna(kirim_ukuran_file(nama), ABU_TEKS))
-    baris.append(garis_abu_str())
-    baris.append(item_str("0", tr("Kembali")))
-    baris.append(garis_oranye_str())
-    if pesan:
-        baris += kirim_teks(pesan)
-    baris += kirim_teks(tr("Ketik 1,3 untuk banyak file, lalu Enter."))
-    return baris
+def kirim_layar_terdeteksi(info):
+    """Layar hp terdeteksi. True kalau PILIH FILE dipilih, False kalau Kembali (kembali ke layar awal)."""
+    return kirim_pilih(lambda s: kirim_bingkai_terdeteksi(info, s), 2) == 0
 
 
-def kirim_layar_selesai(hasil):
-    baris = kirim_judul()
-    if len(hasil) == 1:
-        h = hasil[0]
-        baris.append(baris_info_kanan("Status", tr("Selesai")))
-        baris.append(baris_info_potong("File", h.nama))
-        baris.append(baris_info_kanan("Waktu", kirim_format_waktu(h.detik)))
-        baris.append(baris_info_kanan("Ukuran", h.ukuran))
-        baris.append(baris_info_kanan("Kecepatan rata-rata", h.rata))
-        baris.append(garis_abu_str())
-        baris.append(INDENT + "OK  " + tr("File berhasil dikirim"))
-        baris += kirim_teks(tr("Lokasi di hp penerima: {tujuan}", tujuan=KIRIM_TUJUAN_HP + "/"))
-    else:
-        ok = sum(1 for h in hasil if h.berhasil)
-        baris.append(baris_info_kanan("Status", tr("{ok} dari {total} file terkirim", ok=ok, total=len(hasil))))
-        baris.append(garis_abu_str())
-        for h in hasil:
-            tanda = "OK" if h.berhasil else "!!"
-            awal = f"{tanda}  "
-            baris.append(INDENT + warna(tanda, ORANYE) + "  " + h.nama[: max(lebar_teks() - len(awal), 0)])
-            if not h.berhasil:
-                baris += [INDENT + "    " + b for b in textwrap.wrap(h.pesan, lebar_teks() - 4)]
-        baris.append(garis_abu_str())
-        baris += kirim_teks(tr("Lokasi di hp penerima: {tujuan}", tujuan=KIRIM_TUJUAN_HP + "/"))
-    baris.append(garis_abu_str())
-    baris.append(item_str("1", tr("Kirim file berikutnya")))
-    baris.append(item_str("0", tr("Kembali")))
-    baris.append(garis_oranye_str())
-    return baris
+def kirim_layar_pilih(info):
+    """Daftar file di folder Download. ENTER pada file langsung mengirimnya. Mengembalikan KirimHasil kalau berhasil,
+    None kalau Kembali. Kalau gagal, daftar tampil lagi dengan pesan gagal dan file itu tetap terpilih."""
+    daftar = kirim_daftar_file()
+    pesan = tr("Folder Download belum bisa dibaca. Jalankan termux-setup-storage dulu.") if daftar is None else ""
+    sel = 0
+    while True:
+        banyak = len(daftar or [])
+        sel = kirim_pilih(lambda s: kirim_bingkai_pilih(info, daftar, s, pesan), banyak + 1, min(sel, banyak))
+        if sel == banyak:
+            return None
+        hasil = kirim_satu_file(daftar[sel], info)
+        if hasil.berhasil:
+            return hasil
+        pesan = hasil.pesan
+        daftar = kirim_daftar_file()
+
+
+def kirim_layar_selesai(info, hasil):
+    """Layar setelah file terkirim. True kalau Kirim file berikutnya dipilih (kembali ke daftar file), False kalau Kembali."""
+    return kirim_pilih(lambda s: kirim_bingkai_selesai(info, hasil, s), 2) == 0
 
 
 def menu_kirim_file():
-    """Menu 4 KIRIM FILE: cek hp penerima (1), pilih file, kirim, lalu layar hasil. 0 kembali ke menu utama."""
+    """Menu 4 KIRIM FILE. Urutan layar: awal, terdeteksi, daftar file, lalu selesai. Kembali pada tiap layar
+    kembali ke layar sebelumnya. Kembali di layar awal atau di layar selesai keluar ke menu utama."""
     layar = "awal"
-    pesan = ""
-    hasil = []
     info = {}
+    hasil = None
     while True:
-        bersihkan_layar()
         if layar == "awal":
-            print("\n".join(kirim_layar_awal(pesan)))
-            pesan = ""
-            pilih = ask_dengan_garis(INDENT + tr("Pilih: "))
-            if pilih == "0":
+            info = kirim_layar_awal()
+            if info is None:
                 return
-            if pilih == "1":
-                status = kirim_cek_hp()
-                if status == "siap":
-                    info = kirim_baca_info()
-                    layar = "pilih"
-                elif status == "izin":
-                    pesan = tr("Izinkan USB debugging di hp penerima, lalu cek lagi.")
-                elif status == "tanpa_adb":
-                    pesan = tr("adb belum terpasang. Jalankan setup.sh dulu.")
-            elif pilih:
-                pesan = tr("Pilihan tidak ada.")
+            layar = "terdeteksi"
+        elif layar == "terdeteksi":
+            layar = "pilih" if kirim_layar_terdeteksi(info) else "awal"
         elif layar == "pilih":
-            daftar = kirim_daftar_file()
-            print("\n".join(kirim_layar_pilih(daftar, pesan, info)))
-            pesan = ""
-            masukan = ask_dengan_garis(INDENT + tr("Pilih: "))
-            if masukan in ("", "0"):
-                layar = "awal"
-                continue
-            pilihan, pesan = kirim_ambil_pilihan(masukan, daftar or [])
-            if pilihan:
-                hasil = [kirim_satu_file(nama, info) for nama in pilihan]
-                if len(hasil) == 1 and not hasil[0].berhasil:
-                    pesan = hasil[0].pesan
-                else:
-                    layar = "selesai"
+            hasil = kirim_layar_pilih(info)
+            layar = "terdeteksi" if hasil is None else "selesai"
         else:
-            print("\n".join(kirim_layar_selesai(hasil)))
-            pilih = ask_dengan_garis(INDENT + tr("Pilih: "))
-            if pilih == "1":
-                layar = "pilih"
-            elif pilih == "0":
+            if not kirim_layar_selesai(info, hasil):
                 return
+            layar = "pilih"
 
 
 MENU_UTAMA = [

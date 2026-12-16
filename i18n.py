@@ -483,13 +483,13 @@ EN = {
     'File .img': '.img file',
     # KIRIM FILE (menu 4, flashmate.py)
     "Belum terhubung": "Not connected",
-    "Sebelum pilih 1, di hp penerima:": "Before choosing 1, on the receiving phone:",
     "Aktifkan USB debugging (Opsi pengembang).": "Turn on USB debugging (Developer options).",
     "Sambungkan kabel OTG dari hp penerima ke hp ini, pastikan hp penerima harus dalam mengisi daya.":
         "Connect the OTG cable from the receiving phone to this phone, make sure the receiving phone is charging.",
-    'Setelah pilih 1, di hp penerima jika muncul popup "Izinkan debugging USB", pilih Oke.':
-        'After choosing 1, on the receiving phone, if the "Allow USB debugging" popup appears, choose Oke.',
+    'Setelah tekan CEK PERANGKAT ADB, di hp penerima jika muncul popup "Izinkan debugging USB", pilih Oke.':
+        'After pressing CHECK ADB DEVICE, on the receiving phone, if the "Allow USB debugging" popup appears, choose Oke.',
     "CEK PERANGKAT ADB": "CHECK ADB DEVICE",
+    "PILIH FILE": "PICK FILE",
     "Siap": "Ready",
     "Mengirim": "Sending",
     "Kecepatan": "Speed",
@@ -498,10 +498,8 @@ EN = {
     "Batal: tekan Ctrl+C.": "Cancel: press Ctrl+C.",
     "File yang ada:": "Files available:",
     "(tidak ada file di folder Download)": "(no files in Download folder)",
-    "Ketik 1,3 untuk banyak file, lalu Enter.": "Type 1,3 for several files, then Enter.",
     "Folder Download belum bisa dibaca. Jalankan termux-setup-storage dulu.":
         "Download folder cannot be read yet. Run termux-setup-storage first.",
-    "Ketik nama file saja, tanpa folder.": "Type the file name only, without a folder.",
     "File itu tidak ada di folder Download.": "That file is not in the Download folder.",
     "adb belum terpasang. Jalankan setup.sh dulu.": "adb is not installed. Run setup.sh first.",
     "Izinkan USB debugging di hp penerima, lalu cek lagi.": "Allow USB debugging on the receiving phone, then check again.",
@@ -515,7 +513,6 @@ EN = {
     "File berhasil dikirim": "File sent successfully",
     "Lokasi di hp penerima: {tujuan}": "Location on the receiving phone: {tujuan}",
     "Kirim file berikutnya": "Send next file",
-    "{ok} dari {total} file terkirim": "{ok} of {total} files sent",
     # status flash (flashmate.py, _baris_status_ringkas) dan pesan berhenti/batal
     "flash berjalan": "flash running",
     "selesai": "finished",
