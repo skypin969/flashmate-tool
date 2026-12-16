@@ -166,7 +166,8 @@ MENU_UTAMA_KUNCI = threading.RLock()
 
 def utama_gambar(baris):
     """Menggambar menu utama. Kalau ukuran layar berubah, layar dibersihkan sekali lalu digambar ulang.
-    Kalau layar lebih sempit dari 40 kolom atau lebih pendek dari menu, yang tampil hanya pesan."""
+    Kalau layar lebih sempit dari 40 kolom, yang tampil hanya pesan. Kalau hanya lebih pendek (misalnya
+    keyboard muncul), menu dipotong dari bawah dan bagian atasnya tetap tampil."""
     with MENU_UTAMA_KUNCI:
         MENU_UTAMA_FRAME_TERAKHIR[0] = baris
         ukuran = rom_ukuran()
@@ -175,8 +176,10 @@ def utama_gambar(baris):
             sys.stdout.write("\033[H\033[2J")
             sys.stdout.flush()
         MENU_UTAMA_UKURAN_TERAKHIR[0] = ukuran
-        if terminal and (ukuran[0] < LEBAR_MENU_UTAMA or len(baris) > ukuran[1]):
+        if terminal and ukuran[0] < LEBAR_MENU_UTAMA:
             baris = rom_pesan_sempit(ukuran[0])[:ukuran[1]]
+        elif terminal and len(baris) > ukuran[1]:
+            baris = baris[:max(ukuran[1], 1)]
         return _gambar_ulang(baris)
 
 
@@ -1056,15 +1059,16 @@ def rom_ukuran():
 
 
 def rom_pesan_sempit(kolom):
-    """Layar lebih sempit dari 40 kolom atau lebih pendek dari isinya: bingkai tidak muat, jadi yang tampil hanya pesan."""
+    """Layar lebih sempit dari 40 kolom: tulisan diperbesar, jadi yang tampil hanya pesan. Tinggi kurang tidak memakai pesan ini."""
     teks = tr("Tulisan terlalu besar. Perkecil tulisan dengan cubit, lalu layar akan digambar ulang otomatis.")
     return textwrap.wrap(teks, width=max(kolom - 1, 8))
 
 
 def rom_gambar(baris, hanya_berubah=False):
-    """Menggambar layar FLASH FASTBOOT ROM. Kalau ukuran layar berubah, riwayat layar ikut dibersihkan lalu
-    layar digambar ulang tanpa dikosongkan dulu, jadi tidak ada kilatan kosong. Kalau layar lebih sempit
-    dari 40 kolom atau lebih pendek dari isinya, yang tampil hanya pesan."""
+    """Menggambar layar bingkai (FLASH FASTBOOT ROM, FLASH ROM PORT, FLASH FILE IMG, ADB SIDELOAD). Kalau ukuran
+    layar berubah, riwayat layar ikut dibersihkan lalu layar digambar ulang tanpa dikosongkan dulu, jadi tidak ada
+    kilatan kosong. Kalau layar lebih sempit dari 40 kolom, yang tampil hanya pesan. Kalau hanya lebih pendek
+    (misalnya keyboard muncul), bingkai dipotong dari bawah dan bagian atasnya tetap tampil."""
     with ROM_KUNCI:
         ROM_FRAME_TERAKHIR[0] = baris
         ukuran = rom_ukuran()
@@ -1076,8 +1080,10 @@ def rom_gambar(baris, hanya_berubah=False):
             sys.stdout.flush()
             _LAYAR_TERTULIS[0] = None
         ROM_UKURAN_TERAKHIR[0] = ukuran
-        if terminal and (ukuran[0] < ROM_LEBAR or len(baris) > ukuran[1]):
+        if terminal and ukuran[0] < ROM_LEBAR:
             baris = rom_pesan_sempit(ukuran[0])[:ukuran[1]]
+        elif terminal and len(baris) > ukuran[1]:
+            baris = baris[:max(ukuran[1], 1)]
         return _gambar_ulang(baris, hanya_berubah)
 
 
