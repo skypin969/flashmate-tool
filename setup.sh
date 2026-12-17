@@ -364,7 +364,7 @@ gambar() {
   cetak_baris "${ORANYE}╰$(ulang $dalam '─')╯${RESET}"
   printf '\033[J'
   if [ "$GARIS_AKTIF" = 1 ]; then
-    printf '\033[%d;1H\033[K%b' "$tinggi" "${ORANYE}$(ulang "$kolom" '─')${RESET}"
+    printf '\033[%d;1H\033[K%b' "$tinggi" "${ORANYE}$(ulang "$kolom" '▁')${RESET}"
     printf '\033[%d;1H' $((tinggi - 1))
   fi
 }

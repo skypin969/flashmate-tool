@@ -565,7 +565,7 @@ def tambah_garis_bawah(baris, ukuran, ruang_bawah=2):
         return baris[:max(tinggi, 1)], None
     isi = baris[:tinggi - 1 - ruang_bawah]
     kosong = [""] * (tinggi - 1 - len(isi))
-    return isi + kosong + [warna("─" * kolom, ORANYE)], (len(isi) + 1, 1)
+    return isi + kosong + [warna("▁" * kolom, ORANYE)], (len(isi) + 1, 1)
 
 
 def _gambar_ulang(baris, hanya_berubah=False, posisi=None):
@@ -1771,13 +1771,14 @@ def adb_tulis_log(st, baris_awal):
     keluar = ""
     for i, teks in enumerate(baris):
         nomor = baris_awal + i
-        if nomor > tinggi:
+        # Baris terakhir layar (tinggi) dijaga untuk garis oranye di atas bar tombol, jadi kotak tidak menulis di sana.
+        if nomor >= tinggi:
             break
         keluar += f"\x1b[{nomor};1H" + teks + adb_sisa_hapus(teks)
-    sisa = baris_awal + len(baris)
-    if sisa <= tinggi:
-        # Baris lama di bawah kotak (kalau kotak jadi lebih pendek) dihapus setelah kotak baru ditulis.
-        keluar += f"\x1b[{sisa};1H\x1b[J"
+    # Baris lama di bawah kotak (kalau kotak jadi lebih pendek) dihapus setelah kotak baru ditulis.
+    # Hanya sampai baris di atas garis: garis di baris terakhir tidak ikut dihapus.
+    for nomor_sisa in range(baris_awal + len(baris), tinggi):
+        keluar += f"\x1b[{nomor_sisa};1H\x1b[K"
     sys.stdout.write(keluar)
     sys.stdout.flush()
 
