@@ -59,6 +59,23 @@ def _pulihkan_kursor():
 
 atexit.register(_pulihkan_kursor)
 
+# Latar layar dibuat abu-abu gelap supaya beda dengan bar tombol Termux yang tetap hitam.
+LATAR_LAYAR = "#1c1c1c"
+
+
+def _pulihkan_latar():
+    """Warna latar Termux dikembalikan saat program keluar, supaya sesi lain tidak ikut berubah."""
+    if sys.stdout.isatty():
+        sys.stdout.write("\033]111\007")
+        sys.stdout.flush()
+
+
+def pasang_latar_layar():
+    if sys.stdout.isatty():
+        sys.stdout.write("\033]11;%s\007" % LATAR_LAYAR)
+        sys.stdout.flush()
+        atexit.register(_pulihkan_latar)
+
 
 def tampilkan_kursor():
     """Kursor tampil hanya di prompt yang menunggu pilihan (Pilih:, y/n)."""
@@ -255,12 +272,11 @@ def utama_gambar(baris):
             sys.stdout.write("\033[H\033[3J")
             sys.stdout.flush()
         MENU_UTAMA_UKURAN_TERAKHIR[0] = ukuran
-        posisi = None
         if terminal and ukuran[0] < LEBAR_MENU_UTAMA:
             baris = rom_pesan_sempit(ukuran[0])[:ukuran[1]]
-        elif terminal:
-            baris, posisi = tambah_garis_bawah(baris, ukuran, ruang_bawah=1)
-        return _gambar_ulang(baris, posisi=posisi)
+        elif terminal and len(baris) > ukuran[1]:
+            baris = baris[:max(ukuran[1], 1)]
+        return _gambar_ulang(baris)
 
 
 @contextlib.contextmanager
@@ -550,40 +566,21 @@ def _gambar_flash(state, pra, detik, baris_log, kode, alasan, progres=None):
 _LAYAR_TERTULIS = [None]
 
 
-def tambah_garis_bawah(baris, ukuran, ruang_bawah=2):
-    """Menambahkan garis oranye penuh di baris paling bawah layar, tepat di atas bar tombol Termux. Bar itu tidak
-    dihitung dalam tinggi layar, jadi baris terakhir layar selalu persis di atasnya. Isi yang lebih tinggi dari layar
-    dipotong dari bawah, dan yang lebih pendek diberi baris kosong, supaya garis selalu di baris terakhir.
-    ruang_bawah baris kosong selalu dibiarkan di atas garis: satu untuk kursor di bawah bingkai, satu untuk garis
-    prompt (ask_dengan_garis), supaya keduanya tidak menimpa garis. Mengembalikan (baris, posisi kursor), posisi
-    kursor sama seperti sebelumnya: baris kosong pertama di bawah bingkai, kolom pertama."""
-    kolom, tinggi = ukuran
-    if not baris or kolom < 1:
-        return baris, None
-    if tinggi < ruang_bawah + 2:
-        # Layar terlalu pendek untuk garis dan ruang di atasnya: isi cukup dipotong dari bawah.
-        return baris[:max(tinggi, 1)], None
-    isi = baris[:tinggi - 1 - ruang_bawah]
-    kosong = [""] * (tinggi - 1 - len(isi))
-    return isi + kosong + [warna("▁" * kolom, ORANYE)], (len(isi) + 1, 1)
-
-
-def _gambar_ulang(baris, hanya_berubah=False, posisi=None):
+def _gambar_ulang(baris, hanya_berubah=False):
     """Menggambar layar dari baris 1. Tiap baris ditulis di nomor barisnya sendiri, jadi layar tidak perlu
     dikosongkan dulu (tidak ada kedipan). Tidak ada baris baru yang menggulung layar, jadi gambar lama
-    tidak tertinggal di riwayat layar. Kalau posisi diisi (baris, kolom), kursor dipindah ke sana setelah
-    layar digambar, supaya jawaban yang diketik muncul di baris prompt, bukan di garis bawah layar."""
+    tidak tertinggal di riwayat layar."""
     if not sys.stdout.isatty():
         for b in baris:
             sys.stdout.write(b + "\n")
         sys.stdout.flush()
         return len(baris)
-    pindah = "\033[%d;%dH" % posisi if posisi else ""
     lama = _LAYAR_TERTULIS[0]
     if hanya_berubah and lama is not None and len(lama) == len(baris):
         keluar = ["\033[%d;1H\033[K%s" % (nomor, b) for nomor, (b, l) in enumerate(zip(baris, lama), start=1) if b != l]
-        sys.stdout.write("".join(keluar) + pindah)
-        sys.stdout.flush()
+        if keluar:
+            sys.stdout.write("".join(keluar))
+            sys.stdout.flush()
         _LAYAR_TERTULIS[0] = list(baris)
         return len(baris)
     # Hapus baris dulu, baru tulis teksnya. Kalau penghapusan dikirim setelah teks yang tepat 40 kolom,
@@ -597,7 +594,7 @@ def _gambar_ulang(baris, hanya_berubah=False, posisi=None):
         keluar.append("\033[1;1H\033[J")
     elif len(baris) < tinggi:
         keluar.append("\033[%d;1H\033[J" % (len(baris) + 1))
-    sys.stdout.write("".join(keluar) + pindah)
+    sys.stdout.write("".join(keluar))
     sys.stdout.flush()
     _LAYAR_TERTULIS[0] = list(baris)
     return len(baris)
@@ -1188,12 +1185,11 @@ def rom_gambar(baris, hanya_berubah=False):
                 sys.stdout.flush()
             _LAYAR_TERTULIS[0] = None
         ROM_UKURAN_TERAKHIR[0] = ukuran
-        posisi = None
         if terminal and ukuran[0] < ROM_LEBAR:
             baris = rom_pesan_sempit(ukuran[0])[:ukuran[1]]
-        elif terminal:
-            baris, posisi = tambah_garis_bawah(baris, ukuran)
-        return _gambar_ulang(baris, hanya_berubah, posisi)
+        elif terminal and len(baris) > ukuran[1]:
+            baris = baris[:max(ukuran[1], 1)]
+        return _gambar_ulang(baris, hanya_berubah)
 
 
 @contextlib.contextmanager
@@ -1771,14 +1767,13 @@ def adb_tulis_log(st, baris_awal):
     keluar = ""
     for i, teks in enumerate(baris):
         nomor = baris_awal + i
-        # Baris terakhir layar (tinggi) dijaga untuk garis oranye di atas bar tombol, jadi kotak tidak menulis di sana.
-        if nomor >= tinggi:
+        if nomor > tinggi:
             break
         keluar += f"\x1b[{nomor};1H" + teks + adb_sisa_hapus(teks)
-    # Baris lama di bawah kotak (kalau kotak jadi lebih pendek) dihapus setelah kotak baru ditulis.
-    # Hanya sampai baris di atas garis: garis di baris terakhir tidak ikut dihapus.
-    for nomor_sisa in range(baris_awal + len(baris), tinggi):
-        keluar += f"\x1b[{nomor_sisa};1H\x1b[K"
+    sisa = baris_awal + len(baris)
+    if sisa <= tinggi:
+        # Baris lama di bawah kotak (kalau kotak jadi lebih pendek) dihapus setelah kotak baru ditulis.
+        keluar += f"\x1b[{sisa};1H\x1b[J"
     sys.stdout.write(keluar)
     sys.stdout.flush()
 
@@ -3914,6 +3909,7 @@ def _jalankan_perintah(args, cetak, st=None):
 
 
 if __name__ == "__main__":
+    pasang_latar_layar()
     try:
         if len(sys.argv) > 1 and sys.argv[1] == "--worker":
             # Tanda bahwa worker benar-benar jalan. Kalau tanda ini tidak ada di log saat macet, termux-usb yang macet.
