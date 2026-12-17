@@ -168,27 +168,33 @@ persen_pkg() {
   echo "$p"
 }
 
+# BARIS_MAKS: jumlah baris yang muat di layar (0 = tanpa batas, kalau tinggi layar tidak terbaca).
+# Baris yang melewati batas tidak ditulis, jadi kalau keyboard muncul bingkai dipotong dari bawah
+# dan bagian atasnya tetap tampil. Saat keyboard ditutup, gambar berikutnya menulis bingkai utuh lagi.
+BARIS_MAKS=0
+BARIS_TERTULIS=0
+
 # cetak_baris <isi>: tulis satu baris bingkai dalam satu kali tulis. Baris dihapus dan diisi ulang bersamaan,
 # jadi tidak pernah tampil kosong sesaat saat layar digambar ulang.
 cetak_baris() {
+  BARIS_TERTULIS=$((BARIS_TERTULIS + 1))
+  if [ "$BARIS_MAKS" -gt 0 ] && [ "$BARIS_TERTULIS" -gt "$BARIS_MAKS" ]; then
+    return 0
+  fi
   printf '\033[K%b\n' "$1"
 }
-
-# TINGGI_MIN: bingkai terbesar (tahap selesai dengan numpy dan font dilewati) 20 baris. Setiap baris diakhiri
-# ganti baris, jadi layar perlu satu baris lebih. Kalau pas 20, layar akan bergulir satu baris setiap digambar.
-TINGGI_MIN=21
 
 # layar_ukuran: "baris kolom" dari terminal. Kosong kalau tidak ada terminal.
 layar_ukuran() {
   { stty size </dev/tty; } 2>/dev/null
 }
 
-# layar_cukup: bingkai muat kalau kolomnya sama dengan lebar bingkai atau lebih, dan barisnya minimal TINGGI_MIN.
-# Tanpa terminal, selalu dianggap cukup.
+# layar_cukup: bingkai muat kalau kolomnya sama dengan lebar bingkai atau lebih. Tinggi tidak diperiksa:
+# bingkai yang lebih tinggi dari layar dipotong dari bawah (lihat BARIS_MAKS). Tanpa terminal, selalu cukup.
 layar_cukup() {
   u=$(layar_ukuran)
   [ -n "$u" ] || return 0
-  [ "${u% *}" -ge "$TINGGI_MIN" ] && [ "${u#* }" -ge "$(ukur_lebar)" ]
+  [ "${u#* }" -ge "$(ukur_lebar)" ]
 }
 
 PESAN_UKURAN=""
@@ -212,7 +218,8 @@ gambar_pesan_sempit() {
 # (kursor ke pojok kiri atas), tidak dibersihkan dulu, supaya layar tidak berkedip.
 # Setiap langkah tampil dengan penanda di kiri: [OK] selesai, [>>] berjalan, [  ] belum, [XX] gagal, [!!] dilewati.
 # Tulisan di kanan: [OK] memakai "selesai", [>>] memakai persen langkah, [  ] kosong. Tulisan hanya dipasang kalau muat.
-# Kalau layar terlalu kecil (lihat layar_cukup), bingkai tidak digambar dan yang tampil hanya pesan.
+# Kalau lebar layar kurang dari 40 kolom (lihat layar_cukup), bingkai tidak digambar dan yang tampil hanya pesan.
+# Kalau hanya tinggi yang kurang (misalnya keyboard muncul), bingkai dipotong dari bawah.
 gambar() {
   aktif=$1
   mode=$2
@@ -224,6 +231,16 @@ gambar() {
   PESAN_UKURAN=""
   LEBAR=$(ukur_lebar)
   dalam=$((LEBAR - 2))
+  # Satu baris dibiarkan kosong di bawah, supaya layar tidak bergulir.
+  u=$(layar_ukuran)
+  tinggi=${u% *}
+  if [ -n "$tinggi" ] && [ "$tinggi" -gt 0 ] 2>/dev/null; then
+    BARIS_MAKS=$(( tinggi - 1 ))
+    [ "$BARIS_MAKS" -ge 1 ] || BARIS_MAKS=1
+  else
+    BARIS_MAKS=0
+  fi
+  BARIS_TERTULIS=0
   # Persen untuk langkah 2 (upgrade paket), 3, 4, dan 5 (pasang paket), dan 8 (unduh font).
   # Langkah 2 tetap "berjalan" selama "pkg update" mengambil daftar paket (PKG_TOTAL masih 0).
   persen=""
