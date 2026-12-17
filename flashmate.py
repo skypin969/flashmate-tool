@@ -255,11 +255,12 @@ def utama_gambar(baris):
             sys.stdout.write("\033[H\033[3J")
             sys.stdout.flush()
         MENU_UTAMA_UKURAN_TERAKHIR[0] = ukuran
+        posisi = None
         if terminal and ukuran[0] < LEBAR_MENU_UTAMA:
             baris = rom_pesan_sempit(ukuran[0])[:ukuran[1]]
-        elif terminal and len(baris) > ukuran[1]:
-            baris = baris[:max(ukuran[1], 1)]
-        return _gambar_ulang(baris)
+        elif terminal:
+            baris, posisi = tambah_garis_bawah(baris, ukuran, ruang_bawah=1)
+        return _gambar_ulang(baris, posisi=posisi)
 
 
 @contextlib.contextmanager
@@ -549,21 +550,40 @@ def _gambar_flash(state, pra, detik, baris_log, kode, alasan, progres=None):
 _LAYAR_TERTULIS = [None]
 
 
-def _gambar_ulang(baris, hanya_berubah=False):
+def tambah_garis_bawah(baris, ukuran, ruang_bawah=2):
+    """Menambahkan garis oranye penuh di baris paling bawah layar, tepat di atas bar tombol Termux. Bar itu tidak
+    dihitung dalam tinggi layar, jadi baris terakhir layar selalu persis di atasnya. Isi yang lebih tinggi dari layar
+    dipotong dari bawah, dan yang lebih pendek diberi baris kosong, supaya garis selalu di baris terakhir.
+    ruang_bawah baris kosong selalu dibiarkan di atas garis: satu untuk kursor di bawah bingkai, satu untuk garis
+    prompt (ask_dengan_garis), supaya keduanya tidak menimpa garis. Mengembalikan (baris, posisi kursor), posisi
+    kursor sama seperti sebelumnya: baris kosong pertama di bawah bingkai, kolom pertama."""
+    kolom, tinggi = ukuran
+    if not baris or kolom < 1:
+        return baris, None
+    if tinggi < ruang_bawah + 2:
+        # Layar terlalu pendek untuk garis dan ruang di atasnya: isi cukup dipotong dari bawah.
+        return baris[:max(tinggi, 1)], None
+    isi = baris[:tinggi - 1 - ruang_bawah]
+    kosong = [""] * (tinggi - 1 - len(isi))
+    return isi + kosong + [warna("━" * kolom, ORANYE)], (len(isi) + 1, 1)
+
+
+def _gambar_ulang(baris, hanya_berubah=False, posisi=None):
     """Menggambar layar dari baris 1. Tiap baris ditulis di nomor barisnya sendiri, jadi layar tidak perlu
     dikosongkan dulu (tidak ada kedipan). Tidak ada baris baru yang menggulung layar, jadi gambar lama
-    tidak tertinggal di riwayat layar."""
+    tidak tertinggal di riwayat layar. Kalau posisi diisi (baris, kolom), kursor dipindah ke sana setelah
+    layar digambar, supaya jawaban yang diketik muncul di baris prompt, bukan di garis bawah layar."""
     if not sys.stdout.isatty():
         for b in baris:
             sys.stdout.write(b + "\n")
         sys.stdout.flush()
         return len(baris)
+    pindah = "\033[%d;%dH" % posisi if posisi else ""
     lama = _LAYAR_TERTULIS[0]
     if hanya_berubah and lama is not None and len(lama) == len(baris):
         keluar = ["\033[%d;1H\033[K%s" % (nomor, b) for nomor, (b, l) in enumerate(zip(baris, lama), start=1) if b != l]
-        if keluar:
-            sys.stdout.write("".join(keluar))
-            sys.stdout.flush()
+        sys.stdout.write("".join(keluar) + pindah)
+        sys.stdout.flush()
         _LAYAR_TERTULIS[0] = list(baris)
         return len(baris)
     # Hapus baris dulu, baru tulis teksnya. Kalau penghapusan dikirim setelah teks yang tepat 40 kolom,
@@ -577,7 +597,7 @@ def _gambar_ulang(baris, hanya_berubah=False):
         keluar.append("\033[1;1H\033[J")
     elif len(baris) < tinggi:
         keluar.append("\033[%d;1H\033[J" % (len(baris) + 1))
-    sys.stdout.write("".join(keluar))
+    sys.stdout.write("".join(keluar) + pindah)
     sys.stdout.flush()
     _LAYAR_TERTULIS[0] = list(baris)
     return len(baris)
@@ -1168,11 +1188,12 @@ def rom_gambar(baris, hanya_berubah=False):
                 sys.stdout.flush()
             _LAYAR_TERTULIS[0] = None
         ROM_UKURAN_TERAKHIR[0] = ukuran
+        posisi = None
         if terminal and ukuran[0] < ROM_LEBAR:
             baris = rom_pesan_sempit(ukuran[0])[:ukuran[1]]
-        elif terminal and len(baris) > ukuran[1]:
-            baris = baris[:max(ukuran[1], 1)]
-        return _gambar_ulang(baris, hanya_berubah)
+        elif terminal:
+            baris, posisi = tambah_garis_bawah(baris, ukuran)
+        return _gambar_ulang(baris, hanya_berubah, posisi)
 
 
 @contextlib.contextmanager
