@@ -565,7 +565,7 @@ def tambah_garis_bawah(baris, ukuran, ruang_bawah=2):
         return baris[:max(tinggi, 1)], None
     isi = baris[:tinggi - 1 - ruang_bawah]
     kosong = [""] * (tinggi - 1 - len(isi))
-    return isi + kosong + [warna("━" * kolom, ORANYE)], (len(isi) + 1, 1)
+    return isi + kosong + [warna("─" * kolom, ORANYE)], (len(isi) + 1, 1)
 
 
 def _gambar_ulang(baris, hanya_berubah=False, posisi=None):

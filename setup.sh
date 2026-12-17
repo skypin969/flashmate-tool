@@ -231,12 +231,19 @@ gambar() {
   PESAN_UKURAN=""
   LEBAR=$(ukur_lebar)
   dalam=$((LEBAR - 2))
-  # Satu baris dibiarkan kosong di bawah, supaya layar tidak bergulir.
+  # Dua baris dibiarkan di bawah isi: satu kosong, satu untuk garis oranye di baris paling bawah layar,
+  # tepat di atas bar tombol Termux. Kalau layar terlalu pendek untuk itu, garis tidak digambar.
   u=$(layar_ukuran)
   tinggi=${u% *}
+  kolom=${u#* }
+  GARIS_AKTIF=0
   if [ -n "$tinggi" ] && [ "$tinggi" -gt 0 ] 2>/dev/null; then
-    BARIS_MAKS=$(( tinggi - 1 ))
-    [ "$BARIS_MAKS" -ge 1 ] || BARIS_MAKS=1
+    if [ "$tinggi" -ge 4 ]; then
+      BARIS_MAKS=$(( tinggi - 2 ))
+      GARIS_AKTIF=1
+    else
+      BARIS_MAKS=$tinggi
+    fi
   else
     BARIS_MAKS=0
   fi
@@ -356,6 +363,10 @@ gambar() {
   esac
   cetak_baris "${ORANYE}╰$(ulang $dalam '─')╯${RESET}"
   printf '\033[J'
+  if [ "$GARIS_AKTIF" = 1 ]; then
+    printf '\033[%d;1H\033[K%b' "$tinggi" "${ORANYE}$(ulang "$kolom" '─')${RESET}"
+    printf '\033[%d;1H' $((tinggi - 1))
+  fi
 }
 
 # baris_frame <teks> <warna>: satu baris teks di dalam bingkai, rata kiri dengan satu spasi.
