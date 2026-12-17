@@ -61,7 +61,7 @@ trap bersihkan_saat_keluar EXIT
 trap 'exit 1' INT TERM
 printf '\033[?25l'
 # Latar layar abu-abu gelap, supaya beda dengan bar tombol Termux yang tetap hitam.
-if [ -t 1 ]; then printf '\033]11;#1c1c1c\007'; fi
+if [ -t 1 ]; then printf '\033]11;#3a3a3a\007'; fi
 
 # ulang <jumlah> <teks>: cetak teks sebanyak jumlah yang diminta
 ulang() {
