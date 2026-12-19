@@ -59,8 +59,8 @@ def _pulihkan_kursor():
 
 atexit.register(_pulihkan_kursor)
 
-# Latar layar dibuat abu-abu gelap supaya beda dengan bar tombol Termux yang tetap hitam.
-LATAR_LAYAR = "#3a3a3a"
+# Latar layar dibuat hitam, sama dengan bar tombol Termux.
+LATAR_LAYAR = "#000000"
 
 
 def _pulihkan_latar():
